@@ -29,6 +29,8 @@ export interface LetterheadModuleConfig {
   letterheadPath?: string;
   /** Resolved signed URL for the module-specific letterhead image (runtime only). */
   letterheadUrl?: string;
+  /** Selected print layout template for this document family (see printTemplates.ts). */
+  templateId?: string;
 }
 
 /**
