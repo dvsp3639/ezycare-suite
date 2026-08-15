@@ -94,7 +94,15 @@ export async function generateLabReportPdfAsync(input: LabReportPdfInput): Promi
       logoDataUrl = null;
     }
   }
-  const doc = buildDoc(input, logoDataUrl, qrDataUrl);
+  let letterheadDataUrl: string | null = null;
+  if (config.letterheadUrl) {
+    try {
+      letterheadDataUrl = await loadImageAsDataUrl(config.letterheadUrl);
+    } catch {
+      letterheadDataUrl = null;
+    }
+  }
+  const doc = buildDoc(input, logoDataUrl, qrDataUrl, letterheadDataUrl);
   if (input.autoPrint) doc.autoPrint();
   return doc.output("blob");
 }
@@ -110,7 +118,12 @@ async function loadImageAsDataUrl(url: string): Promise<string> {
   });
 }
 
-function buildDoc(input: LabReportPdfInput, logoDataUrl: string | null, qrDataUrl: string | null): jsPDF {
+function buildDoc(
+  input: LabReportPdfInput,
+  logoDataUrl: string | null,
+  qrDataUrl: string | null,
+  letterheadDataUrl: string | null = null,
+): jsPDF {
   const config = { ...DEFAULT_LAB_REPORT_CONFIG, ...(input.config || {}) };
   const hospital = input.hospital || {};
   const accent = hexToRgb(config.accentColor);
@@ -134,10 +147,28 @@ function buildDoc(input: LabReportPdfInput, logoDataUrl: string | null, qrDataUr
 
   // ─── HEADER ───
   let y = M;
-  // Accent bar
-  doc.setFillColor(accent[0], accent[1], accent[2]);
-  doc.rect(0, 0, pageWidth, 6, "F");
-  y += 4;
+  if (letterheadDataUrl) {
+    // Uploaded letterhead banner replaces the generated text header.
+    let bannerH = 90;
+    try {
+      const props = (doc as any).getImageProperties?.(letterheadDataUrl);
+      if (props?.width && props?.height) bannerH = (pageWidth * props.height) / props.width;
+    } catch {/* ignore */}
+    bannerH = Math.min(bannerH, 150);
+    try {
+      doc.addImage(letterheadDataUrl, "PNG", 0, 0, pageWidth, bannerH);
+    } catch {/* ignore */}
+    if (qrDataUrl) {
+      try {
+        doc.addImage(qrDataUrl, "PNG", pageWidth - M - 48, bannerH + 6, 48, 48);
+      } catch {/* ignore */}
+    }
+    y = bannerH + (qrDataUrl ? 58 : 14) - 72; // title strip below adds y + 72
+  } else {
+    // Accent bar
+    doc.setFillColor(accent[0], accent[1], accent[2]);
+    doc.rect(0, 0, pageWidth, 6, "F");
+    y += 4;
 
   // Logo (left)
   if (logoDataUrl) {
@@ -192,6 +223,7 @@ function buildDoc(input: LabReportPdfInput, logoDataUrl: string | null, qrDataUr
       doc.setTextColor(120);
       doc.text("Scan to verify", pageWidth - M - 28, y + 64, { align: "center" });
     } catch {/* ignore */}
+  }
   }
 
   // Title strip

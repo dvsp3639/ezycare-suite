@@ -25,6 +25,10 @@ export interface LetterheadModuleConfig {
   footerNote?: string;
   accentColor?: string;
   titleOverride?: string;
+  /** Storage path (hospital-assets bucket) of a module-specific letterhead image. */
+  letterheadPath?: string;
+  /** Resolved signed URL for the module-specific letterhead image (runtime only). */
+  letterheadUrl?: string;
 }
 
 /**
@@ -67,8 +71,9 @@ export function buildLetterhead(
 
   let header = "";
   if (showHeader) {
-    if (profile?.letterheadUrl) {
-      header = `<div class="lh-header"><img src="${e(profile.letterheadUrl)}" class="lh-header-img" alt="Letterhead"/></div>`;
+    const headerImg = mod.letterheadUrl || profile?.letterheadUrl;
+    if (headerImg) {
+      header = `<div class="lh-header"><img src="${e(headerImg)}" class="lh-header-img" alt="Letterhead"/></div>`;
     } else if (profile) {
       const contactLine = [profile.address, profile.city, profile.state].filter(Boolean).map(e).join(", ");
       const commLine = [profile.phone ? `Tel: ${e(profile.phone)}` : "", profile.email ? e(profile.email) : "", profile.website ? e(profile.website) : ""].filter(Boolean).join(" • ");

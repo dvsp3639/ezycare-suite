@@ -26,6 +26,8 @@ export interface HospitalProfile {
     footerNote?: string;
     accentColor?: string;
     titleOverride?: string;
+    letterheadPath?: string;
+    letterheadUrl?: string;
   }>;
   website?: string;
   gstin?: string;
@@ -85,6 +87,19 @@ export function useHospitalProfile() {
       const compliance = (profileRow?.compliance as any) || {};
       const logoUrl = await resolveLogoUrl(branding.logoPath || branding.logoUrl);
       const letterheadUrl = await resolveLogoUrl(branding.letterheadPath || branding.letterheadUrl);
+
+      // Resolve per-module letterhead images so each document family can use its own header.
+      const rawModules: Record<string, any> = branding.letterheadModules || {};
+      const letterheadModules: Record<string, any> = {};
+      await Promise.all(
+        Object.entries(rawModules).map(async ([key, cfg]) => {
+          const c = { ...(cfg as any) };
+          if (c.letterheadPath || c.letterheadUrl) {
+            c.letterheadUrl = await resolveLogoUrl(c.letterheadPath || c.letterheadUrl);
+          }
+          letterheadModules[key] = c;
+        }),
+      );
       return {
         id: data.id,
         name: branding.displayName || data.name || FALLBACK.name,
@@ -102,11 +117,12 @@ export function useHospitalProfile() {
         footerNote: branding.letterhead?.footerNote || "",
         showLetterheadHeader: branding.letterhead?.showHeader !== false,
         showLetterheadFooter: branding.letterhead?.showFooter !== false,
-        letterheadModules: branding.letterheadModules || {},
+        letterheadModules,
         website: contact.website || "",
         gstin: compliance.gstin || "",
         reportConfig: {
           logoUrl,
+          letterheadUrl: letterheadModules.diagnostics?.letterheadUrl || letterheadUrl,
           accentColor: branding.accentColor,
           accreditation: compliance.accreditation,
           pathologistName: (profileRow as any)?.signatures?.pathologistName,

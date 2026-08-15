@@ -18,6 +18,8 @@ export interface LabReportConfig {
   pathologistReg: string;
   digitalSignatureUrl?: string;
   logoUrl?: string;
+  /** Full-width letterhead banner image; replaces the text header when set. */
+  letterheadUrl?: string;
   confidentialityNotice: string;
   customerSupport: string;
   turnaroundTime: string;
