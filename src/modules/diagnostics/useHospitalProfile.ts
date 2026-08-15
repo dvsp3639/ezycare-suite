@@ -122,6 +122,7 @@ export function useHospitalProfile() {
         gstin: compliance.gstin || "",
         reportConfig: {
           logoUrl,
+          letterheadUrl: letterheadModules.diagnostics?.letterheadUrl || letterheadUrl,
           accentColor: branding.accentColor,
           accreditation: compliance.accreditation,
           pathologistName: (profileRow as any)?.signatures?.pathologistName,
