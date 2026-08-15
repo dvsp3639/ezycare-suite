@@ -373,11 +373,9 @@ const Pharmacy = () => {
   };
 
   const handlePrintReceipt = () => {
-    const pw = window.open("", "_blank");
-    if (!pw) return;
     const e = escapeHtml;
     const lh = buildLetterhead(hospitalProfile as any, { title: `${issueType} Receipt`, module: "pharmacy" });
-    pw.document.write(`
+    const html = `
       <html><head><title>${e(issueType)} Receipt – ${e(selectedPatient?.name)}</title>
       <style>
         ${lh.styles}
@@ -403,9 +401,8 @@ const Pharmacy = () => {
       </div>
       ${lh.footer}
       </div></body></html>
-    `);
-    pw.document.close();
-    pw.print();
+    `;
+    printHtmlDocument(html, { title: `${issueType} Receipt` });
   };
 
   return (
