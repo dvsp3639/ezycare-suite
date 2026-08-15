@@ -17,6 +17,7 @@ import { clinicService } from "@/modules/clinic/services";
 import { snakeToCamel } from "@/lib/caseConverter";
 import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
+import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
 
 
 const formatDateDisplay = (dateStr: string) => {
@@ -556,7 +557,10 @@ const PatientRegistration = () => {
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs text-muted-foreground">Chronic Conditions</Label>
-              <Input value={form.chronicConditions} onChange={(e) => updateField("chronicConditions", e.target.value)} placeholder="e.g., Diabetes, Hypertension (optional)" />
+              <ChronicConditionsSelect
+                value={form.chronicConditions}
+                onChange={(v) => updateField("chronicConditions", v)}
+              />
             </div>
           </div>
           {((form.name && !isRegistered) || showAddNew) && (
