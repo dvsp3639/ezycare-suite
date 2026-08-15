@@ -428,8 +428,8 @@ const HospitalProfilePage = () => {
                     {m.key === "opd" && (
                       <div>
                         <Label className="text-xs">Prescription / bill layout template</Label>
-                        <p className="text-[11px] text-muted-foreground mb-2">Choose how the OP consultation bill is laid out when printed.</p>
-                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        <p className="text-[11px] text-muted-foreground mb-2">Choose how patient information is placed on the printed OP bill. Previews use sample data.</p>
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           {OPD_RECEIPT_TEMPLATES.map((t) => {
                             const active = (cfg.templateId || "classic") === t.id;
                             return (
@@ -437,13 +437,34 @@ const HospitalProfilePage = () => {
                                 key={t.id}
                                 type="button"
                                 onClick={() => setCfg({ templateId: t.id })}
-                                className={`text-left rounded-lg border p-3 transition-colors ${active ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50"}`}
+                                className={`text-left rounded-lg border p-2 transition-colors ${active ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50"}`}
                               >
+                                <div className="overflow-hidden rounded-md border mb-2">
+                                  <OpdTemplatePreview
+                                    template={t.id}
+                                    accent={cfg.accentColor || branding.accentColor || "#0d9488"}
+                                    title={cfg.titleOverride?.trim() || "OP Consultation Receipt"}
+                                    scale={0.3}
+                                    height={170}
+                                  />
+                                </div>
                                 <p className="text-sm font-medium text-foreground">{t.label}</p>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">{t.hint}</p>
                               </button>
                             );
                           })}
+                        </div>
+                        <div className="mt-4">
+                          <Label className="text-xs">Selected template preview</Label>
+                          <div className="mt-2 rounded-lg border bg-muted/30 p-3 overflow-hidden">
+                            <OpdTemplatePreview
+                              template={(cfg.templateId || "classic") as OpdReceiptTemplate}
+                              accent={cfg.accentColor || branding.accentColor || "#0d9488"}
+                              title={cfg.titleOverride?.trim() || "OP Consultation Receipt"}
+                              scale={0.62}
+                              height={420}
+                            />
+                          </div>
                         </div>
                       </div>
                     )}
