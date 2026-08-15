@@ -32,7 +32,7 @@ import { useMedicines } from "@/modules/pharmacy/hooks";
 import { pharmacyService } from "@/modules/pharmacy/services";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
-import { buildLetterhead } from "@/lib/letterhead";
+import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { MedicineInputBar } from "@/components/pharmacy/MedicineInputBar";
 import { supabase } from "@/integrations/supabase/client";
 import type { Medicine as DbMedicine } from "@/modules/pharmacy/types";
@@ -373,11 +373,9 @@ const Pharmacy = () => {
   };
 
   const handlePrintReceipt = () => {
-    const pw = window.open("", "_blank");
-    if (!pw) return;
     const e = escapeHtml;
     const lh = buildLetterhead(hospitalProfile as any, { title: `${issueType} Receipt`, module: "pharmacy" });
-    pw.document.write(`
+    const html = `
       <html><head><title>${e(issueType)} Receipt – ${e(selectedPatient?.name)}</title>
       <style>
         ${lh.styles}
@@ -403,9 +401,8 @@ const Pharmacy = () => {
       </div>
       ${lh.footer}
       </div></body></html>
-    `);
-    pw.document.close();
-    pw.print();
+    `;
+    printHtmlDocument(html, { title: `${issueType} Receipt` });
   };
 
   return (

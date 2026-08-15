@@ -31,7 +31,7 @@ import { ipdService } from "@/modules/ipd/services";
 import { usePatients } from "@/modules/patients/hooks";
 import { useStaffMembers } from "@/modules/staff/hooks";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
-import { buildLetterhead } from "@/lib/letterhead";
+import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -406,10 +406,8 @@ const IPD = () => {
 
   const handlePrintDischarge = () => {
     if (!printRef.current) return;
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
     const lh = buildLetterhead(hospitalProfile as any, { title: "Discharge Summary", module: "ipd" });
-    printWindow.document.write(`
+    const html = `
       <html><head><title>Discharge Summary</title>
       <style>
         ${lh.styles}
@@ -429,10 +427,8 @@ const IPD = () => {
       ${printRef.current.innerHTML}
       ${lh.footer}
       </div></body></html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => { printWindow.print(); printWindow.close(); }, 500);
+    `;
+    printHtmlDocument(html, { title: "Discharge Summary", closeAfter: true });
   };
 
   const availableBedsForTransfer = selectedAdmission ? beds.filter((b) => b.status === "Available" && b.id !== selectedAdmission.bedId) : [];

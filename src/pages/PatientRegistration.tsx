@@ -18,6 +18,9 @@ import { snakeToCamel } from "@/lib/caseConverter";
 import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
 import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
+import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
+import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 
 const formatDateDisplay = (dateStr: string) => {
@@ -77,6 +80,7 @@ const PatientRegistration = () => {
   const [searchMobile, setSearchMobile] = useState("");
   const [searchResults, setSearchResults] = useState<UIPatient[] | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const { data: hospitalProfile } = useHospitalProfile();
   const [selectedPatient, setSelectedPatient] = useState<UIPatient | null>(null);
   const [isRegistered, setIsRegistered] = useState(false);
   const [registrationNumber, setRegistrationNumber] = useState("");
@@ -300,6 +304,38 @@ const PatientRegistration = () => {
   const opdType = followupApplies ? "Follow Up" : "Normal";
   const consultationFee = followupApplies ? 0 : (doctorFees[selectedDoctorName] ?? 0);
 
+  const printOpdReceipt = (tokenNo: number, doctorName: string) => {
+    const e = escapeHtml;
+    const lh = buildLetterhead(hospitalProfile as any, { title: "OP Consultation Receipt", module: "opd" });
+    const rows: [string, string][] = [
+      ["Patient", form.name],
+      ["Reg. No.", registrationNumber],
+      ["Age / Gender", `${form.age || "—"} / ${form.gender || "—"}`],
+      ["Mobile", form.mobile || "—"],
+      ["Doctor", doctorName],
+      ["Date", formatDateDisplay(opdDate)],
+      ["Time Slot", opdTimeSlot],
+      ["Token No.", String(tokenNo)],
+      ["OPD Type", opdType],
+      ["Payment Mode", followupApplies ? "Free Follow-up" : paymentMode || "—"],
+      ["Consultation Fee", followupApplies ? "₹0 (Waived)" : `₹${consultationFee}`],
+    ];
+    const html = `
+      <html><head><title>OP Receipt – ${e(form.name)}</title>
+      <style>
+        ${lh.styles}
+        table { width:100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+        td { border: 1px solid #ddd; padding: 7px 10px; }
+        td.k { width: 38%; color:#555; font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
+        td.v { font-weight:600; }
+      </style></head><body><div class="lh-doc">
+      ${lh.header}
+      <table>${rows.map(([k, v]) => `<tr><td class="k">${e(k)}</td><td class="v">${e(v)}</td></tr>`).join("")}</table>
+      ${lh.footer}
+      </div></body></html>`;
+    printHtmlDocument(html, { title: "OP Receipt" });
+  };
+
   const handleOPDSave = async (print: boolean) => {
     if (!opdDate || !opdType || !opdDoctor || !opdTimeSlot) {
       toast.error("Please fill all OPD booking details");
@@ -327,9 +363,10 @@ const PatientRegistration = () => {
       }
 
       const maxToken = (rawAppointments || []).reduce((max: number, a: any) => Math.max(max, a.tokenNo || 0), 0);
+      const tokenNo = maxToken + 1;
 
       await createAppointment.mutateAsync({
-        tokenNo: maxToken + 1,
+        tokenNo,
         patientName: form.name,
         registrationNumber: registrationNumber,
         patientId: selectedPatient?.id || null,
@@ -356,7 +393,7 @@ const PatientRegistration = () => {
       toast.success(`OPD booked successfully${print ? " — Printing..." : ""}`, {
         description: `${form.name} | ${formatDateDisplay(opdDate)} | ${opdTimeSlot} | Token assigned`,
       });
-      if (print) window.print();
+      if (print) printOpdReceipt(tokenNo, doctor.doctorName);
       setShowOPD(false);
       setOpdDate("");
       setOpdDoctor("");
