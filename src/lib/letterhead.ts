@@ -104,3 +104,44 @@ export function buildLetterhead(
 
   return { styles, header: header + title, footer };
 }
+
+/**
+ * Opens a print window and waits for every image (letterhead, logo, signature)
+ * to finish loading before invoking print. Calling window.print() immediately
+ * after document.write() prints before remote images resolve, which is why
+ * uploaded letterheads were missing from receipts.
+ */
+export function printHtmlDocument(html: string, opts: { title?: string; closeAfter?: boolean } = {}) {
+  const pw = window.open("", "_blank");
+  if (!pw) return null;
+  pw.document.write(html);
+  pw.document.close();
+
+  const doPrint = () => {
+    try {
+      pw.focus();
+      pw.print();
+      if (opts.closeAfter) setTimeout(() => pw.close(), 300);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const waitForImages = () => {
+    const imgs = Array.from(pw.document.images || []);
+    const pending = imgs.filter((i) => !i.complete);
+    if (!pending.length) { doPrint(); return; }
+    let done = 0;
+    const settle = () => { if (++done >= pending.length) doPrint(); };
+    pending.forEach((i) => {
+      i.addEventListener("load", settle, { once: true });
+      i.addEventListener("error", settle, { once: true });
+    });
+    // Safety net: never block printing for more than 5s.
+    setTimeout(() => { if (done < pending.length) { done = pending.length; doPrint(); } }, 5000);
+  };
+
+  if (pw.document.readyState === "complete") waitForImages();
+  else pw.addEventListener("load", waitForImages, { once: true });
+  return pw;
+}
