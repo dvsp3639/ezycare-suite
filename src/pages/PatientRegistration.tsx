@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
 import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
+import { renderOpdReceiptBody, opdReceiptStyles, type OpdReceiptTemplate } from "@/lib/printTemplates";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { escapeHtml } from "@/lib/escapeHtml";
 
@@ -307,30 +308,29 @@ const PatientRegistration = () => {
   const printOpdReceipt = (tokenNo: number, doctorName: string) => {
     const e = escapeHtml;
     const lh = buildLetterhead(hospitalProfile as any, { title: "OP Consultation Receipt", module: "opd" });
-    const rows: [string, string][] = [
-      ["Patient", form.name],
-      ["Reg. No.", registrationNumber],
-      ["Age / Gender", `${form.age || "—"} / ${form.gender || "—"}`],
-      ["Mobile", form.mobile || "—"],
-      ["Doctor", doctorName],
-      ["Date", formatDateDisplay(opdDate)],
-      ["Time Slot", opdTimeSlot],
-      ["Token No.", String(tokenNo)],
-      ["OPD Type", opdType],
-      ["Payment Mode", followupApplies ? "Free Follow-up" : paymentMode || "—"],
-      ["Consultation Fee", followupApplies ? "₹0 (Waived)" : `₹${consultationFee}`],
-    ];
+    const template = ((hospitalProfile as any)?.letterheadModules?.opd?.templateId ||
+      "classic") as OpdReceiptTemplate;
+    const data = {
+      patient: form.name,
+      regNo: registrationNumber,
+      ageGender: `${form.age || "—"} / ${form.gender || "—"}`,
+      mobile: form.mobile || "—",
+      doctor: doctorName,
+      date: formatDateDisplay(opdDate),
+      timeSlot: opdTimeSlot,
+      tokenNo: String(tokenNo),
+      opdType,
+      paymentMode: followupApplies ? "Free Follow-up" : paymentMode || "—",
+      fee: followupApplies ? "₹0 (Waived)" : `₹${consultationFee}`,
+    };
     const html = `
       <html><head><title>OP Receipt – ${e(form.name)}</title>
       <style>
         ${lh.styles}
-        table { width:100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
-        td { border: 1px solid #ddd; padding: 7px 10px; }
-        td.k { width: 38%; color:#555; font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
-        td.v { font-weight:600; }
+        ${opdReceiptStyles(template)}
       </style></head><body><div class="lh-doc">
       ${lh.header}
-      <table>${rows.map(([k, v]) => `<tr><td class="k">${e(k)}</td><td class="v">${e(v)}</td></tr>`).join("")}</table>
+      ${renderOpdReceiptBody(template, data)}
       ${lh.footer}
       </div></body></html>`;
     printHtmlDocument(html, { title: "OP Receipt" });
