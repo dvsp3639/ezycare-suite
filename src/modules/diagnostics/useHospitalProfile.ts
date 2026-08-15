@@ -130,6 +130,8 @@ export function useHospitalProfile() {
           digitalSignatureUrl: (profileRow as any)?.signatures?.digitalSignatureUrl,
           watermarkText: branding.watermarkText,
           showWatermark: !!branding.watermarkText,
+          logoWatermark: letterheadModules.diagnostics?.watermark ?? true,
+          watermarkOpacity: letterheadModules.diagnostics?.watermarkOpacity ?? 0.08,
           customerSupport: contact.email || contact.supportEmail,
         },
       };

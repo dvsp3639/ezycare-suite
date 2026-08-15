@@ -145,6 +145,20 @@ function buildDoc(
     doc.setTextColor(0);
   }
 
+  // ─── Optional hospital-logo watermark ───
+  if (config.logoWatermark !== false && logoDataUrl) {
+    const op = Math.min(0.5, Math.max(0.02, config.watermarkOpacity ?? 0.08));
+    try {
+      const props = (doc as any).getImageProperties?.(logoDataUrl);
+      const w = pageWidth * 0.5;
+      const h = props?.width && props?.height ? (w * props.height) / props.width : w;
+      (doc as any).saveGraphicsState?.();
+      (doc as any).setGState?.(new (doc as any).GState({ opacity: op }));
+      doc.addImage(logoDataUrl, "PNG", (pageWidth - w) / 2, (pageHeight - h) / 2, w, h);
+      (doc as any).restoreGraphicsState?.();
+    } catch { /* ignore watermark failures */ }
+  }
+
   // ─── HEADER ───
   let y = M;
   if (letterheadDataUrl) {

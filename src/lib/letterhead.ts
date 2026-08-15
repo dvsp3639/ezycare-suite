@@ -31,6 +31,10 @@ export interface LetterheadModuleConfig {
   letterheadUrl?: string;
   /** Selected print layout template for this document family (see printTemplates.ts). */
   templateId?: string;
+  /** Print the hospital logo as a faint watermark behind the document body. */
+  watermark?: boolean;
+  /** Watermark opacity, 0.02 – 0.5 (default 0.08). */
+  watermarkOpacity?: number;
 }
 
 /**
@@ -56,6 +60,10 @@ export function buildLetterhead(
   const showFooter =
     opts.showFooter !== false && (mod.showFooter ?? profile?.showLetterheadFooter !== false);
 
+  const watermarkUrl = profile?.logoUrl || "";
+  const watermarkOn = (mod.watermark ?? true) && !!watermarkUrl;
+  const wmOpacity = Math.min(0.5, Math.max(0.02, mod.watermarkOpacity ?? 0.08));
+
   const styles = `
     body { font-family: 'Segoe UI', Arial, sans-serif; color: #1a1a1a; }
     .lh-doc { max-width: 780px; margin: 0 auto; padding: 24px 32px; }
@@ -68,18 +76,24 @@ export function buildLetterhead(
     .lh-header-text .lh-meta { font-size: 11px; color: #666; }
     .lh-title { text-align:center; font-size:15px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin: 8px 0 18px; color:#333; }
     .lh-footer { margin-top: 28px; padding-top: 10px; border-top: 1px dashed #bbb; text-align: center; font-size: 11px; color: #666; }
+    .lh-watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 60%; max-width: 420px; opacity: ${wmOpacity}; z-index: 0; pointer-events: none; }
+    .lh-doc { position: relative; z-index: 1; }
     @media print { .lh-doc { padding: 12px 16px; } }
+    @media print { .lh-watermark { position: fixed; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   `;
 
-  let header = "";
+  let header = watermarkOn
+    ? `<img src="${e(watermarkUrl)}" class="lh-watermark" alt="" aria-hidden="true"/>`
+    : "";
   if (showHeader) {
     const headerImg = mod.letterheadUrl || profile?.letterheadUrl;
     if (headerImg) {
-      header = `<div class="lh-header"><img src="${e(headerImg)}" class="lh-header-img" alt="Letterhead"/></div>`;
+      header += `<div class="lh-header"><img src="${e(headerImg)}" class="lh-header-img" alt="Letterhead"/></div>`;
     } else if (profile) {
       const contactLine = [profile.address, profile.city, profile.state].filter(Boolean).map(e).join(", ");
       const commLine = [profile.phone ? `Tel: ${e(profile.phone)}` : "", profile.email ? e(profile.email) : "", profile.website ? e(profile.website) : ""].filter(Boolean).join(" • ");
-      header = `
+      header += `
         <div class="lh-header lh-header-text">
           ${profile.logoUrl ? `<img src="${e(profile.logoUrl)}" alt="Logo"/>` : ""}
           <div>

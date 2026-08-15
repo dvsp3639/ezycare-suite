@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Upload, Save, Building2, Palette, FileSignature, ShieldCheck, Image as ImageIcon, Trash2 } from "lucide-react";
@@ -400,8 +401,34 @@ const HospitalProfilePage = () => {
                             onCheckedChange={(v) => setCfg({ showFooter: v })}
                           />
                         </label>
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          Logo watermark
+                          <Switch
+                            checked={cfg.watermark ?? true}
+                            onCheckedChange={(v) => setCfg({ watermark: v })}
+                          />
+                        </label>
                       </div>
                     </div>
+                    {(cfg.watermark ?? true) && (
+                      <div className="rounded-md bg-muted/40 px-3 py-2">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>Watermark transparency</span>
+                          <span className="font-medium text-foreground">{Math.round((cfg.watermarkOpacity ?? 0.08) * 100)}%</span>
+                        </div>
+                        <Slider
+                          className="mt-2"
+                          min={2}
+                          max={50}
+                          step={1}
+                          value={[Math.round((cfg.watermarkOpacity ?? 0.08) * 100)]}
+                          onValueChange={(v) => setCfg({ watermarkOpacity: (v[0] || 8) / 100 })}
+                        />
+                        <p className="text-[11px] text-muted-foreground mt-1">
+                          Uses the hospital logo, printed faintly behind the bill content.
+                        </p>
+                      </div>
+                    )}
                     <div className="grid md:grid-cols-3 gap-3">
                       <div>
                         <Label className="text-xs">Document title override</Label>
