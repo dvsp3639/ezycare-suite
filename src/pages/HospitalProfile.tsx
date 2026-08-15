@@ -50,6 +50,9 @@ const HospitalProfilePage = () => {
   const [logoPreview, setLogoPreview] = useState<string>("");
   const [signaturePreview, setSignaturePreview] = useState<string>("");
   const [letterheadPreview, setLetterheadPreview] = useState<string>("");
+  const [modulePreviews, setModulePreviews] = useState<Record<string, string>>({});
+  const [uploadingModule, setUploadingModule] = useState<string | null>(null);
+  const moduleInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const { data, isLoading } = useQuery({
     queryKey: ["hospital-profile-editor", user?.id],
@@ -108,6 +111,16 @@ const HospitalProfilePage = () => {
         const { data: s } = await supabase.storage.from("hospital-assets").createSignedUrl(sigPath, 3600);
         setSignaturePreview(s?.signedUrl || "");
       }
+      const mods = b.letterheadModules || {};
+      const previews: Record<string, string> = {};
+      await Promise.all(
+        Object.entries(mods).map(async ([key, cfg]: [string, any]) => {
+          if (!cfg?.letterheadPath) return;
+          const { data: s } = await supabase.storage.from("hospital-assets").createSignedUrl(cfg.letterheadPath, 3600);
+          if (s?.signedUrl) previews[key] = s.signedUrl;
+        }),
+      );
+      setModulePreviews(previews);
     })();
   }, [data]);
 
@@ -147,6 +160,32 @@ const HospitalProfilePage = () => {
     const f = e.target.files?.[0]; if (!f) return;
     const res = await uploadLetterhead(f);
     if (res) { setBranding((b) => ({ ...b, letterheadPath: res.path })); setLetterheadPreview(res.url); }
+  };
+
+  const onModuleLetterheadChange = async (moduleKey: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f || !hospitalId) return;
+    setUploadingModule(moduleKey);
+    try {
+      const ext = f.name.split(".").pop() || "png";
+      const path = `${hospitalId}/letterhead-${moduleKey}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage.from("hospital-assets").upload(path, f, { upsert: true, contentType: f.type });
+      if (error) throw error;
+      const { data: signed } = await supabase.storage.from("hospital-assets").createSignedUrl(path, 3600);
+      setBranding((b) => ({
+        ...b,
+        letterheadModules: {
+          ...(b.letterheadModules || {}),
+          [moduleKey]: { ...(b.letterheadModules?.[moduleKey] || {}), letterheadPath: path },
+        },
+      }));
+      setModulePreviews((p) => ({ ...p, [moduleKey]: signed?.signedUrl || "" }));
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingModule(null);
+    }
   };
 
   const onLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
