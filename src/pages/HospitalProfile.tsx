@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Upload, Save, Building2, Palette, FileSignature, ShieldCheck, Image as ImageIcon, Trash2 } from "lucide-react";
 import { LETTERHEAD_MODULES, type LetterheadModuleConfig } from "@/lib/letterhead";
+import { OPD_RECEIPT_TEMPLATES } from "@/lib/printTemplates";
 
 interface Branding {
   displayName?: string;
@@ -424,6 +425,28 @@ const HospitalProfilePage = () => {
                         <Input value={cfg.footerNote || ""} placeholder="Inherit global footer" onChange={(e) => setCfg({ footerNote: e.target.value })} />
                       </div>
                     </div>
+                    {m.key === "opd" && (
+                      <div>
+                        <Label className="text-xs">Prescription / bill layout template</Label>
+                        <p className="text-[11px] text-muted-foreground mb-2">Choose how the OP consultation bill is laid out when printed.</p>
+                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                          {OPD_RECEIPT_TEMPLATES.map((t) => {
+                            const active = (cfg.templateId || "classic") === t.id;
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => setCfg({ templateId: t.id })}
+                                className={`text-left rounded-lg border p-3 transition-colors ${active ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50"}`}
+                              >
+                                <p className="text-sm font-medium text-foreground">{t.label}</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">{t.hint}</p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                     <div>
                       <Label className="text-xs">Module letterhead image</Label>
                       <p className="text-[11px] text-muted-foreground mb-2">Used on this module's bills, receipts and reports. Falls back to the global letterhead when empty.</p>
