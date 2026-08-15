@@ -18,6 +18,9 @@ import { snakeToCamel } from "@/lib/caseConverter";
 import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
 import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
+import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
+import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
+import { escapeHtml } from "@/lib/escapeHtml";
 
 
 const formatDateDisplay = (dateStr: string) => {
