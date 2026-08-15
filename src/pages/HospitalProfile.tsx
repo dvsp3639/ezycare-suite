@@ -13,7 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Upload, Save, Building2, Palette, FileSignature, ShieldCheck, Image as ImageIcon, Trash2 } from "lucide-react";
 import { LETTERHEAD_MODULES, type LetterheadModuleConfig } from "@/lib/letterhead";
-import { OPD_RECEIPT_TEMPLATES, opdReceiptStyles, renderOpdReceiptBody, type OpdReceiptTemplate } from "@/lib/printTemplates";
+import { OPD_RECEIPT_TEMPLATES, type OpdReceiptTemplate } from "@/lib/printTemplates";
+import { OpdTemplatePreview } from "@/components/hospital/OpdTemplatePreview";
 
 interface Branding {
   displayName?: string;
