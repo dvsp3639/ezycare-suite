@@ -9,6 +9,10 @@ export interface LabReportConfig {
   showTrend: boolean;
   showWatermark: boolean;
   watermarkText: string;
+  /** Print the hospital logo faintly behind the report body. */
+  logoWatermark?: boolean;
+  /** Opacity for the logo watermark (0.02 – 0.5). */
+  watermarkOpacity?: number;
   showQrCode: boolean;
   showAccreditation: boolean;
   accreditation: string[];        // e.g. ["NABL", "NABH"]
