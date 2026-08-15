@@ -417,6 +417,27 @@ export type Database = {
           },
         ]
       }
+      chronic_conditions: {
+        Row: {
+          category: string | null
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       composite_test_items: {
         Row: {
           child_test_id: string
