@@ -424,6 +424,34 @@ const HospitalProfilePage = () => {
                         <Input value={cfg.footerNote || ""} placeholder="Inherit global footer" onChange={(e) => setCfg({ footerNote: e.target.value })} />
                       </div>
                     </div>
+                    <div>
+                      <Label className="text-xs">Module letterhead image</Label>
+                      <p className="text-[11px] text-muted-foreground mb-2">Used on this module's bills, receipts and reports. Falls back to the global letterhead when empty.</p>
+                      <div className="flex items-start gap-3 flex-wrap">
+                        <div className="w-56 h-20 rounded-lg border-2 border-dashed border-border flex items-center justify-center bg-muted/30 overflow-hidden">
+                          {modulePreviews[m.key]
+                            ? <img src={modulePreviews[m.key]} alt={`${m.label} letterhead`} className="max-w-full max-h-full object-contain" />
+                            : <ImageIcon className="h-5 w-5 text-muted-foreground" />}
+                        </div>
+                        <div className="space-y-2">
+                          <input
+                            ref={(el) => { moduleInputRefs.current[m.key] = el; }}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => onModuleLetterheadChange(m.key, e)}
+                          />
+                          <Button variant="outline" size="sm" className="gap-2" disabled={uploadingModule === m.key} onClick={() => moduleInputRefs.current[m.key]?.click()}>
+                            {uploadingModule === m.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} Upload
+                          </Button>
+                          {cfg.letterheadPath && (
+                            <Button variant="ghost" size="sm" className="gap-1 text-destructive" onClick={() => { setCfg({ letterheadPath: undefined }); setModulePreviews((p) => ({ ...p, [m.key]: "" })); }}>
+                              <Trash2 className="h-3 w-3" /> Remove
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
