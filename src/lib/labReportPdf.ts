@@ -147,10 +147,28 @@ function buildDoc(
 
   // ─── HEADER ───
   let y = M;
-  // Accent bar
-  doc.setFillColor(accent[0], accent[1], accent[2]);
-  doc.rect(0, 0, pageWidth, 6, "F");
-  y += 4;
+  if (letterheadDataUrl) {
+    // Uploaded letterhead banner replaces the generated text header.
+    let bannerH = 90;
+    try {
+      const props = (doc as any).getImageProperties?.(letterheadDataUrl);
+      if (props?.width && props?.height) bannerH = (pageWidth * props.height) / props.width;
+    } catch {/* ignore */}
+    bannerH = Math.min(bannerH, 150);
+    try {
+      doc.addImage(letterheadDataUrl, "PNG", 0, 0, pageWidth, bannerH);
+    } catch {/* ignore */}
+    if (qrDataUrl) {
+      try {
+        doc.addImage(qrDataUrl, "PNG", pageWidth - M - 48, bannerH + 6, 48, 48);
+      } catch {/* ignore */}
+    }
+    y = bannerH + (qrDataUrl ? 58 : 14) - 72; // title strip below adds y + 72
+  } else {
+    // Accent bar
+    doc.setFillColor(accent[0], accent[1], accent[2]);
+    doc.rect(0, 0, pageWidth, 6, "F");
+    y += 4;
 
   // Logo (left)
   if (logoDataUrl) {
@@ -205,6 +223,7 @@ function buildDoc(
       doc.setTextColor(120);
       doc.text("Scan to verify", pageWidth - M - 28, y + 64, { align: "center" });
     } catch {/* ignore */}
+  }
   }
 
   // Title strip
