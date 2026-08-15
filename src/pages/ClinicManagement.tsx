@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { resolveLabReportUrl } from "@/lib/labReports";
 import { useClinicData } from "@/contexts/ClinicDataContext";
 import { RescheduleDialog, type RescheduleTarget } from "@/components/clinic/RescheduleDialog";
+import { PatientHistoryPanel } from "@/components/clinic/PatientHistoryPanel";
 import { usePatients } from "@/modules/patients/hooks";
 import { useDoctorSchedules } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
@@ -1057,13 +1058,22 @@ const ClinicManagement = () => {
 
               {/* Consult tabs */}
               <Tabs value={consultTab} onValueChange={setConsultTab}>
-                <TabsList className="w-full grid grid-cols-5">
+                <TabsList className="w-full grid grid-cols-6">
+                  <TabsTrigger value="history" className="text-xs"><FileText className="h-3.5 w-3.5 mr-1" /> History</TabsTrigger>
                   <TabsTrigger value="vitals" className="text-xs"><Activity className="h-3.5 w-3.5 mr-1" /> Vitals</TabsTrigger>
                   <TabsTrigger value="labs" className="text-xs"><FlaskConical className="h-3.5 w-3.5 mr-1" /> Labs</TabsTrigger>
                   <TabsTrigger value="diagnosis" className="text-xs"><Stethoscope className="h-3.5 w-3.5 mr-1" /> Diagnosis</TabsTrigger>
                   <TabsTrigger value="prescription" className="text-xs"><Pill className="h-3.5 w-3.5 mr-1" /> Rx</TabsTrigger>
                   <TabsTrigger value="followup" className="text-xs"><CalendarPlus className="h-3.5 w-3.5 mr-1" /> Follow-up</TabsTrigger>
                 </TabsList>
+
+                {/* History Tab */}
+                <TabsContent value="history" className="mt-4">
+                  <PatientHistoryPanel
+                    registrationNumber={consultPatient.registrationNumber}
+                    currentAppointmentId={consultPatient.id}
+                  />
+                </TabsContent>
 
                 {/* Vitals Tab */}
                 <TabsContent value="vitals" className="mt-4">
