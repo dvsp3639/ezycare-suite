@@ -94,7 +94,15 @@ export async function generateLabReportPdfAsync(input: LabReportPdfInput): Promi
       logoDataUrl = null;
     }
   }
-  const doc = buildDoc(input, logoDataUrl, qrDataUrl);
+  let letterheadDataUrl: string | null = null;
+  if (config.letterheadUrl) {
+    try {
+      letterheadDataUrl = await loadImageAsDataUrl(config.letterheadUrl);
+    } catch {
+      letterheadDataUrl = null;
+    }
+  }
+  const doc = buildDoc(input, logoDataUrl, qrDataUrl, letterheadDataUrl);
   if (input.autoPrint) doc.autoPrint();
   return doc.output("blob");
 }
@@ -110,7 +118,12 @@ async function loadImageAsDataUrl(url: string): Promise<string> {
   });
 }
 
-function buildDoc(input: LabReportPdfInput, logoDataUrl: string | null, qrDataUrl: string | null): jsPDF {
+function buildDoc(
+  input: LabReportPdfInput,
+  logoDataUrl: string | null,
+  qrDataUrl: string | null,
+  letterheadDataUrl: string | null = null,
+): jsPDF {
   const config = { ...DEFAULT_LAB_REPORT_CONFIG, ...(input.config || {}) };
   const hospital = input.hospital || {};
   const accent = hexToRgb(config.accentColor);
