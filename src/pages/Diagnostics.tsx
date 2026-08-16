@@ -58,6 +58,10 @@ interface DisplayLabOrder {
   orderedAt: string;
   patientName: string;
   patientRegNo: string;
+  patientAge?: number | null;
+  patientGender?: string | null;
+  patientMobile?: string | null;
+  patientAddress?: string | null;
   sampleCollectedAt?: string | null;
   completedAt?: string | null;
   results?: { parameter: string; value: string; unit: string; normalRange: string; isAbnormal: boolean }[];
@@ -81,6 +85,10 @@ function mapDbOrder(o: any): DisplayLabOrder {
     orderedAt: o.orderedAt ? new Date(o.orderedAt).toLocaleTimeString() : "",
     patientName: o.patientName,
     patientRegNo: o.patientRegNo,
+    patientAge: o.patientAge ?? null,
+    patientGender: o.patientGender ?? null,
+    patientMobile: o.patientMobile ?? null,
+    patientAddress: o.patientAddress ?? null,
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
     results: (o.results || []).map((r: any) => ({
@@ -296,8 +304,11 @@ const Diagnostics = () => {
           config: { ...loadLabReportConfig(), ...(hospitalProfile?.reportConfig || {}) },
           patientName: resultOrder.patientName,
           patientRegNo: resultOrder.patientRegNo,
+          patientAge: resultOrder.patientAge != null ? String(resultOrder.patientAge) : "—",
+          patientGender: resultOrder.patientGender || "—",
+          patientMobile: resultOrder.patientMobile || "—",
+          patientAddress: resultOrder.patientAddress || "—",
           uhid: resultOrder.patientRegNo,
-          reportId: resultOrder.id,
           orderedBy: resultOrder.orderedBy,
           priority: resultOrder.priority,
           orderedAt: resultOrder.orderedAt,
@@ -1249,6 +1260,9 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
     <div className="diagnostics-print-meta">
       <div><span>Patient</span><strong>{order.patientName}</strong></div>
       <div><span>Reg No</span><strong>{order.patientRegNo}</strong></div>
+      <div><span>Age / Gender</span><strong>{order.patientAge != null ? `${order.patientAge} / ${order.patientGender || "—"}` : order.patientGender || "—"}</strong></div>
+      <div><span>Mobile</span><strong>{order.patientMobile || "—"}</strong></div>
+      <div><span>Address</span><strong>{order.patientAddress || "—"}</strong></div>
       <div><span>Test</span><strong>{order.testName}</strong></div>
       <div><span>Category</span><strong>{order.category}</strong></div>
       <div><span>Ordered By</span><strong>{order.orderedBy}</strong></div>

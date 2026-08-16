@@ -236,6 +236,10 @@ export const diagnosticsService = {
     if (error) throw error;
     return (data || []).map((d: any) => ({
       ...snakeToCamel(d),
+      patientAge: d.patient_age,
+      patientGender: d.patient_gender,
+      patientMobile: d.patient_mobile,
+      patientAddress: d.patient_address,
       results: (d.lab_results || []).map((r: any) => snakeToCamel(r)),
     })) as LabOrder[];
   },

@@ -45,6 +45,10 @@ export interface LabOrder {
   ordered_by: string;
   patient_name: string;
   patient_reg_no: string;
+  patient_age: number | null;
+  patient_gender: string | null;
+  patient_mobile: string | null;
+  patient_address: string | null;
   ordered_at: string;
   sample_collected_at: string | null;
   completed_at: string | null;
@@ -63,8 +67,12 @@ export interface LabResult {
   is_abnormal: boolean;
 }
 
-export type LabOrderInsert = Omit<LabOrder, "id" | "created_at" | "hospital_id" | "results"> & {
+export type LabOrderInsert = Omit<LabOrder, "id" | "created_at" | "hospital_id" | "results" | "patient_age" | "patient_gender" | "patient_mobile" | "patient_address"> & {
   hospital_id?: string;
+  patient_age?: number | null;
+  patient_gender?: string | null;
+  patient_mobile?: string | null;
+  patient_address?: string | null;
 };
 
 // Used when saving parameters (without id/test_id/hospital_id)

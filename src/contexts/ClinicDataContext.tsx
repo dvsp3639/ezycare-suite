@@ -193,7 +193,7 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
     for (const lab of labOrders) {
       if (lab.id.startsWith("lab-")) {
         try {
-          const created = await diagnosticsService.createLabOrder({
+        const created = await diagnosticsService.createLabOrder({
             appointment_id: id,
             test_name: lab.testName,
             category: lab.category,
@@ -204,6 +204,10 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
             ordered_by: lab.orderedBy,
             patient_name: lab.patientName,
             patient_reg_no: lab.patientRegNo,
+            patient_age: lab.patientAge ?? null,
+            patient_gender: lab.patientGender ?? null,
+            patient_mobile: lab.patientMobile ?? null,
+            patient_address: lab.patientAddress ?? null,
             payment_status: "Pending",
             payment_mode: null,
             report_notes: "",
