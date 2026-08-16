@@ -108,6 +108,8 @@ const PatientRegistration = () => {
 
   const createPatient = useCreatePatient();
   const createAppointment = useCreateAppointment();
+  const qc = useQueryClient();
+  const [bookingBusy, setBookingBusy] = useState(false);
 
   // Fetch schedules for OPD date
   const { data: rawSchedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useDoctorSchedules(opdDate || undefined);
@@ -715,7 +717,7 @@ const PatientRegistration = () => {
             </Button>
             <Button
               className="flex-1"
-              disabled={createAppointment.isPending}
+              disabled={bookingBusy}
               onClick={async () => {
                 setShowBookConfirm(false);
                 await handleOPDSave(pendingPrint);
@@ -846,11 +848,11 @@ const PatientRegistration = () => {
             </div>
           )}
           <div className="flex gap-3 mt-4 pt-4 border-t border-border">
-            <Button onClick={() => { setPendingPrint(false); setShowBookConfirm(true); }} disabled={createAppointment.isPending}>
-              {createAppointment.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            <Button onClick={() => { setPendingPrint(false); setShowBookConfirm(true); }} disabled={bookingBusy}>
+              {bookingBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
               Save
             </Button>
-            <Button variant="outline" onClick={() => { setPendingPrint(true); setShowBookConfirm(true); }} disabled={createAppointment.isPending}>
+            <Button variant="outline" onClick={() => { setPendingPrint(true); setShowBookConfirm(true); }} disabled={bookingBusy}>
               <Printer className="mr-2 h-4 w-4" />
               Save & Print
             </Button>
