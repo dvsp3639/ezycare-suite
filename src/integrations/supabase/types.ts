@@ -1935,6 +1935,10 @@ export type Database = {
           id: string
           ordered_at: string
           ordered_by: string
+          patient_address: string | null
+          patient_age: number | null
+          patient_gender: string | null
+          patient_mobile: string | null
           patient_name: string
           patient_reg_no: string
           payment_mode: string | null
@@ -1958,6 +1962,10 @@ export type Database = {
           id?: string
           ordered_at?: string
           ordered_by: string
+          patient_address?: string | null
+          patient_age?: number | null
+          patient_gender?: string | null
+          patient_mobile?: string | null
           patient_name: string
           patient_reg_no: string
           payment_mode?: string | null
@@ -1981,6 +1989,10 @@ export type Database = {
           id?: string
           ordered_at?: string
           ordered_by?: string
+          patient_address?: string | null
+          patient_age?: number | null
+          patient_gender?: string | null
+          patient_mobile?: string | null
           patient_name?: string
           patient_reg_no?: string
           payment_mode?: string | null
