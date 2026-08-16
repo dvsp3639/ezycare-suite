@@ -1272,9 +1272,15 @@ const ClinicManagement = () => {
                         <Select value={newLabTest} onValueChange={setNewLabTest}>
                           <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Choose a test..." /></SelectTrigger>
                           <SelectContent>
-                            {labTestCatalog.filter((t) => t.category === newLabCategory).map((t) => (
-                              <SelectItem key={t.id} value={t.name}>{t.name}</SelectItem>
-                            ))}
+                            {labTestCatalog
+                              .filter((t: any) => t.category === newLabCategory)
+                              .slice()
+                              .sort((a: any, b: any) => (Number(!!b.isFavorite) - Number(!!a.isFavorite)) || a.name.localeCompare(b.name))
+                              .map((t: any) => (
+                                <SelectItem key={t.id} value={t.name}>
+                                  {t.isFavorite ? "⭐ " : ""}{t.name}{t.price ? ` — ₹${t.price}` : ""}
+                                </SelectItem>
+                              ))}
                           </SelectContent>
                         </Select>
                       </div>

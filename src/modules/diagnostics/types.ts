@@ -24,6 +24,8 @@ export interface LabTestCatalogItem {
   category: "Blood" | "Urine" | "Radiology" | "Serology";
   price: number;
   isFavorite?: boolean;
+  /** true when the test comes from the shared master library (not hospital-owned) */
+  isMaster?: boolean;
   created_at: string;
   parameters?: LabTestParameter[];
 }

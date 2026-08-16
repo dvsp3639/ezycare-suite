@@ -180,7 +180,7 @@ const Inventory = () => {
       const allTests = (dbLabCatalog as any[]).filter((t: any) => !t.name?.startsWith("__placeholder_"));
       setLabTests(allTests.map((t: any) => ({
         id: t.id, name: t.name, category: t.category || "Blood",
-        price: t.price || 0, isFavorite: t.isFavorite ?? false,
+        price: t.price || 0, isFavorite: t.isFavorite ?? false, isMaster: !!t.isMaster,
         parameters: (t.parameters || []).map((p: any) => ({
           name: p.name, unit: p.unit || "",
           ranges: (p.ranges || []).map((r: any) => ({
@@ -1021,7 +1021,14 @@ const Inventory = () => {
                     <TableBody>
                       {tests.map((t) => (
                         <TableRow key={t.id}>
-                          <TableCell className="font-medium text-sm">{t.name}</TableCell>
+                          <TableCell className="font-medium text-sm">
+                            <span className="flex items-center gap-2">
+                              {t.name}
+                              {(t as any).isMaster && (
+                                <Badge variant="outline" className="text-[10px] text-muted-foreground">Standard</Badge>
+                              )}
+                            </span>
+                          </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             {t.parameters.length > 0 ? (
                               <div className="space-y-0.5">

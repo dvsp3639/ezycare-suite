@@ -1475,6 +1475,54 @@ export type Database = {
           },
         ]
       }
+      hospital_lab_test_overrides: {
+        Row: {
+          created_at: string
+          hospital_id: string
+          id: string
+          is_favorite: boolean
+          is_hidden: boolean
+          master_test_id: string
+          price: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          hospital_id: string
+          id?: string
+          is_favorite?: boolean
+          is_hidden?: boolean
+          master_test_id: string
+          price?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          is_favorite?: boolean
+          is_hidden?: boolean
+          master_test_id?: string
+          price?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_lab_test_overrides_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hospital_lab_test_overrides_master_test_id_fkey"
+            columns: ["master_test_id"]
+            isOneToOne: false
+            referencedRelation: "lab_test_master"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hospital_profiles: {
         Row: {
           basic: Json
@@ -2048,6 +2096,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      lab_test_master: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          parameters: Json
+          price: number
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          parameters?: Json
+          price?: number
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          parameters?: Json
+          price?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       lab_test_parameter_ranges: {
         Row: {
