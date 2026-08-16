@@ -255,8 +255,8 @@ const HospitalProfilePage = () => {
     <div className="p-4 lg:p-6 max-w-6xl mx-auto space-y-4 animate-fade-in">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" /> Hospital Profile</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Enterprise branding, letterhead, compliance & signatures — applied across reports, receipts and dashboards.</p>
+          <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" /> Hospital Setup</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Basic details, branding, configuration, compliance & signatures — applied across reports, receipts and dashboards.</p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 text-sm">
@@ -270,12 +270,17 @@ const HospitalProfilePage = () => {
       </div>
 
       <Tabs defaultValue="basic">
-        <TabsList className="grid grid-cols-4 w-full max-w-2xl">
+        <TabsList className="grid grid-cols-5 w-full max-w-3xl">
           <TabsTrigger value="basic"><Building2 className="h-4 w-4 mr-1" /> Basic</TabsTrigger>
           <TabsTrigger value="branding"><Palette className="h-4 w-4 mr-1" /> Branding</TabsTrigger>
+          <TabsTrigger value="configuration"><Settings2 className="h-4 w-4 mr-1" /> Configuration</TabsTrigger>
           <TabsTrigger value="compliance"><ShieldCheck className="h-4 w-4 mr-1" /> Compliance</TabsTrigger>
           <TabsTrigger value="signatures"><FileSignature className="h-4 w-4 mr-1" /> Signatures</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="configuration" className="mt-4 space-y-4">
+          <HospitalSettings embedded />
+        </TabsContent>
 
         <TabsContent value="basic" className="mt-4 space-y-4">
           <Card>
