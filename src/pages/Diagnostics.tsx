@@ -1267,7 +1267,6 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
             <th>Value</th>
             <th>Unit</th>
             <th>Normal Range</th>
-            <th>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -1277,7 +1276,6 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
               <td className={result.isAbnormal ? "diagnostics-print-abnormal" : undefined}>{result.value}</td>
               <td>{result.unit || "—"}</td>
               <td>{result.normalRange || "—"}</td>
-              <td className={result.isAbnormal ? "diagnostics-print-abnormal" : undefined}>{result.isAbnormal ? "ABNORMAL" : "Normal"}</td>
             </tr>
           ))}
         </tbody>
