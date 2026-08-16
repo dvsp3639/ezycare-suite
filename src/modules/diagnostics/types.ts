@@ -45,6 +45,10 @@ export interface LabOrder {
   ordered_by: string;
   patient_name: string;
   patient_reg_no: string;
+  patient_age: number | null;
+  patient_gender: string | null;
+  patient_mobile: string | null;
+  patient_address: string | null;
   ordered_at: string;
   sample_collected_at: string | null;
   completed_at: string | null;

@@ -56,6 +56,10 @@ export interface LabOrder {
   orderedAt: string;
   patientName: string;
   patientRegNo: string;
+  patientAge?: number | null;
+  patientGender?: string | null;
+  patientMobile?: string | null;
+  patientAddress?: string | null;
   sampleCollectedAt?: string;
   completedAt?: string;
   results?: LabResult[];
