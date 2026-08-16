@@ -146,18 +146,19 @@ export const diagnosticsService = {
     return snakeToCamel(data) as LabTestCatalogItem;
   },
 
-  async updateTestCatalogItem(id: string, updates: Partial<LabTestCatalogItem>): Promise<void> {
+  async updateTestCatalogItem(id: string, updates: Partial<LabTestCatalogItem>): Promise<{ id: string; cloned: boolean }> {
     const { parameters, ...rest } = updates as any;
     const master = await diagnosticsService.getMasterTest(id);
     if (master) {
-      await diagnosticsService.cloneMasterTest(master, rest, parameters);
-      return;
+      const newId = await diagnosticsService.cloneMasterTest(master, rest, parameters);
+      return { id: newId, cloned: true };
     }
     const { error } = await supabase
       .from("lab_test_catalog")
       .update(camelToSnake(rest) as any)
       .eq("id", id);
     if (error) throw error;
+    return { id, cloned: false };
   },
 
   async toggleFavorite(id: string, isFavorite: boolean): Promise<void> {

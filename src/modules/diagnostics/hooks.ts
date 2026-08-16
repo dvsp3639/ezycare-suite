@@ -42,9 +42,9 @@ export function useUpdateTestCatalogItem() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, updates, parameters }: { id: string; updates: Partial<LabTestCatalogItem>; parameters?: ParameterSaveInput[] }) => {
-      await diagnosticsService.updateTestCatalogItem(id, updates);
-      if (parameters) {
-        await diagnosticsService.saveTestParameters(id, parameters);
+      const res = await diagnosticsService.updateTestCatalogItem(id, { ...updates, parameters } as any);
+      if (parameters && !res.cloned) {
+        await diagnosticsService.saveTestParameters(res.id, parameters);
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.catalog }),
