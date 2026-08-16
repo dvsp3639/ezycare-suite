@@ -5,13 +5,19 @@ import type { LabTestCatalogItem, LabOrder, LabResult, LabOrderInsert, LabTestPa
 export const diagnosticsService = {
   // ─── Test Catalog ───
   async getTestCatalog(): Promise<LabTestCatalogItem[]> {
-    const { data, error } = await supabase
-      .from("lab_test_catalog")
-      .select("*, lab_test_parameters(*, lab_test_parameter_ranges(*))")
-      .order("name");
+    const [own, master, overrides] = await Promise.all([
+      supabase
+        .from("lab_test_catalog")
+        .select("*, lab_test_parameters(*, lab_test_parameter_ranges(*))")
+        .order("name"),
+      (supabase.from("lab_test_master" as any) as any).select("*").eq("is_active", true).order("name"),
+      (supabase.from("hospital_lab_test_overrides" as any) as any).select("*"),
+    ]);
+    const { data, error } = own;
     if (error) throw error;
-    return (data || []).map((d: any) => ({
+    const hospitalTests = (data || []).map((d: any) => ({
       ...snakeToCamel(d),
+      isMaster: false,
       parameters: (d.lab_test_parameters || []).map((p: any) => ({
         id: p.id,
         testId: p.test_id,
@@ -27,6 +33,106 @@ export const diagnosticsService = {
         })),
       })),
     })) as LabTestCatalogItem[];
+
+    const overrideMap = new Map<string, any>(
+      (((overrides as any)?.data as any[]) || []).map((o: any) => [o.master_test_id, o])
+    );
+    const ownKeys = new Set(
+      hospitalTests.map((t: any) => `${(t.name || "").toLowerCase()}|${t.category}`)
+    );
+
+    const masterTests = (((master as any)?.data as any[]) || [])
+      .filter((m: any) => {
+        const ov = overrideMap.get(m.id);
+        if (ov?.is_hidden) return false;
+        return !ownKeys.has(`${(m.name || "").toLowerCase()}|${m.category}`);
+      })
+      .map((m: any) => {
+        const ov = overrideMap.get(m.id);
+        return {
+          id: m.id,
+          hospital_id: "",
+          name: m.name,
+          category: m.category,
+          price: Number(ov?.price ?? m.price ?? 0),
+          isFavorite: !!ov?.is_favorite,
+          isMaster: true,
+          created_at: m.created_at,
+          parameters: (m.parameters || []).map((p: any, pi: number) => ({
+            id: `${m.id}-p${pi}`,
+            testId: m.id,
+            name: p.name,
+            unit: p.unit || "",
+            ranges: (p.ranges || []).map((r: any, ri: number) => ({
+              id: `${m.id}-p${pi}-r${ri}`,
+              parameterId: `${m.id}-p${pi}`,
+              sex: r.sex || "any",
+              minAge: r.min_age ?? null,
+              maxAge: r.max_age ?? null,
+              normalRange: r.normal_range || "",
+            })),
+          })),
+        } as any as LabTestCatalogItem;
+      });
+
+    return [...hospitalTests, ...masterTests].sort((a: any, b: any) =>
+      (a.name || "").localeCompare(b.name || "")
+    );
+  },
+
+  // ─── Shared master library helpers ───
+  async getMasterTest(id: string): Promise<any | null> {
+    const { data } = await (supabase.from("lab_test_master" as any) as any)
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    return data || null;
+  },
+
+  async setMasterOverride(
+    masterTestId: string,
+    patch: { price?: number; is_favorite?: boolean; is_hidden?: boolean }
+  ): Promise<void> {
+    const table = () => supabase.from("hospital_lab_test_overrides" as any) as any;
+    const { data: existing } = await table().select("id").eq("master_test_id", masterTestId).maybeSingle();
+    if (existing?.id) {
+      const { error } = await table().update(patch).eq("id", existing.id);
+      if (error) throw error;
+    } else {
+      const { error } = await table().insert({ master_test_id: masterTestId, ...patch });
+      if (error) throw error;
+    }
+  },
+
+  /** Copies a shared master test into this hospital's own catalog so it can be customised. */
+  async cloneMasterTest(master: any, updates: any, parameters?: ParameterSaveInput[]): Promise<string> {
+    const { data, error } = await supabase
+      .from("lab_test_catalog")
+      .insert({
+        name: updates?.name ?? master.name,
+        category: updates?.category ?? master.category,
+        price: updates?.price ?? master.price ?? 0,
+        is_favorite: updates?.isFavorite ?? false,
+      } as any)
+      .select()
+      .single();
+    if (error) throw error;
+
+    const params: ParameterSaveInput[] =
+      parameters ??
+      ((master.parameters || []) as any[]).map((p: any) => ({
+        name: p.name,
+        unit: p.unit || "",
+        ranges: (p.ranges || []).map((r: any) => ({
+          sex: r.sex || "any",
+          min_age: r.min_age ?? null,
+          max_age: r.max_age ?? null,
+          normal_range: r.normal_range || "",
+        })),
+      }));
+    if (params.length > 0) await diagnosticsService.saveTestParameters(data.id, params);
+    await diagnosticsService.setMasterOverride(master.id, { is_hidden: true });
+    return data.id;
   },
 
   async createTestCatalogItem(item: Partial<LabTestCatalogItem>): Promise<LabTestCatalogItem> {
@@ -42,6 +148,11 @@ export const diagnosticsService = {
 
   async updateTestCatalogItem(id: string, updates: Partial<LabTestCatalogItem>): Promise<void> {
     const { parameters, ...rest } = updates as any;
+    const master = await diagnosticsService.getMasterTest(id);
+    if (master) {
+      await diagnosticsService.cloneMasterTest(master, rest, parameters);
+      return;
+    }
     const { error } = await supabase
       .from("lab_test_catalog")
       .update(camelToSnake(rest) as any)
@@ -50,6 +161,11 @@ export const diagnosticsService = {
   },
 
   async toggleFavorite(id: string, isFavorite: boolean): Promise<void> {
+    const master = await diagnosticsService.getMasterTest(id);
+    if (master) {
+      await diagnosticsService.setMasterOverride(id, { is_favorite: isFavorite });
+      return;
+    }
     const { error } = await supabase
       .from("lab_test_catalog")
       .update({ is_favorite: isFavorite } as any)
@@ -58,6 +174,12 @@ export const diagnosticsService = {
   },
 
   async deleteTestCatalogItem(id: string): Promise<void> {
+    const master = await diagnosticsService.getMasterTest(id);
+    if (master) {
+      // Never delete shared data — hide it for this hospital only
+      await diagnosticsService.setMasterOverride(id, { is_hidden: true });
+      return;
+    }
     // Delete parameters (cascades to ranges), composite items, then the test
     await Promise.all([
       supabase.from("lab_test_parameters").delete().eq("test_id", id),
