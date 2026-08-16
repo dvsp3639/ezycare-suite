@@ -841,7 +841,7 @@ const ClinicManagement = () => {
                           </Button>
                         </>
                       )}
-                      {(q.status === "Waiting" || q.status === "In Consultation") && (
+                      {q.status === "Waiting" && (
                         <>
                           <Button
                             size="sm"
