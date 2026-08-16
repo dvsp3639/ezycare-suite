@@ -14,7 +14,6 @@ import {
   Building,
   LifeBuoy,
   HeartPulse,
-  Settings2,
   type LucideIcon,
 } from "lucide-react";
 

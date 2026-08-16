@@ -27,7 +27,6 @@ import SuperAdminConsole from "./pages/SuperAdminConsole";
 import HospitalProfilePage from "./pages/HospitalProfile";
 import Support from "./pages/Support";
 import FollowUpCare from "./pages/FollowUpCare";
-import HospitalSettings from "./pages/HospitalSettings";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
