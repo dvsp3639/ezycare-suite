@@ -112,43 +112,11 @@ const PatientRegistration = () => {
   const qc = useQueryClient();
   const [bookingBusy, setBookingBusy] = useState(false);
 
-  // Fetch schedules for OPD date
+  // Fetch schedules for the selected OPD date (today or any future date).
+  // Slots are created in Clinic Management — never auto-created here, so the
+  // booking screen always mirrors exactly what was configured for that date.
   const { data: rawSchedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useDoctorSchedules(opdDate || undefined);
-  const [autoCreatingSchedules, setAutoCreatingSchedules] = useState(false);
-
-  // Auto-create schedules for selected OPD date if doctors don't have entries yet
-  useEffect(() => {
-    if (rawSchedules === undefined || autoCreatingSchedules || !opdDate) return;
-    const autoCreate = async () => {
-      try {
-        const { staffService } = await import("@/modules/staff/services");
-        const staffDoctors = await staffService.getStaff({ role: "Doctor", status: "Active" });
-        const scheduledNames = new Set((rawSchedules || []).map((s: any) => (s.doctorName || "").toLowerCase()));
-        const missingDoctors = staffDoctors.filter((d) => !scheduledNames.has((d.name || "").toLowerCase()));
-        if (missingDoctors.length > 0) {
-          setAutoCreatingSchedules(true);
-          await Promise.all(
-            missingDoctors.map((doc) =>
-              clinicService.createSchedule({
-                doctorName: doc.name,
-                specialization: doc.specialization || doc.designation || "",
-                scheduleDate: opdDate,
-                availableFrom: "9:00 AM",
-                availableTo: "5:00 PM",
-                consultationDuration: 30,
-              } as any)
-            )
-          );
-          refetchSchedules();
-          setAutoCreatingSchedules(false);
-        }
-      } catch (err) {
-        console.warn("Could not auto-sync doctors for OPD date:", err);
-        setAutoCreatingSchedules(false);
-      }
-    };
-    autoCreate();
-  }, [rawSchedules, opdDate]);
+  const autoCreatingSchedules = false;
 
   // Only show doctors who have time slots configured (deduped by doctor name)
   const schedules = (() => {
