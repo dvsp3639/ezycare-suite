@@ -946,7 +946,29 @@ const ClinicManagement = () => {
                 <DialogTitle className="font-display flex items-center gap-2">
                   <ClockIcon className="h-5 w-5 text-primary" /> Manage Slots — {editSlotDoctor.doctorName}
                 </DialogTitle>
-                <p className="text-sm text-muted-foreground">{format(slotDate, "EEE, dd/MM/yyyy")} · 30-minute slots</p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" size="sm" className="justify-start font-normal">
+                        <CalendarDays className="h-4 w-4 mr-2" />
+                        {format(slotDate, "EEE, dd/MM/yyyy")}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <CalendarComponent
+                        mode="single"
+                        selected={slotDate}
+                        onSelect={(d) => d && setSlotDate(d)}
+                        disabled={(date) => isBefore(startOfDay(date), startOfDay(new Date()))}
+                        initialFocus
+                        className="p-3 pointer-events-auto"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(new Date())}>Today</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(addDays(new Date(), 1))}>Tomorrow</Button>
+                  <span className="text-xs text-muted-foreground">· 30-minute slots</span>
+                </div>
               </DialogHeader>
 
               <div className="space-y-3">
