@@ -586,6 +586,7 @@ const ClinicManagement = () => {
   const addLabOrder = () => {
     if (!consultPatient || selectedLabTests.length === 0) return;
     const existing = new Set(consultLabOrders.map((l) => l.testName.toLowerCase()));
+    const patientDetails = dbPatients.find((p: any) => p.registrationNumber === consultPatient.registrationNumber);
     const orders: LabOrder[] = selectedLabTests
       .filter((name) => !existing.has(name.toLowerCase()))
       .map((name, i) => {
@@ -602,6 +603,10 @@ const ClinicManagement = () => {
           orderedAt: new Date().toLocaleTimeString(),
           patientName: consultPatient.patientName,
           patientRegNo: consultPatient.registrationNumber,
+          patientAge: patientDetails?.age ?? null,
+          patientGender: patientDetails?.gender ?? null,
+          patientMobile: patientDetails?.mobile ?? null,
+          patientAddress: patientDetails?.address ?? null,
         } as LabOrder;
       });
     if (orders.length === 0) return;
