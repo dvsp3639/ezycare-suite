@@ -109,7 +109,7 @@ const ClinicManagement = () => {
   const {
     schedules, setSchedules, queue, setQueue,
     updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp,
-    refreshData,
+    refreshData, queueDate, setQueueDate,
   } = useClinicData();
   const { roles } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
@@ -768,6 +768,27 @@ const ClinicManagement = () => {
         {/* ─── OP Queue ─── */}
         <TabsContent value="queue">
           <div className="flex items-center gap-3 mb-4">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="justify-start">
+                  <CalendarDays className="h-4 w-4 mr-2" />
+                  {format(new Date(`${queueDate}T00:00:00`), "dd/MM/yyyy")}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <CalendarComponent
+                  mode="single"
+                  selected={new Date(`${queueDate}T00:00:00`)}
+                  onSelect={(d) => d && setQueueDate(format(d, "yyyy-MM-dd"))}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setQueueDate(format(new Date(), "yyyy-MM-dd"))}>Today</Button>
+              <Button variant="ghost" size="sm" onClick={() => setQueueDate(format(addDays(new Date(), 1), "yyyy-MM-dd"))}>Tomorrow</Button>
+            </div>
             <Select value={queueFilter} onValueChange={setQueueFilter}>
               <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filter status" /></SelectTrigger>
               <SelectContent>
