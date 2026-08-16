@@ -99,6 +99,38 @@ export const clinicService = {
     return snakeToCamel(data) as Appointment;
   },
 
+  // Atomic OPD booking — validates slot capacity, blocks duplicates and assigns
+  // the next token for that date (works for today and future dates).
+  async bookAppointment(params: {
+    doctorScheduleId: string;
+    timeSlot: string;
+    appointmentDate: string;
+    patientName: string;
+    registrationNumber: string;
+    patientId?: string | null;
+    opdType?: string;
+    consultationFee?: number;
+    paymentMode?: string;
+    paymentStatus?: string;
+    checkInTime?: string;
+  }) {
+    const { data, error } = await (supabase as any).rpc("book_opd_appointment", {
+      _doctor_schedule_id: params.doctorScheduleId,
+      _time_slot: params.timeSlot,
+      _appointment_date: params.appointmentDate,
+      _patient_name: params.patientName,
+      _registration_number: params.registrationNumber,
+      _patient_id: params.patientId || null,
+      _opd_type: params.opdType || "Normal",
+      _consultation_fee: params.consultationFee ?? 0,
+      _payment_mode: params.paymentMode || "Cash",
+      _payment_status: params.paymentStatus || "Paid",
+      _check_in_time: params.checkInTime || "",
+    });
+    if (error) throw error;
+    return data as { appointment_id: string; token_no: number; doctor_name: string; appointment_date: string; time_slot: string };
+  },
+
   async updateAppointment(id: string, updates: Partial<Appointment>): Promise<Appointment> {
     const { data, error } = await supabase
       .from("appointments")

@@ -4110,6 +4110,22 @@ export type Database = {
         }
         Returns: Json
       }
+      book_opd_appointment: {
+        Args: {
+          _appointment_date: string
+          _check_in_time?: string
+          _consultation_fee?: number
+          _doctor_schedule_id: string
+          _opd_type?: string
+          _patient_id?: string
+          _patient_name: string
+          _payment_mode?: string
+          _payment_status?: string
+          _registration_number: string
+          _time_slot: string
+        }
+        Returns: Json
+      }
       create_pharmacy_sale: {
         Args: { _items: Json; _order: Json }
         Returns: Json
