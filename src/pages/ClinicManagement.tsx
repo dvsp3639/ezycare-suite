@@ -582,24 +582,30 @@ const ClinicManagement = () => {
   };
 
   const addLabOrder = () => {
-    if (!newLabTest.trim() || !consultPatient) return;
-    const testDef = labTestCatalog.find((t) => t.name === newLabTest);
-    const newOrder: LabOrder = {
-      id: `lab-${Date.now()}`,
-      testName: newLabTest,
-      category: newLabCategory,
-      priority: newLabPriority,
-      status: "Ordered",
-      price: testDef?.price || 0,
-      clinicalNotes: newLabClinicalNotes || undefined,
-      orderedBy: consultPatient.doctorName,
-      orderedAt: new Date().toLocaleTimeString(),
-      patientName: consultPatient.patientName,
-      patientRegNo: consultPatient.registrationNumber,
-    };
-    setConsultLabOrders((prev) => [...prev, newOrder]);
-    setNewLabTest("");
-    setNewLabPriority("Routine");
+    if (!consultPatient || selectedLabTests.length === 0) return;
+    const existing = new Set(consultLabOrders.map((l) => l.testName.toLowerCase()));
+    const orders: LabOrder[] = selectedLabTests
+      .filter((name) => !existing.has(name.toLowerCase()))
+      .map((name, i) => {
+        const testDef: any = labTestCatalog.find((t: any) => t.name === name);
+        return {
+          id: `lab-${Date.now()}-${i}`,
+          testName: name,
+          category: (testDef?.category || "Blood") as LabCategory,
+          priority: "Routine",
+          status: "Ordered",
+          price: testDef?.price || 0,
+          clinicalNotes: newLabClinicalNotes || undefined,
+          orderedBy: consultPatient.doctorName,
+          orderedAt: new Date().toLocaleTimeString(),
+          patientName: consultPatient.patientName,
+          patientRegNo: consultPatient.registrationNumber,
+        } as LabOrder;
+      });
+    if (orders.length === 0) return;
+    setConsultLabOrders((prev) => [...prev, ...orders]);
+    setSelectedLabTests([]);
+    setLabSearch("");
     setNewLabClinicalNotes("");
   };
 
