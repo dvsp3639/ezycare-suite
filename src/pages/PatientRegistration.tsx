@@ -349,49 +349,27 @@ const PatientRegistration = () => {
     const checkInTime = `${now.getHours() > 12 ? now.getHours() - 12 : now.getHours()}:${now.getMinutes().toString().padStart(2, "0")} ${now.getHours() >= 12 ? "PM" : "AM"}`;
 
     try {
-      // Guard: block duplicate active OPD for same patient + doctor + date
-      const sameDayAppointments = await clinicService.getAppointments(opdDate);
-      const duplicate = (sameDayAppointments || []).find(
-        (a: any) =>
-          (a.registrationNumber || "") === registrationNumber &&
-          (a.doctorName || "").toLowerCase().trim() === (doctor.doctorName || "").toLowerCase().trim() &&
-          !["Completed", "Cancelled", "No Show"].includes(a.status)
-      );
-      if (duplicate) {
-        toast.error(`${form.name} already has an active appointment (Token ${duplicate.tokenNo}) with ${doctor.doctorName} on this date.`);
-        return;
-      }
-
-      const maxToken = (rawAppointments || []).reduce((max: number, a: any) => Math.max(max, a.tokenNo || 0), 0);
-      const tokenNo = maxToken + 1;
-
-      await createAppointment.mutateAsync({
-        tokenNo,
-        patientName: form.name,
-        registrationNumber: registrationNumber,
-        patientId: selectedPatient?.id || null,
-        doctorName: doctor.doctorName,
+      // Atomic backend booking: capacity/token-limit check, duplicate guard,
+      // per-date token assignment and slot counter update in a single step.
+      setBookingBusy(true);
+      const booked = await clinicService.bookAppointment({
+        doctorScheduleId: doctor.id,
         timeSlot: opdTimeSlot,
-        opdType: opdType as any,
-        status: "Waiting",
-        checkInTime: checkInTime,
         appointmentDate: opdDate,
-        diagnosis: "",
-        doctorNotes: "",
-        followUpDate: null,
+        patientName: form.name,
+        registrationNumber,
+        patientId: selectedPatient?.id || null,
+        opdType,
         consultationFee,
         paymentMode: followupApplies ? "Free Follow-up" : paymentMode,
         paymentStatus: followupApplies ? "Waived" : "Paid",
+        checkInTime,
       });
-
-      // Increment booked count on the slot
-      const slot = doctor.timeSlots?.find((s: any) => s.time === opdTimeSlot);
-      if (slot?.id) {
-        await clinicService.incrementSlotBooked(slot.id);
-      }
+      const tokenNo = booked.token_no;
+      await Promise.all([refetchSchedules(), qc.invalidateQueries({ queryKey: ["clinic"] })]);
 
       toast.success(`OPD booked successfully${print ? " — Printing..." : ""}`, {
-        description: `${form.name} | ${formatDateDisplay(opdDate)} | ${opdTimeSlot} | Token assigned`,
+        description: `${form.name} | ${formatDateDisplay(opdDate)} | ${opdTimeSlot} | Token ${tokenNo}`,
       });
       if (print) printOpdReceipt(tokenNo, doctor.doctorName);
       setShowOPD(false);
@@ -399,7 +377,9 @@ const PatientRegistration = () => {
       setOpdDoctor("");
       setOpdTimeSlot("");
     } catch (err: any) {
-      toast.error(err.message || "Error booking OPD");
+      toast.error(err?.message || "Error booking OPD");
+    } finally {
+      setBookingBusy(false);
     }
   };
 
