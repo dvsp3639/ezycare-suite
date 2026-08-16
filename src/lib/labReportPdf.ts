@@ -263,7 +263,6 @@ function buildDoc(
     ["Address", input.patientAddress || "—"],
   ];
   const rightRows: [string, string][] = [
-    ["Lab ID", input.labId || input.reportId || "—"],
     ["Sample ID", input.sampleId || "—"],
     ["OP / IP No.", input.opIpNumber || "—"],
     ["Referring Doctor", input.orderedBy || "—"],
