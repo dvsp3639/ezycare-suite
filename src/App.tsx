@@ -80,12 +80,13 @@ const AppRoutes = () => (
     <Route path="/staff-payroll" element={<ProtectedRoute><StaffPayroll /></ProtectedRoute>} />
     <Route path="/accounts" element={<ProtectedRoute><Accounts /></ProtectedRoute>} />
     <Route path="/follow-up-care" element={<ProtectedRoute><FollowUpCare /></ProtectedRoute>} />
-    <Route path="/hospital-settings" element={<AdminRoute><HospitalSettings /></AdminRoute>} />
+    <Route path="/hospital-setup" element={<AdminRoute><HospitalProfilePage /></AdminRoute>} />
+    <Route path="/hospital-settings" element={<Navigate to="/hospital-setup" replace />} />
     <Route path="/debug-upload" element={<ProtectedRoute><DebugUpload /></ProtectedRoute>} />
     <Route path="/ai-core/test-upload" element={<ProtectedRoute><AiCoreTestUpload /></ProtectedRoute>} />
     <Route path="/ai-engine-v2/test" element={<ProtectedRoute><AiEngineV2Test /></ProtectedRoute>} />
     <Route path="/users-roles" element={<AdminRoute><UsersRoles /></AdminRoute>} />
-    <Route path="/hospital-profile" element={<AdminRoute><HospitalProfilePage /></AdminRoute>} />
+    <Route path="/hospital-profile" element={<Navigate to="/hospital-setup" replace />} />
     <Route path="/support" element={<AdminRoute><Support /></AdminRoute>} />
     <Route path="/super-admin" element={<SuperAdminRoute><SuperAdminConsole /></SuperAdminRoute>} />
     <Route path="/:moduleId" element={<ProtectedRoute><ModulePlaceholder /></ProtectedRoute>} />
