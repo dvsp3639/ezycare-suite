@@ -31,7 +31,7 @@ const DEFAULTS: Partial<FollowupPolicy> = {
   notes: "",
 };
 
-export default function HospitalSettings() {
+export default function HospitalSettings({ embedded = false }: { embedded?: boolean }) {
   const { hospitalId } = useHospitalConfig();
   const { data: profile } = useHospitalProfile();
   const [policy, setPolicy] = useState<Partial<FollowupPolicy>>(DEFAULTS);
@@ -134,11 +134,13 @@ export default function HospitalSettings() {
   if (loading) return <div className="p-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
 
   return (
-    <div className="p-4 lg:p-6 max-w-[1200px] mx-auto w-full space-y-4">
-      <div>
-        <h1 className="text-xl lg:text-2xl font-display font-bold">Hospital Settings</h1>
-        <p className="text-sm text-muted-foreground">Follow-up Care Management policy for {profile?.name || "your hospital"}.</p>
-      </div>
+    <div className={embedded ? "w-full space-y-4" : "p-4 lg:p-6 max-w-[1200px] mx-auto w-full space-y-4"}>
+      {!embedded && (
+        <div>
+          <h1 className="text-xl lg:text-2xl font-display font-bold">Hospital Settings</h1>
+          <p className="text-sm text-muted-foreground">Follow-up Care Management policy for {profile?.name || "your hospital"}.</p>
+        </div>
+      )}
 
       <Tabs defaultValue="policy">
         <TabsList className="flex-wrap h-auto">
