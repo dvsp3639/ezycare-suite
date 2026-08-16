@@ -76,6 +76,35 @@ const emptyVitals = (): Vitals => ({
   bp: "", temperature: "", weight: "", height: "", spo2: "", pulse: "",
 });
 
+// Vitals input sanitization — numbers only, BP allows a single slash
+const sanitizeNumeric = (value: string, allowDecimal = true) => {
+  if (!value) return "";
+  let cleaned = value.replace(/[^\d.]/g, "");
+  const parts = cleaned.split(".");
+  if (parts.length > 2) cleaned = parts[0] + "." + parts.slice(1).join("");
+  if (allowDecimal && parts.length === 2 && parts[1].length > 2) {
+    cleaned = parts[0] + "." + parts[1].slice(0, 2);
+  }
+  if (!allowDecimal && cleaned.includes(".")) cleaned = cleaned.split(".")[0];
+  return cleaned;
+};
+
+const sanitizeBp = (value: string) => {
+  if (!value) return "";
+  let cleaned = value.replace(/[^\d/]/g, "");
+  const parts = cleaned.split("/");
+  if (parts.length > 2) cleaned = parts[0] + "/" + parts.slice(1).join("");
+  return cleaned;
+};
+
+const setVitalField = (
+  setter: React.Dispatch<React.SetStateAction<Vitals>>,
+  field: keyof Vitals,
+  value: string
+) => {
+  setter((prev) => ({ ...prev, [field]: field === "bp" ? sanitizeBp(value) : sanitizeNumeric(value) }));
+};
+
 const ClinicManagement = () => {
   const {
     schedules, setSchedules, queue, setQueue,
