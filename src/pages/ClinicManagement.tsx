@@ -225,6 +225,8 @@ const ClinicManagement = () => {
   const [newLabTest, setNewLabTest] = useState("");
   const [newLabPriority, setNewLabPriority] = useState<"Routine" | "Urgent">("Routine");
   const [newLabCategory, setNewLabCategory] = useState<LabCategory>("Blood");
+  const [selectedLabTests, setSelectedLabTests] = useState<string[]>([]);
+  const [labSearch, setLabSearch] = useState("");
   const [newLabClinicalNotes, setNewLabClinicalNotes] = useState("");
 
   // Vitals dialog (separate for nurse entry from queue)
@@ -582,24 +584,30 @@ const ClinicManagement = () => {
   };
 
   const addLabOrder = () => {
-    if (!newLabTest.trim() || !consultPatient) return;
-    const testDef = labTestCatalog.find((t) => t.name === newLabTest);
-    const newOrder: LabOrder = {
-      id: `lab-${Date.now()}`,
-      testName: newLabTest,
-      category: newLabCategory,
-      priority: newLabPriority,
-      status: "Ordered",
-      price: testDef?.price || 0,
-      clinicalNotes: newLabClinicalNotes || undefined,
-      orderedBy: consultPatient.doctorName,
-      orderedAt: new Date().toLocaleTimeString(),
-      patientName: consultPatient.patientName,
-      patientRegNo: consultPatient.registrationNumber,
-    };
-    setConsultLabOrders((prev) => [...prev, newOrder]);
-    setNewLabTest("");
-    setNewLabPriority("Routine");
+    if (!consultPatient || selectedLabTests.length === 0) return;
+    const existing = new Set(consultLabOrders.map((l) => l.testName.toLowerCase()));
+    const orders: LabOrder[] = selectedLabTests
+      .filter((name) => !existing.has(name.toLowerCase()))
+      .map((name, i) => {
+        const testDef: any = labTestCatalog.find((t: any) => t.name === name);
+        return {
+          id: `lab-${Date.now()}-${i}`,
+          testName: name,
+          category: (testDef?.category || "Blood") as LabCategory,
+          priority: "Routine",
+          status: "Ordered",
+          price: testDef?.price || 0,
+          clinicalNotes: newLabClinicalNotes || undefined,
+          orderedBy: consultPatient.doctorName,
+          orderedAt: new Date().toLocaleTimeString(),
+          patientName: consultPatient.patientName,
+          patientRegNo: consultPatient.registrationNumber,
+        } as LabOrder;
+      });
+    if (orders.length === 0) return;
+    setConsultLabOrders((prev) => [...prev, ...orders]);
+    setSelectedLabTests([]);
+    setLabSearch("");
     setNewLabClinicalNotes("");
   };
 
@@ -1244,51 +1252,58 @@ const ClinicManagement = () => {
                   </div>
                   {!isReadOnly && (
                     <div className="space-y-3 bg-muted/30 rounded-lg p-4 border border-border">
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Category</Label>
-                          <Select value={newLabCategory} onValueChange={(v) => { setNewLabCategory(v as LabCategory); setNewLabTest(""); }}>
-                            <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {labCategories.map((cat) => (
-                                <SelectItem key={cat} value={cat}>{labCatEmojis[cat] ? `${labCatEmojis[cat]} ` : ""}{cat}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Priority</Label>
-                          <Select value={newLabPriority} onValueChange={(v) => setNewLabPriority(v as "Routine" | "Urgent")}>
-                            <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Routine">Routine</SelectItem>
-                              <SelectItem value="Urgent">🔴 Urgent</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
                       <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Select Test</Label>
-                        <Select value={newLabTest} onValueChange={setNewLabTest}>
-                          <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Choose a test..." /></SelectTrigger>
-                          <SelectContent>
+                        <Label className="text-xs text-muted-foreground">Search & select tests</Label>
+                        {selectedLabTests.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pb-1">
+                            {selectedLabTests.map((name) => (
+                              <Badge key={name} variant="secondary" className="text-[10px] gap-1">
+                                {name}
+                                <button type="button" onClick={() => setSelectedLabTests((prev) => prev.filter((n) => n !== name))} className="hover:text-destructive">×</button>
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        <Input
+                          value={labSearch}
+                          onChange={(e) => setLabSearch(e.target.value)}
+                          placeholder="Type to search tests (e.g. CBC, sugar, thyroid)..."
+                          className="h-9 text-xs"
+                        />
+                        {labSearch.trim().length > 0 && (
+                          <div className="max-h-56 overflow-y-auto border border-border rounded-md bg-popover divide-y divide-border">
                             {labTestCatalog
-                              .filter((t: any) => t.category === newLabCategory)
+                              .filter((t: any) => t.name.toLowerCase().includes(labSearch.trim().toLowerCase()))
                               .slice()
                               .sort((a: any, b: any) => (Number(!!b.isFavorite) - Number(!!a.isFavorite)) || a.name.localeCompare(b.name))
-                              .map((t: any) => (
-                                <SelectItem key={t.id} value={t.name}>
-                                  {t.isFavorite ? "⭐ " : ""}{t.name}{t.price ? ` — ₹${t.price}` : ""}
-                                </SelectItem>
-                              ))}
-                          </SelectContent>
-                        </Select>
+                              .slice(0, 50)
+                              .map((t: any) => {
+                                const checked = selectedLabTests.includes(t.name);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={t.id}
+                                    onClick={() => setSelectedLabTests((prev) => (checked ? prev.filter((n) => n !== t.name) : [...prev, t.name]))}
+                                    className={cn("w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-accent", checked && "bg-accent/60")}
+                                  >
+                                    <span>{t.isFavorite ? "⭐ " : ""}{t.name}</span>
+                                    <span className="text-muted-foreground">{t.price ? `₹${t.price}` : ""}{checked ? " ✓" : ""}</span>
+                                  </button>
+                                );
+                              })}
+                            {labTestCatalog.filter((t: any) => t.name.toLowerCase().includes(labSearch.trim().toLowerCase())).length === 0 && (
+                              <div className="px-3 py-2 text-xs text-muted-foreground">No tests found</div>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Clinical Notes (optional)</Label>
                         <Input value={newLabClinicalNotes} onChange={(e) => setNewLabClinicalNotes(e.target.value)} placeholder="e.g. Fasting sample, suspected typhoid..." className="text-xs" />
                       </div>
-                      <Button size="sm" onClick={addLabOrder} disabled={!newLabTest}><Plus className="h-3.5 w-3.5 mr-1" /> Add Test</Button>
+                      <Button size="sm" onClick={addLabOrder} disabled={selectedLabTests.length === 0}>
+                        <Plus className="h-3.5 w-3.5 mr-1" /> Add {selectedLabTests.length > 0 ? `${selectedLabTests.length} ` : ""}Test{selectedLabTests.length > 1 ? "s" : ""}
+                      </Button>
                     </div>
                   )}
                   {consultLabOrders.length > 0 ? (
@@ -1298,8 +1313,6 @@ const ClinicManagement = () => {
                           <div className="flex items-center gap-2 flex-wrap">
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
-                            <Badge variant="outline" className={cn("text-[10px]", labCategoryColors[lab.category])}>{lab.category}</Badge>
-                            <Badge variant="outline" className={cn("text-[10px]", lab.priority === "Urgent" ? "text-destructive border-destructive/30 bg-destructive/10" : "text-muted-foreground")}>{lab.priority}</Badge>
                             <Badge variant="outline" className={cn("text-[10px]", lab.status === "Completed" ? "text-success border-success/20 bg-success/10" : lab.status === "In Progress" ? "text-info border-info/20 bg-info/10" : "text-muted-foreground")}>{lab.status}</Badge>
                             {lab.status === "Completed" && (
                               <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10 cursor-pointer">
