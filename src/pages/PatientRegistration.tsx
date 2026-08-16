@@ -130,6 +130,18 @@ const PatientRegistration = () => {
     return Array.from(seen.values());
   })();
 
+  // Tokens still open for a doctor's schedule on the selected date
+  const tokensLeft = (s: any) =>
+    (s?.timeSlots || [])
+      .filter((t: any) => t.isActive !== false)
+      .reduce((n: number, t: any) => n + Math.max(0, (t.maxPatients ?? 0) - (t.bookedPatients ?? 0)), 0);
+
+  const addDays = (iso: string, n: number) => {
+    const d = new Date(`${iso}T00:00:00`);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
   // Load doctor OPD consultation fees from staff records
   useEffect(() => {
     (async () => {
