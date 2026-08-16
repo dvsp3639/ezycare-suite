@@ -1035,27 +1035,27 @@ const ClinicManagement = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs flex items-center gap-1"><Heart className="h-3 w-3" /> Blood Pressure</Label>
-                  <Input value={nurseVitals.bp} onChange={(e) => setNurseVitals({ ...nurseVitals, bp: e.target.value })} placeholder="120/80 mmHg" />
+                  <Input value={nurseVitals.bp} onChange={(e) => setVitalField(setNurseVitals, "bp", e.target.value)} placeholder="120/80 mmHg" inputMode="decimal" pattern="[0-9/]*" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs flex items-center gap-1"><Thermometer className="h-3 w-3" /> Temperature</Label>
-                  <Input value={nurseVitals.temperature} onChange={(e) => setNurseVitals({ ...nurseVitals, temperature: e.target.value })} placeholder="98.6 °F" />
+                  <Input value={nurseVitals.temperature} onChange={(e) => setVitalField(setNurseVitals, "temperature", e.target.value)} placeholder="98.6 °F" inputMode="decimal" pattern="[0-9.]*" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs flex items-center gap-1"><Weight className="h-3 w-3" /> Weight (kg)</Label>
-                  <Input value={nurseVitals.weight} onChange={(e) => setNurseVitals({ ...nurseVitals, weight: e.target.value })} placeholder="70" />
+                  <Input value={nurseVitals.weight} onChange={(e) => setVitalField(setNurseVitals, "weight", e.target.value)} placeholder="70" inputMode="decimal" pattern="[0-9.]*" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Height (cm)</Label>
-                  <Input value={nurseVitals.height} onChange={(e) => setNurseVitals({ ...nurseVitals, height: e.target.value })} placeholder="170" />
+                  <Input value={nurseVitals.height} onChange={(e) => setVitalField(setNurseVitals, "height", e.target.value)} placeholder="170" inputMode="decimal" pattern="[0-9.]*" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">SpO2 (%)</Label>
-                  <Input value={nurseVitals.spo2} onChange={(e) => setNurseVitals({ ...nurseVitals, spo2: e.target.value })} placeholder="98" />
+                  <Input value={nurseVitals.spo2} onChange={(e) => setVitalField(setNurseVitals, "spo2", e.target.value)} placeholder="98" inputMode="numeric" pattern="[0-9]*" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">Pulse (bpm)</Label>
-                  <Input value={nurseVitals.pulse} onChange={(e) => setNurseVitals({ ...nurseVitals, pulse: e.target.value })} placeholder="72" />
+                  <Input value={nurseVitals.pulse} onChange={(e) => setVitalField(setNurseVitals, "pulse", e.target.value)} placeholder="72" inputMode="numeric" pattern="[0-9]*" />
                 </div>
               </div>
               <DialogFooter>
