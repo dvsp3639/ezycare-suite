@@ -726,6 +726,25 @@ const PatientRegistration = () => {
                 onChange={(v) => { setOpdDate(v); setOpdTimeSlot(""); setOpdDoctor(""); }}
                 min={istDateStr()}
               />
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Today", d: istDateStr() },
+                  { label: "Tomorrow", d: addDays(istDateStr(), 1) },
+                  { label: "+2 days", d: addDays(istDateStr(), 2) },
+                  { label: "+7 days", d: addDays(istDateStr(), 7) },
+                ].map((q) => (
+                  <Button
+                    key={q.label}
+                    type="button"
+                    size="sm"
+                    variant={opdDate === q.d ? "default" : "outline"}
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => { setOpdDate(q.d); setOpdTimeSlot(""); setOpdDoctor(""); }}
+                  >
+                    {q.label}
+                  </Button>
+                ))}
+              </div>
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">OPD Type *</Label>
@@ -751,8 +770,8 @@ const PatientRegistration = () => {
                     </div>
                   )}
                   {schedules.map((d: any) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.doctorName} — {d.specialization || "General"}
+                    <SelectItem key={d.id} value={d.id} disabled={tokensLeft(d) === 0}>
+                      {d.doctorName} — {d.specialization || "General"} · {tokensLeft(d) > 0 ? `${tokensLeft(d)} tokens left` : "Full"}
                     </SelectItem>
                   ))}
                 </SelectContent>
