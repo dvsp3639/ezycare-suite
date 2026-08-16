@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
-import { format } from "date-fns";
+import { istDateStr } from "@/lib/datetime";
 import { useQueryClient } from "@tanstack/react-query";
 import { clinicService } from "@/modules/clinic/services";
 import { staffService } from "@/modules/staff/services";
@@ -34,6 +34,8 @@ interface ClinicDataContextType {
   updateLabOrderPayment: (labOrderId: string, paymentMode: "Cash" | "Credit") => void;
   isLoading: boolean;
   refreshData: () => Promise<void>;
+  queueDate: string;
+  setQueueDate: (date: string) => void;
 }
 
 const ClinicDataContext = createContext<ClinicDataContextType | null>(null);
@@ -101,8 +103,8 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
   const [queue, setQueue] = useState<QueueEntry[]>([]);
   const [clinicPatients] = useState<ClinicPatient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  const today = format(new Date(), "yyyy-MM-dd");
+  const [queueDate, setQueueDate] = useState<string>(() => istDateStr());
+  const today = queueDate;
 
   const refreshData = useCallback(async () => {
     try {
@@ -294,7 +296,7 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <ClinicDataContext.Provider
-      value={{ schedules, setSchedules, queue, setQueue, clinicPatients, addToQueue, updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp, incrementSlotBooked, allLabOrders, updateLabOrderStatus, updateLabOrderResults, updateLabOrderPayment, isLoading, refreshData }}
+      value={{ schedules, setSchedules, queue, setQueue, clinicPatients, addToQueue, updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp, incrementSlotBooked, allLabOrders, updateLabOrderStatus, updateLabOrderResults, updateLabOrderPayment, isLoading, refreshData, queueDate, setQueueDate }}
     >
       {children}
     </ClinicDataContext.Provider>
