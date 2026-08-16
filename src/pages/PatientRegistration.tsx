@@ -112,43 +112,11 @@ const PatientRegistration = () => {
   const qc = useQueryClient();
   const [bookingBusy, setBookingBusy] = useState(false);
 
-  // Fetch schedules for OPD date
+  // Fetch schedules for the selected OPD date (today or any future date).
+  // Slots are created in Clinic Management — never auto-created here, so the
+  // booking screen always mirrors exactly what was configured for that date.
   const { data: rawSchedules, isLoading: schedulesLoading, refetch: refetchSchedules } = useDoctorSchedules(opdDate || undefined);
-  const [autoCreatingSchedules, setAutoCreatingSchedules] = useState(false);
-
-  // Auto-create schedules for selected OPD date if doctors don't have entries yet
-  useEffect(() => {
-    if (rawSchedules === undefined || autoCreatingSchedules || !opdDate) return;
-    const autoCreate = async () => {
-      try {
-        const { staffService } = await import("@/modules/staff/services");
-        const staffDoctors = await staffService.getStaff({ role: "Doctor", status: "Active" });
-        const scheduledNames = new Set((rawSchedules || []).map((s: any) => (s.doctorName || "").toLowerCase()));
-        const missingDoctors = staffDoctors.filter((d) => !scheduledNames.has((d.name || "").toLowerCase()));
-        if (missingDoctors.length > 0) {
-          setAutoCreatingSchedules(true);
-          await Promise.all(
-            missingDoctors.map((doc) =>
-              clinicService.createSchedule({
-                doctorName: doc.name,
-                specialization: doc.specialization || doc.designation || "",
-                scheduleDate: opdDate,
-                availableFrom: "9:00 AM",
-                availableTo: "5:00 PM",
-                consultationDuration: 30,
-              } as any)
-            )
-          );
-          refetchSchedules();
-          setAutoCreatingSchedules(false);
-        }
-      } catch (err) {
-        console.warn("Could not auto-sync doctors for OPD date:", err);
-        setAutoCreatingSchedules(false);
-      }
-    };
-    autoCreate();
-  }, [rawSchedules, opdDate]);
+  const autoCreatingSchedules = false;
 
   // Only show doctors who have time slots configured (deduped by doctor name)
   const schedules = (() => {
@@ -161,6 +129,18 @@ const PatientRegistration = () => {
     }
     return Array.from(seen.values());
   })();
+
+  // Tokens still open for a doctor's schedule on the selected date
+  const tokensLeft = (s: any) =>
+    (s?.timeSlots || [])
+      .filter((t: any) => t.isActive !== false)
+      .reduce((n: number, t: any) => n + Math.max(0, (t.maxPatients ?? 0) - (t.bookedPatients ?? 0)), 0);
+
+  const addDays = (iso: string, n: number) => {
+    const d = new Date(`${iso}T00:00:00`);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
 
   // Load doctor OPD consultation fees from staff records
   useEffect(() => {
@@ -746,6 +726,25 @@ const PatientRegistration = () => {
                 onChange={(v) => { setOpdDate(v); setOpdTimeSlot(""); setOpdDoctor(""); }}
                 min={istDateStr()}
               />
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Today", d: istDateStr() },
+                  { label: "Tomorrow", d: addDays(istDateStr(), 1) },
+                  { label: "+2 days", d: addDays(istDateStr(), 2) },
+                  { label: "+7 days", d: addDays(istDateStr(), 7) },
+                ].map((q) => (
+                  <Button
+                    key={q.label}
+                    type="button"
+                    size="sm"
+                    variant={opdDate === q.d ? "default" : "outline"}
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => { setOpdDate(q.d); setOpdTimeSlot(""); setOpdDoctor(""); }}
+                  >
+                    {q.label}
+                  </Button>
+                ))}
+              </div>
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">OPD Type *</Label>
@@ -771,8 +770,8 @@ const PatientRegistration = () => {
                     </div>
                   )}
                   {schedules.map((d: any) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.doctorName} — {d.specialization || "General"}
+                    <SelectItem key={d.id} value={d.id} disabled={tokensLeft(d) === 0}>
+                      {d.doctorName} — {d.specialization || "General"} · {tokensLeft(d) > 0 ? `${tokensLeft(d)} tokens left` : "Full"}
                     </SelectItem>
                   ))}
                 </SelectContent>
