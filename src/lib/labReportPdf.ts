@@ -287,8 +287,8 @@ function buildDoc(
   // ─── RESULTS TABLE ───
   const hasTrend = config.showTrend && input.results.some((r) => r.previousValue);
   const head = hasTrend
-    ? [["Test", "Result", "Previous", "Unit", "Reference Range", "Status"]]
-    : [["Test", "Result", "Unit", "Reference Range", "Status"]];
+    ? [["Test", "Result", "Previous", "Unit", "Reference Range"]]
+    : [["Test", "Result", "Unit", "Reference Range"]];
 
   const body = input.results.map((r) => {
     const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
@@ -301,7 +301,6 @@ function buildDoc(
       ...(hasTrend ? [r.previousValue || "—"] : []),
       r.unit || "—",
       r.normalRange || "—",
-      cls.label,
     ];
     return row;
   });
@@ -322,14 +321,9 @@ function buildDoc(
       if (!r) return;
       const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
       const resultColIdx = 1;
-      const statusColIdx = hasTrend ? 5 : 4;
       if (cls.isAbnormal && data.column.index === resultColIdx) {
         data.cell.styles.fontStyle = "bold";
         data.cell.styles.textColor = statusRgb(cls.status);
-      }
-      if (data.column.index === statusColIdx) {
-        data.cell.styles.textColor = statusRgb(cls.status);
-        if (cls.isAbnormal) data.cell.styles.fontStyle = "bold";
       }
     },
   });
