@@ -1924,11 +1924,41 @@ export type Database = {
           },
         ]
       }
+      lab_id_counters: {
+        Row: {
+          counter: number
+          hospital_id: string
+          kind: string
+          year: number
+        }
+        Insert: {
+          counter?: number
+          hospital_id: string
+          kind: string
+          year: number
+        }
+        Update: {
+          counter?: number
+          hospital_id?: string
+          kind?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_id_counters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lab_orders: {
         Row: {
           appointment_id: string | null
           category: string
           clinical_notes: string | null
+          collected_by: string
           completed_at: string | null
           created_at: string
           hospital_id: string
@@ -1948,8 +1978,11 @@ export type Database = {
           priority: string
           report_file_name: string | null
           report_file_url: string | null
+          report_id: string | null
           report_notes: string | null
           sample_collected_at: string | null
+          sample_id: string | null
+          sample_type: string
           status: string
           test_name: string
         }
@@ -1957,6 +1990,7 @@ export type Database = {
           appointment_id?: string | null
           category?: string
           clinical_notes?: string | null
+          collected_by?: string
           completed_at?: string | null
           created_at?: string
           hospital_id: string
@@ -1976,8 +2010,11 @@ export type Database = {
           priority?: string
           report_file_name?: string | null
           report_file_url?: string | null
+          report_id?: string | null
           report_notes?: string | null
           sample_collected_at?: string | null
+          sample_id?: string | null
+          sample_type?: string
           status?: string
           test_name: string
         }
@@ -1985,6 +2022,7 @@ export type Database = {
           appointment_id?: string | null
           category?: string
           clinical_notes?: string | null
+          collected_by?: string
           completed_at?: string | null
           created_at?: string
           hospital_id?: string
@@ -2004,8 +2042,11 @@ export type Database = {
           priority?: string
           report_file_name?: string | null
           report_file_url?: string | null
+          report_id?: string | null
           report_notes?: string | null
           sample_collected_at?: string | null
+          sample_id?: string | null
+          sample_type?: string
           status?: string
           test_name?: string
         }
@@ -4243,6 +4284,10 @@ export type Database = {
       import_purchase_invoice: {
         Args: { _audit?: Json; _invoice: Json; _items: Json; _supplier: Json }
         Returns: Json
+      }
+      next_lab_id: {
+        Args: { _hospital_id: string; _kind: string }
+        Returns: string
       }
       next_pharmacy_invoice_no: {
         Args: { _hospital_id: string }

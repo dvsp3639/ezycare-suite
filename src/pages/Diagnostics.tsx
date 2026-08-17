@@ -64,7 +64,12 @@ interface DisplayLabOrder {
   patientMobile?: string | null;
   patientAddress?: string | null;
   patientSource?: string;
+  sampleId?: string;
+  sampleType?: string;
+  reportId?: string;
+  collectedBy?: string;
   sampleCollectedAt?: string | null;
+  sampleCollectedAtRaw?: string | null;
   completedAt?: string | null;
   results?: { parameter: string; value: string; unit: string; normalRange: string; isAbnormal: boolean }[];
   reportNotes?: string;
@@ -92,7 +97,12 @@ function mapDbOrder(o: any): DisplayLabOrder {
     patientMobile: o.patientMobile ?? null,
     patientAddress: o.patientAddress ?? null,
     patientSource: o.patientSource || "OPD",
+    sampleId: o.sampleId || "",
+    sampleType: o.sampleType || "",
+    reportId: o.reportId || "",
+    collectedBy: o.collectedBy || "",
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
+    sampleCollectedAtRaw: o.sampleCollectedAt || null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
     results: (o.results || []).map((r: any) => ({
       parameter: r.parameter,
@@ -206,7 +216,7 @@ const Diagnostics = () => {
 
   const handleAcceptOrder = (order: DisplayLabOrder) => {
     if (order.paymentStatus === "Paid" || order.paymentStatus === "Credit") {
-      updateStatusMutation.mutate({ id: order.id, status: "Sample Collected" }, {
+      updateStatusMutation.mutate({ id: order.id, status: "Sample Collected", extraFields: { collected_by: signedByName || "Lab Staff" } }, {
         onSuccess: () => { toast.success(`Sample collected for ${order.testName} — ${order.patientName}`); refetchOrders(); },
       });
     } else {
@@ -225,7 +235,7 @@ const Diagnostics = () => {
             ? `₹${amount} booked to credit for ${paymentOrder.patientName}`
             : `Payment ₹${amount} received via ${paymentMode}`
         );
-        updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected" }, {
+        updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected", extraFields: { collected_by: signedByName || "Lab Staff" } }, {
           onSuccess: () => { toast.success(`Sample collected for ${paymentOrder.testName}`); refetchOrders(); },
         });
       },
@@ -328,6 +338,11 @@ const Diagnostics = () => {
           patientMobile: resultOrder.patientMobile || "—",
           patientAddress: resultOrder.patientAddress || "—",
           uhid: resultOrder.patientRegNo,
+          sampleId: resultOrder.sampleId,
+          sampleType: resultOrder.sampleType,
+          sampleCollectedAt: resultOrder.sampleCollectedAt || undefined,
+          opIpNumber: `${resultOrder.patientSource || "OPD"} · ${resultOrder.patientRegNo}`,
+          reportId: resultOrder.reportId || resultOrder.sampleId,
           orderedBy: resultOrder.orderedBy,
           priority: resultOrder.priority,
           orderedAt: resultOrder.orderedAt,
@@ -617,6 +632,16 @@ const Diagnostics = () => {
                         <Badge variant="outline" className="text-[10px] text-info border-info/20 bg-info/10">
                           {order.patientSource || "OPD"}
                         </Badge>
+                        {order.sampleId && (
+                          <Badge variant="outline" className="text-[10px] font-mono text-foreground">
+                            {order.sampleId}
+                          </Badge>
+                        )}
+                        {order.sampleType && (
+                          <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                            {order.sampleType}
+                          </Badge>
+                        )}
                         <Badge variant="outline" className="text-[10px] text-foreground">
                           <IndianRupee className="h-3 w-3 mr-0.5" /> ₹{resolvePrice(order).toLocaleString("en-IN")}
                         </Badge>
@@ -636,6 +661,10 @@ const Diagnostics = () => {
                         <span><strong className="text-foreground">Reg:</strong> {order.patientRegNo}</span>
                         <span><strong className="text-foreground">Doctor:</strong> {order.orderedBy}</span>
                         <span><strong className="text-foreground">Ordered:</strong> {order.orderedAt}</span>
+                        <span><strong className="text-foreground">Sample ID:</strong> <span className="font-mono">{order.sampleId || "—"}</span></span>
+                        <span><strong className="text-foreground">Sample Type:</strong> {order.sampleType || "—"}</span>
+                        <span><strong className="text-foreground">Source:</strong> {order.patientSource || "OPD"}</span>
+                        <span><strong className="text-foreground">Collected:</strong> {order.sampleCollectedAt ? `${order.sampleCollectedAt}${order.collectedBy ? ` · ${order.collectedBy}` : ""}` : "Pending"}</span>
                       </div>
                       {order.clinicalNotes && (
                         <p className="text-xs text-muted-foreground mt-1.5 bg-muted/50 rounded px-2 py-1">
@@ -695,8 +724,11 @@ const Diagnostics = () => {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Test</TableHead>
+                    <TableHead>Sample ID</TableHead>
+                    <TableHead>Report ID</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Patient</TableHead>
+                    <TableHead>Source</TableHead>
                     <TableHead>Ordered By</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Priority</TableHead>
@@ -711,6 +743,8 @@ const Diagnostics = () => {
                     return (
                       <TableRow key={order.id}>
                         <TableCell className="font-medium text-foreground text-sm">{order.testName}</TableCell>
+                        <TableCell className="text-xs font-mono">{order.sampleId || "—"}</TableCell>
+                        <TableCell className="text-xs font-mono">{order.reportId || "—"}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className={cn("text-[10px]", labCategoryColors[order.category])}>{order.category}</Badge>
                         </TableCell>
@@ -718,6 +752,7 @@ const Diagnostics = () => {
                           <p className="text-sm text-foreground">{order.patientName}</p>
                           <p className="text-xs text-muted-foreground font-mono">{order.patientRegNo}</p>
                         </TableCell>
+                        <TableCell className="text-xs">{order.patientSource || "OPD"}</TableCell>
                         <TableCell className="text-sm">{order.orderedBy}</TableCell>
                         <TableCell className="text-sm font-medium">₹{order.price}</TableCell>
                         <TableCell>
@@ -904,6 +939,8 @@ const Diagnostics = () => {
                   <Badge variant="outline" className={cn("text-xs", labCategoryColors[resultOrder.category])}>{resultOrder.category}</Badge>
                   <Badge variant="outline" className="text-xs">{resultOrder.patientName}</Badge>
                   <Badge variant="outline" className="text-xs font-mono">{resultOrder.patientRegNo}</Badge>
+                  <Badge variant="outline" className="text-xs font-mono">Sample: {resultOrder.sampleId || "—"}</Badge>
+                  <Badge variant="outline" className="text-xs">{resultOrder.patientSource || "OPD"} · {resultOrder.sampleType || "—"}</Badge>
                 </div>
               </DialogHeader>
 
@@ -1310,6 +1347,11 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
     <div className="diagnostics-print-meta">
       <div><span>Patient</span><strong>{order.patientName}</strong></div>
       <div><span>Reg No</span><strong>{order.patientRegNo}</strong></div>
+      <div><span>Sample ID</span><strong>{order.sampleId || "—"}</strong></div>
+      <div><span>Report ID</span><strong>{order.reportId || "—"}</strong></div>
+      <div><span>Source</span><strong>{order.patientSource || "OPD"}</strong></div>
+      <div><span>Sample Type</span><strong>{order.sampleType || "—"}</strong></div>
+      <div><span>Collected At</span><strong>{order.sampleCollectedAt || "—"}</strong></div>
       <div><span>Age / Gender</span><strong>{order.patientAge != null ? `${order.patientAge} / ${order.patientGender || "—"}` : order.patientGender || "—"}</strong></div>
       <div><span>Mobile</span><strong>{order.patientMobile || "—"}</strong></div>
       <div><span>Address</span><strong>{order.patientAddress || "—"}</strong></div>

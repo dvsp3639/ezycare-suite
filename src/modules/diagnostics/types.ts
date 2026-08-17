@@ -50,6 +50,10 @@ export interface LabOrder {
   patient_mobile: string | null;
   patient_address: string | null;
   patient_source?: string | null;
+  sample_id?: string | null;
+  sample_type?: string | null;
+  report_id?: string | null;
+  collected_by?: string | null;
   ordered_at: string;
   sample_collected_at: string | null;
   completed_at: string | null;

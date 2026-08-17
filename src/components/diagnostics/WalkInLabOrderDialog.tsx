@@ -37,6 +37,7 @@ export function WalkInLabOrderDialog({ open, onOpenChange, catalog, onCreated }:
   const [referredBy, setReferredBy] = useState("");
   const [referralNotes, setReferralNotes] = useState("");
   const [paymentMode, setPaymentMode] = useState<"Cash" | "UPI" | "Card" | "Credit">("Cash");
+  const [sampleType, setSampleType] = useState<string>("Auto");
   const [discount, setDiscount] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -128,6 +129,7 @@ export function WalkInLabOrderDialog({ open, onOpenChange, catalog, onCreated }:
           patientMobile: patient.mobile ?? null,
           patientAddress: patient.address ?? null,
           patient_source: "Walk-in",
+          ...(sampleType !== "Auto" ? { sample_type: sampleType } : {}),
           ordered_at: new Date().toISOString(),
           sample_collected_at: null,
           completed_at: null,
@@ -307,6 +309,17 @@ export function WalkInLabOrderDialog({ open, onOpenChange, catalog, onCreated }:
                 onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ""))}
                 placeholder="0"
               />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs">Sample type</Label>
+              <Select value={sampleType} onValueChange={setSampleType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {["Auto", "Blood", "Serum", "Plasma", "Urine", "Stool", "Swab", "Sputum", "Tissue", "Imaging"].map((s) => (
+                    <SelectItem key={s} value={s}>{s === "Auto" ? "Auto (from test category)" : s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="col-span-2">
               <Label className="text-xs">Prescription / referral notes</Label>
