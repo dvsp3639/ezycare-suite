@@ -192,6 +192,16 @@ const Diagnostics = () => {
   const completedCount = completedOrders.length;
 
   // Payment: show payment dialog before accepting (collecting sample)
+  // Falls back to the catalog price when the order was created before pricing existed
+  const resolvePrice = (order: DisplayLabOrder): number => {
+    const stored = Number(order.price) || 0;
+    if (stored > 0) return stored;
+    const match = (labTestCatalog as any[]).find(
+      (t) => (t.name || "").toLowerCase() === (order.testName || "").toLowerCase()
+    );
+    return Number(match?.price) || 0;
+  };
+
   const handleAcceptOrder = (order: DisplayLabOrder) => {
     if (order.paymentStatus === "Paid") {
       updateStatusMutation.mutate({ id: order.id, status: "Sample Collected" }, {
