@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
   DEFAULT_LAB_REPORT_CONFIG,
@@ -40,6 +41,11 @@ export interface LabReportPdfInput {
   sampleType?: string;
   sampleCollectedAt?: string;
   sampleReceivedAt?: string;
+  registeredAt?: string;
+  collectedBy?: string;
+  collectionLocation?: string;
+  patientSource?: string;      // OP / IP / Day Care / Walk-in
+  turnaroundTime?: string;     // computed TAT for this test
   orderedBy: string;
   priority: string;
   orderedAt: string;
@@ -55,6 +61,24 @@ export interface LabReportPdfInput {
   reportId?: string;             // used to build the verification URL
   signedByName?: string;         // logged-in user — rendered as digital signature
   signedByRole?: string;         // optional role/designation shown under signature
+}
+
+/** Render a Code128 barcode for the sample id as a PNG data URL. */
+function makeBarcodeDataUrl(value: string): string | null {
+  if (!value || typeof document === "undefined") return null;
+  try {
+    const canvas = document.createElement("canvas");
+    JsBarcode(canvas, value, {
+      format: "CODE128",
+      displayValue: false,
+      margin: 0,
+      width: 2,
+      height: 60,
+    });
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
 }
 
 /**
