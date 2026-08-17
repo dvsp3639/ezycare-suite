@@ -75,7 +75,7 @@ export const mockDayCareTreatments: DayCareTreatment[] = [
 
 export const mockDayCarePatients: DayCarePatient[] = [
   {
-    id: "dc1", patientName: "Rahul Verma", registrationNumber: "EZY-2026-0001", age: 36, gender: "Male", mobile: "9876543210",
+    id: "dc1", patientName: "Rahul Verma", registrationNumber: "REG-2026-0001", age: 36, gender: "Male", mobile: "9876543210",
     doctorName: "Dr. Anil Mehta", admissionTime: "08:30 AM", status: "In Progress", diagnosis: "Iron Deficiency Anemia",
     date: "2026-03-02",
     treatments: [
@@ -83,7 +83,7 @@ export const mockDayCarePatients: DayCarePatient[] = [
     ],
   },
   {
-    id: "dc2", patientName: "Suresh Kumar", registrationNumber: "EZY-2026-0003", age: 48, gender: "Male", mobile: "9123456789",
+    id: "dc2", patientName: "Suresh Kumar", registrationNumber: "REG-2026-0003", age: 48, gender: "Male", mobile: "9123456789",
     doctorName: "Dr. Priya Singh", admissionTime: "07:45 AM", status: "In Progress", diagnosis: "Chronic Kidney Disease",
     date: "2026-03-02",
     treatments: [
@@ -91,7 +91,7 @@ export const mockDayCarePatients: DayCarePatient[] = [
     ],
   },
   {
-    id: "dc3", patientName: "Arjun Reddy", registrationNumber: "EZY-2026-0007", age: 62, gender: "Male", mobile: "9334455667",
+    id: "dc3", patientName: "Arjun Reddy", registrationNumber: "REG-2026-0007", age: 62, gender: "Male", mobile: "9334455667",
     doctorName: "Dr. Priya Singh", admissionTime: "09:00 AM", status: "Completed", diagnosis: "Post-Angioplasty Follow-up",
     date: "2026-03-02",
     treatments: [
@@ -108,7 +108,7 @@ export const mockDayCarePatients: DayCarePatient[] = [
     },
   },
   {
-    id: "dc4", patientName: "Meena Devi", registrationNumber: "EZY-2026-0004", age: 55, gender: "Female", mobile: "9988776655",
+    id: "dc4", patientName: "Meena Devi", registrationNumber: "REG-2026-0004", age: 55, gender: "Female", mobile: "9988776655",
     doctorName: "Dr. Anil Mehta", admissionTime: "10:00 AM", status: "In Progress", diagnosis: "Lumbar Disc Herniation",
     date: "2026-03-02",
     treatments: [
@@ -117,7 +117,7 @@ export const mockDayCarePatients: DayCarePatient[] = [
     ],
   },
   {
-    id: "dc5", patientName: "Pooja Nair", registrationNumber: "EZY-2026-0006", age: 7, gender: "Female", mobile: "9223344556",
+    id: "dc5", patientName: "Pooja Nair", registrationNumber: "REG-2026-0006", age: 7, gender: "Female", mobile: "9223344556",
     doctorName: "Dr. Sneha Gupta", admissionTime: "08:00 AM", status: "Completed", diagnosis: "Severe Anemia",
     date: "2026-03-02",
     treatments: [
@@ -134,7 +134,7 @@ export const mockDayCarePatients: DayCarePatient[] = [
     },
   },
   {
-    id: "dc6", patientName: "Vikram Singh", registrationNumber: "EZY-2026-0005", age: 29, gender: "Male", mobile: "9112233445",
+    id: "dc6", patientName: "Vikram Singh", registrationNumber: "REG-2026-0005", age: 29, gender: "Male", mobile: "9112233445",
     doctorName: "Dr. Ravi Patel", admissionTime: "11:00 AM", status: "Completed", diagnosis: "Knee Cartilage Injury",
     date: "2026-03-01",
     treatments: [

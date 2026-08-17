@@ -186,7 +186,7 @@ export const mockBeds: Bed[] = generateBeds();
 
 export const mockAdmissions: IPDAdmission[] = [
   {
-    id: "adm-1", patientId: "1", patientName: "Rahul Verma", registrationNumber: "EZY-2026-0001",
+    id: "adm-1", patientId: "1", patientName: "Rahul Verma", registrationNumber: "REG-2026-0001",
     age: 35, gender: "Male", contactNumber: "9876543210", referredBy: "Dr. Anil Mehta",
     admittingDoctor: "Dr. Anil Mehta", department: "General Medicine", diagnosis: "Acute Gastroenteritis",
     wardId: "w-1", wardName: "General Ward A", bedId: "bed-w-1-1", bedNumber: "GWA-01",
@@ -194,14 +194,14 @@ export const mockAdmissions: IPDAdmission[] = [
     insuranceInfo: "Star Health - Policy #SH123456",
   },
   {
-    id: "adm-2", patientId: "3", patientName: "Suresh Kumar", registrationNumber: "EZY-2026-0003",
+    id: "adm-2", patientId: "3", patientName: "Suresh Kumar", registrationNumber: "REG-2026-0003",
     age: 47, gender: "Male", contactNumber: "9123456789", referredBy: "Dr. Priya Singh",
     admittingDoctor: "Dr. Priya Singh", department: "Cardiology", diagnosis: "Unstable Angina",
     wardId: "w-5", wardName: "ICU", bedId: "bed-w-5-1", bedNumber: "I-01",
     admissionDate: "2026-02-28 08:00 AM", status: "Active", emergencyContact: "9123456700",
   },
   {
-    id: "adm-3", patientId: "2", patientName: "Anita Sharma", registrationNumber: "EZY-2026-0002",
+    id: "adm-3", patientId: "2", patientName: "Anita Sharma", registrationNumber: "REG-2026-0002",
     age: 40, gender: "Female", contactNumber: "9876543210", referredBy: "Dr. Sneha Gupta",
     admittingDoctor: "Dr. Sneha Gupta", department: "General Medicine", diagnosis: "Pneumonia",
     wardId: "w-1", wardName: "General Ward A", bedId: "bed-w-1-2", bedNumber: "GWA-02",

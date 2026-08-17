@@ -422,7 +422,7 @@ export default function SuperAdminConsole() {
             <div><Label>GSTIN</Label><Input value={hForm.gstin} onChange={(e) => setHForm({ ...hForm, gstin: e.target.value })} /></div>
             <div><Label>Timezone</Label><Input value={hForm.timezone} onChange={(e) => setHForm({ ...hForm, timezone: e.target.value })} /></div>
             <div><Label>Currency</Label><Input value={hForm.currency} onChange={(e) => setHForm({ ...hForm, currency: e.target.value })} /></div>
-            <div className="col-span-2"><Label>Registration Number Prefix</Label><Input value={hForm.registration_prefix} onChange={(e) => setHForm({ ...hForm, registration_prefix: e.target.value })} placeholder="e.g. EZY" /></div>
+            <div className="col-span-2"><Label>Registration Number Prefix</Label><Input value={hForm.registration_prefix} onChange={(e) => setHForm({ ...hForm, registration_prefix: e.target.value })} placeholder="e.g. SMH" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setHDialog({ open: false })}>Cancel</Button>
