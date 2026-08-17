@@ -939,6 +939,8 @@ const Diagnostics = () => {
                   <Badge variant="outline" className={cn("text-xs", labCategoryColors[resultOrder.category])}>{resultOrder.category}</Badge>
                   <Badge variant="outline" className="text-xs">{resultOrder.patientName}</Badge>
                   <Badge variant="outline" className="text-xs font-mono">{resultOrder.patientRegNo}</Badge>
+                  <Badge variant="outline" className="text-xs font-mono">Sample: {resultOrder.sampleId || "—"}</Badge>
+                  <Badge variant="outline" className="text-xs">{resultOrder.patientSource || "OPD"} · {resultOrder.sampleType || "—"}</Badge>
                 </div>
               </DialogHeader>
 
