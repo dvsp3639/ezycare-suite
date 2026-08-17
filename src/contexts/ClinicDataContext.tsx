@@ -104,6 +104,8 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
   const [clinicPatients] = useState<ClinicPatient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [queueDate, setQueueDate] = useState<string>(() => istDateStr());
+  // Tracks temp lab-order ids already persisted, so a test is only ever sent once
+  const sentLabIdsRef = useRef<Set<string>>(new Set());
   const today = queueDate;
 
   const refreshData = useCallback(async () => {
