@@ -497,8 +497,15 @@ function buildDoc(
     doc.setTextColor(110, 110, 110);
     const noticeLines = doc.splitTextToSize(config.confidentialityNotice, pageWidth - 2 * M - 120);
     doc.text(noticeLines, M, fy - 2);
-    doc.text(`TAT: ${config.turnaroundTime}`, M, pageHeight - 12);
-    doc.text(`Support: ${config.customerSupport}`, pageWidth / 2, pageHeight - 12, { align: "center" });
+    const contact = [
+      hospital.phone && `Tel: ${hospital.phone}`,
+      hospital.email || config.customerSupport,
+      (hospital as any).website,
+    ]
+      .filter(Boolean)
+      .join("  •  ");
+    doc.text(contact, M, pageHeight - 12, { maxWidth: pageWidth / 2 - M });
+    doc.text(`TAT: ${input.turnaroundTime || config.turnaroundTime}`, pageWidth / 2 + 40, pageHeight - 12, { align: "center" });
     doc.text(`Page ${p} of ${pageCount}`, pageWidth - M, pageHeight - 12, { align: "right" });
   }
 
