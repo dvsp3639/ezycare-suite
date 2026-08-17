@@ -216,7 +216,7 @@ const Diagnostics = () => {
 
   const handleAcceptOrder = (order: DisplayLabOrder) => {
     if (order.paymentStatus === "Paid" || order.paymentStatus === "Credit") {
-      updateStatusMutation.mutate({ id: order.id, status: "Sample Collected" }, {
+      updateStatusMutation.mutate({ id: order.id, status: "Sample Collected", extraFields: { collected_by: signedByName || "Lab Staff" } }, {
         onSuccess: () => { toast.success(`Sample collected for ${order.testName} — ${order.patientName}`); refetchOrders(); },
       });
     } else {
@@ -235,7 +235,7 @@ const Diagnostics = () => {
             ? `₹${amount} booked to credit for ${paymentOrder.patientName}`
             : `Payment ₹${amount} received via ${paymentMode}`
         );
-        updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected" }, {
+        updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected", extraFields: { collected_by: signedByName || "Lab Staff" } }, {
           onSuccess: () => { toast.success(`Sample collected for ${paymentOrder.testName}`); refetchOrders(); },
         });
       },
@@ -338,6 +338,11 @@ const Diagnostics = () => {
           patientMobile: resultOrder.patientMobile || "—",
           patientAddress: resultOrder.patientAddress || "—",
           uhid: resultOrder.patientRegNo,
+          sampleId: resultOrder.sampleId,
+          sampleType: resultOrder.sampleType,
+          sampleCollectedAt: resultOrder.sampleCollectedAt || undefined,
+          opIpNumber: `${resultOrder.patientSource || "OPD"} · ${resultOrder.patientRegNo}`,
+          reportId: resultOrder.reportId || resultOrder.sampleId,
           orderedBy: resultOrder.orderedBy,
           priority: resultOrder.priority,
           orderedAt: resultOrder.orderedAt,
