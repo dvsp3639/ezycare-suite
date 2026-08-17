@@ -64,7 +64,12 @@ interface DisplayLabOrder {
   patientMobile?: string | null;
   patientAddress?: string | null;
   patientSource?: string;
+  sampleId?: string;
+  sampleType?: string;
+  reportId?: string;
+  collectedBy?: string;
   sampleCollectedAt?: string | null;
+  sampleCollectedAtRaw?: string | null;
   completedAt?: string | null;
   results?: { parameter: string; value: string; unit: string; normalRange: string; isAbnormal: boolean }[];
   reportNotes?: string;
@@ -92,7 +97,12 @@ function mapDbOrder(o: any): DisplayLabOrder {
     patientMobile: o.patientMobile ?? null,
     patientAddress: o.patientAddress ?? null,
     patientSource: o.patientSource || "OPD",
+    sampleId: o.sampleId || "",
+    sampleType: o.sampleType || "",
+    reportId: o.reportId || "",
+    collectedBy: o.collectedBy || "",
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
+    sampleCollectedAtRaw: o.sampleCollectedAt || null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
     results: (o.results || []).map((r: any) => ({
       parameter: r.parameter,
