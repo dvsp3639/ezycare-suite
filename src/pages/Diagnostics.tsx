@@ -154,7 +154,7 @@ const Diagnostics = () => {
 
   // Payment dialog
   const [paymentOrder, setPaymentOrder] = useState<DisplayLabOrder | null>(null);
-  const [paymentMode, setPaymentMode] = useState<"Cash" | "Credit">("Cash");
+  const [paymentMode, setPaymentMode] = useState<"Cash" | "UPI" | "Card" | "Credit">("Cash");
 
   // Test catalog management
   const [catalogTab, setCatalogTab] = useState<string>("all");
@@ -205,9 +205,14 @@ const Diagnostics = () => {
 
   const handleConfirmPayment = () => {
     if (!paymentOrder) return;
-    updatePaymentMutation.mutate({ id: paymentOrder.id, paymentMode }, {
+    const amount = resolvePrice(paymentOrder);
+    updatePaymentMutation.mutate({ id: paymentOrder.id, paymentMode, price: amount }, {
       onSuccess: () => {
-        toast.success(`Payment ₹${paymentOrder.price} received via ${paymentMode}`);
+        toast.success(
+          paymentMode === "Credit"
+            ? `₹${amount} booked to credit for ${paymentOrder.patientName}`
+            : `Payment ₹${amount} received via ${paymentMode}`
+        );
         updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected" }, {
           onSuccess: () => { toast.success(`Sample collected for ${paymentOrder.testName}`); refetchOrders(); },
         });
