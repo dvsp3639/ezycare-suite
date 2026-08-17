@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { format } from "date-fns";
 import QRCode from "qrcode";
+import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
   DEFAULT_LAB_REPORT_CONFIG,
@@ -40,6 +41,11 @@ export interface LabReportPdfInput {
   sampleType?: string;
   sampleCollectedAt?: string;
   sampleReceivedAt?: string;
+  registeredAt?: string;
+  collectedBy?: string;
+  collectionLocation?: string;
+  patientSource?: string;      // OP / IP / Day Care / Walk-in
+  turnaroundTime?: string;     // computed TAT for this test
   orderedBy: string;
   priority: string;
   orderedAt: string;
@@ -55,6 +61,24 @@ export interface LabReportPdfInput {
   reportId?: string;             // used to build the verification URL
   signedByName?: string;         // logged-in user — rendered as digital signature
   signedByRole?: string;         // optional role/designation shown under signature
+}
+
+/** Render a Code128 barcode for the sample id as a PNG data URL. */
+function makeBarcodeDataUrl(value: string): string | null {
+  if (!value || typeof document === "undefined") return null;
+  try {
+    const canvas = document.createElement("canvas");
+    JsBarcode(canvas, value, {
+      format: "CODE128",
+      displayValue: false,
+      margin: 0,
+      width: 2,
+      height: 60,
+    });
+    return canvas.toDataURL("image/png");
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -249,9 +273,42 @@ function buildDoc(
   doc.setTextColor(255, 255, 255);
   doc.text("LABORATORY REPORT", M + 10, y + 15);
   doc.setFontSize(9);
-  doc.text(`Priority: ${input.priority || "Routine"}`, pageWidth - M - 10, y + 15, { align: "right" });
+  doc.text(
+    [input.patientSource && `${input.patientSource}`, `Priority: ${input.priority || "Routine"}`]
+      .filter(Boolean)
+      .join("  •  "),
+    pageWidth - M - 10,
+    y + 15,
+    { align: "right" },
+  );
   doc.setTextColor(0);
   y += 32;
+
+  // ─── Sample barcode (Code128) ───
+  const barcodeDataUrl = makeBarcodeDataUrl(input.sampleId || input.reportId || "");
+  if (barcodeDataUrl) {
+    try {
+      const bw = 132, bh = 26;
+      doc.addImage(barcodeDataUrl, "PNG", pageWidth - M - bw, y, bw, bh);
+      doc.setFont("courier", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(60);
+      doc.text(input.sampleId || input.reportId || "", pageWidth - M - bw / 2, y + bh + 8, { align: "center" });
+      doc.setTextColor(0);
+    } catch {/* ignore */}
+  }
+  if (input.reportId) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(95, 95, 95);
+    doc.text("REPORT ID", M, y + 10);
+    doc.setFont("courier", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(20);
+    doc.text(input.reportId, M + 62, y + 10);
+    doc.setTextColor(0);
+  }
+  if (barcodeDataUrl || input.reportId) y += 40;
 
   // ─── PATIENT PANEL (2-col) ───
   const colW = (pageWidth - 2 * M - 12) / 2;
@@ -267,6 +324,7 @@ function buildDoc(
     ["OP / IP No.", input.opIpNumber || "—"],
     ["Referring Doctor", input.orderedBy || "—"],
     ["Department", input.department || input.category || "—"],
+    ["Source", input.patientSource || "—"],
     ...(input.ward ? ([["Ward / Bed", input.ward]] as [string, string][]) : []),
   ];
   y = drawInfoPanel(doc, M, y, colW, leftRows, rightRows, accent);
@@ -274,14 +332,31 @@ function buildDoc(
 
   // ─── INVESTIGATION DETAILS ───
   const investRows: [string, string][] = [
-    ["Test", input.testName],
     ["Sample Type", input.sampleType || defaultSampleType(input.category)],
+    ["Registered", input.registeredAt || input.orderedAt || "—"],
     ["Collected", input.sampleCollectedAt || input.orderedAt || "—"],
-    ["Received", input.sampleReceivedAt || input.orderedAt || "—"],
     ["Reported", input.completedAt || format(new Date(), "dd/MM/yyyy HH:mm")],
+    ["Collected By", input.collectedBy || "—"],
+    ["Location", input.collectionLocation || hospital.name || "—"],
   ];
   y = drawCompactStrip(doc, M, y, pageWidth - 2 * M, investRows, accent);
   y += 8;
+
+  // ─── TEST TITLE + TAT ───
+  doc.setFillColor(241, 245, 249);
+  doc.rect(M, y, pageWidth - 2 * M, 20, "F");
+  doc.setFillColor(accent[0], accent[1], accent[2]);
+  doc.rect(M, y, 3, 20, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.setTextColor(25, 25, 25);
+  doc.text((input.testName || "").toUpperCase(), M + 10, y + 14, { maxWidth: pageWidth - 2 * M - 150 });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(90);
+  doc.text(`TAT: ${input.turnaroundTime || config.turnaroundTime}`, pageWidth - M - 8, y + 14, { align: "right" });
+  doc.setTextColor(0);
+  y += 26;
 
   // ─── RESULTS TABLE ───
   const hasTrend = config.showTrend && input.results.some((r) => r.previousValue);
@@ -422,8 +497,15 @@ function buildDoc(
     doc.setTextColor(110, 110, 110);
     const noticeLines = doc.splitTextToSize(config.confidentialityNotice, pageWidth - 2 * M - 120);
     doc.text(noticeLines, M, fy - 2);
-    doc.text(`TAT: ${config.turnaroundTime}`, M, pageHeight - 12);
-    doc.text(`Support: ${config.customerSupport}`, pageWidth / 2, pageHeight - 12, { align: "center" });
+    const contact = [
+      hospital.phone && `Tel: ${hospital.phone}`,
+      hospital.email || config.customerSupport,
+      (hospital as any).website,
+    ]
+      .filter(Boolean)
+      .join("  •  ");
+    doc.text(contact, M, pageHeight - 12, { maxWidth: pageWidth / 2 - M });
+    doc.text(`TAT: ${input.turnaroundTime || config.turnaroundTime}`, pageWidth / 2 + 40, pageHeight - 12, { align: "center" });
     doc.text(`Page ${p} of ${pageCount}`, pageWidth - M, pageHeight - 12, { align: "right" });
   }
 
