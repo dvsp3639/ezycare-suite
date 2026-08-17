@@ -203,7 +203,7 @@ const Diagnostics = () => {
   };
 
   const handleAcceptOrder = (order: DisplayLabOrder) => {
-    if (order.paymentStatus === "Paid") {
+    if (order.paymentStatus === "Paid" || order.paymentStatus === "Credit") {
       updateStatusMutation.mutate({ id: order.id, status: "Sample Collected" }, {
         onSuccess: () => { toast.success(`Sample collected for ${order.testName} — ${order.patientName}`); refetchOrders(); },
       });
