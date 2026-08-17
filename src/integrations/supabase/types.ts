@@ -4239,6 +4239,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hospital_reg_prefix: { Args: { _hospital_id: string }; Returns: string }
       import_purchase_invoice: {
         Args: { _audit?: Json; _invoice: Json; _items: Json; _supplier: Json }
         Returns: Json

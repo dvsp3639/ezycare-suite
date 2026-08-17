@@ -14,7 +14,7 @@ export interface Patient {
 export const mockPatients: Patient[] = [
   {
     id: "1",
-    registrationNumber: "EZY-2026-0001",
+    registrationNumber: "REG-2026-0001",
     name: "Rahul Verma",
     mobile: "9876543210",
     dob: "1990-05-15",
@@ -26,7 +26,7 @@ export const mockPatients: Patient[] = [
   },
   {
     id: "2",
-    registrationNumber: "EZY-2026-0002",
+    registrationNumber: "REG-2026-0002",
     name: "Anita Sharma",
     mobile: "9876543210",
     dob: "1985-08-22",
@@ -38,7 +38,7 @@ export const mockPatients: Patient[] = [
   },
   {
     id: "3",
-    registrationNumber: "EZY-2026-0003",
+    registrationNumber: "REG-2026-0003",
     name: "Suresh Kumar",
     mobile: "9123456789",
     dob: "1978-12-03",
@@ -77,5 +77,5 @@ export const generateTimeSlots = () => {
 let regCounter = 4;
 export const generateRegistrationNumber = () => {
   const num = (regCounter++).toString().padStart(4, "0");
-  return `EZY-2026-${num}`;
+  return `REG-2026-${num}`;
 };

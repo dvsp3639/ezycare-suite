@@ -64,7 +64,7 @@ export const mockMedicines: Medicine[] = [
 export const sampleDoctorPrescriptions = [
   {
     doctorName: "Dr. Anil Mehta",
-    patientRegNo: "EZY-2026-0001",
+    patientRegNo: "REG-2026-0001",
     items: [
       { medicineName: "Metformin 500mg", dosage: "Twice daily", quantity: 2 },
       { medicineName: "Vitamin D3 60000 IU", dosage: "Weekly", quantity: 1 },
@@ -72,7 +72,7 @@ export const sampleDoctorPrescriptions = [
   },
   {
     doctorName: "Dr. Priya Singh",
-    patientRegNo: "EZY-2026-0003",
+    patientRegNo: "REG-2026-0003",
     items: [
       { medicineName: "Amlodipine 5mg", dosage: "Morning", quantity: 3 },
       { medicineName: "Telmisartan 40mg", dosage: "Morning", quantity: 3 },
@@ -81,7 +81,7 @@ export const sampleDoctorPrescriptions = [
   },
   {
     doctorName: "Dr. Sneha Gupta",
-    patientRegNo: "EZY-2026-0006",
+    patientRegNo: "REG-2026-0006",
     items: [
       { medicineName: "Paracetamol 500mg", dosage: "3x daily", quantity: 1 },
       { medicineName: "ORS Sachets", dosage: "As needed", quantity: 5 },
@@ -90,7 +90,7 @@ export const sampleDoctorPrescriptions = [
   },
   {
     doctorName: "Dr. Ravi Patel",
-    patientRegNo: "EZY-2026-0005",
+    patientRegNo: "REG-2026-0005",
     items: [
       { medicineName: "Diclofenac 50mg", dosage: "Twice daily", quantity: 2 },
       { medicineName: "Calcium + D3 Tablet", dosage: "Once daily", quantity: 2 },
