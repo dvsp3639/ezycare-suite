@@ -222,6 +222,8 @@ const ClinicManagement = () => {
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
+  const [sentConsultIds, setSentConsultIds] = useState<Set<string>>(new Set());
+  const [isSendingConsult, setIsSendingConsult] = useState(false);
   const [newLabTest, setNewLabTest] = useState("");
   const [newLabPriority, setNewLabPriority] = useState<"Routine" | "Urgent">("Routine");
   const [newLabCategory, setNewLabCategory] = useState<LabCategory>("Blood");
@@ -520,15 +522,19 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = () => {
+  const handleSaveData = async () => {
     if (!consultPatient) return;
+    if (isSendingConsult || sentConsultIds.has(consultPatient.id)) return;
+    setIsSendingConsult(true);
+    try {
     // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
     // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const idMap = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders((prev) => prev.map((l) => (idMap[l.id] ? { ...l, id: idMap[l.id] } : l)));
     }
     // Send prescription to pharmacy (saved on queue entry)
     const prescriptionLines = consultPrescriptions
@@ -546,7 +552,11 @@ const ClinicManagement = () => {
     if (consultFollowUp) {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
-    toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+      setSentConsultIds((prev) => new Set(prev).add(consultPatient.id));
+      toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+    } finally {
+      setIsSendingConsult(false);
+    }
   };
 
   const handleCompleteConsultation = () => {
@@ -1319,6 +1329,11 @@ const ClinicManagement = () => {
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
                             <Badge variant="outline" className={cn("text-[10px]", lab.status === "Completed" ? "text-success border-success/20 bg-success/10" : lab.status === "In Progress" ? "text-info border-info/20 bg-info/10" : "text-muted-foreground")}>{lab.status}</Badge>
+                            {!lab.id.startsWith("lab-") && (
+                              <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10">
+                                <CheckCircle2 className="h-3 w-3 mr-0.5" /> Sent
+                              </Badge>
+                            )}
                             {lab.status === "Completed" && (
                               <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10 cursor-pointer">
                                 <CheckCircle2 className="h-3 w-3 mr-0.5" /> Report Ready
@@ -1353,7 +1368,7 @@ const ClinicManagement = () => {
                                 </PopoverContent>
                               </Popover>
                             )}
-                            {!isReadOnly && lab.status === "Ordered" && (
+                            {!isReadOnly && lab.status === "Ordered" && lab.id.startsWith("lab-") && (
                               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeLabOrder(lab.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                             )}
                           </div>
@@ -1411,9 +1426,22 @@ const ClinicManagement = () => {
                   <Button variant="outline" onClick={() => setConsultPatient(null)}>{isReadOnly ? "Close" : "Cancel"}</Button>
                   {!isReadOnly && (
                     <>
-                      <Button variant="secondary" onClick={handleSaveData}>
-                        <Save className="h-4 w-4 mr-1.5" /> Save & Send
-                      </Button>
+                      {(() => {
+                        const alreadySent = !!consultPatient && sentConsultIds.has(consultPatient.id);
+                        return (
+                          <Button
+                            variant="secondary"
+                            onClick={handleSaveData}
+                            disabled={alreadySent || isSendingConsult}
+                          >
+                            {alreadySent ? (
+                              <><CheckCircle2 className="h-4 w-4 mr-1.5" /> Sent</>
+                            ) : (
+                              <><Save className="h-4 w-4 mr-1.5" /> {isSendingConsult ? "Sending..." : "Save & Send"}</>
+                            )}
+                          </Button>
+                        );
+                      })()}
                       <Button onClick={handleCompleteConsultation}>
                         <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
                       </Button>
