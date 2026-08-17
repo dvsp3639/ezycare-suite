@@ -208,6 +208,7 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
             patient_gender: lab.patientGender ?? null,
             patient_mobile: lab.patientMobile ?? null,
             patient_address: lab.patientAddress ?? null,
+            patient_source: (lab as any).patientSource || "OPD",
             payment_status: "Pending",
             payment_mode: null,
             report_notes: "",
