@@ -33,6 +33,7 @@ import {
   useCreateTestCatalogItem, useUpdateTestCatalogItem, useDeleteTestCatalogItem,
 } from "@/modules/diagnostics/hooks";
 import type { LabTestCatalogItem } from "@/modules/diagnostics/types";
+import { WalkInLabOrderDialog } from "@/components/diagnostics/WalkInLabOrderDialog";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -160,6 +161,7 @@ const Diagnostics = () => {
   const [catalogTab, setCatalogTab] = useState<string>("all");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAddTest, setShowAddTest] = useState(false);
+  const [showWalkIn, setShowWalkIn] = useState(false);
   const [editTest, setEditTest] = useState<LabTestCatalogItem | null>(null);
   const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "" });
   const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
@@ -532,10 +534,22 @@ const Diagnostics = () => {
     <>
     {printOrder && <PrintableLabReport order={printOrder} />}
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto animate-fade-in">
-      <div className="mb-6">
-        <h1 className="text-xl font-display font-bold text-foreground">Diagnostics</h1>
-        <p className="text-sm text-muted-foreground">Lab workflow — Doctor prescribes → Lab executes → Report returns</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-display font-bold text-foreground">Diagnostics</h1>
+          <p className="text-sm text-muted-foreground">Lab workflow — Doctor prescribes → Lab executes → Report returns</p>
+        </div>
+        <Button onClick={() => setShowWalkIn(true)}>
+          <Plus className="h-4 w-4 mr-1.5" /> Walk-in Lab Test
+        </Button>
       </div>
+
+      <WalkInLabOrderDialog
+        open={showWalkIn}
+        onOpenChange={setShowWalkIn}
+        catalog={labTestCatalog as LabTestCatalogItem[]}
+        onCreated={() => { refetchOrders(); setActiveTab("pending"); }}
+      />
 
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
