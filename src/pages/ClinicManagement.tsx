@@ -522,15 +522,19 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = () => {
+  const handleSaveData = async () => {
     if (!consultPatient) return;
+    if (isSendingConsult || sentConsultIds.has(consultPatient.id)) return;
+    setIsSendingConsult(true);
+    try {
     // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
     // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const idMap = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders((prev) => prev.map((l) => (idMap[l.id] ? { ...l, id: idMap[l.id] } : l)));
     }
     // Send prescription to pharmacy (saved on queue entry)
     const prescriptionLines = consultPrescriptions
@@ -548,7 +552,11 @@ const ClinicManagement = () => {
     if (consultFollowUp) {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
-    toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+      setSentConsultIds((prev) => new Set(prev).add(consultPatient.id));
+      toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+    } finally {
+      setIsSendingConsult(false);
+    }
   };
 
   const handleCompleteConsultation = () => {
