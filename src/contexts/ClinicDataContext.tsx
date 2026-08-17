@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
 import { istDateStr } from "@/lib/datetime";
 import { useQueryClient } from "@tanstack/react-query";
 import { clinicService } from "@/modules/clinic/services";
@@ -25,7 +25,7 @@ interface ClinicDataContextType {
   updateQueueStatus: (id: string, status: QueueEntry["status"]) => void;
   updateQueueConsultation: (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => void;
   updateQueueVitals: (id: string, vitals: Vitals) => void;
-  updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => Promise<Record<string, string>>;
+  updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => void;
   updateQueueFollowUp: (id: string, followUpDate: string) => void;
   incrementSlotBooked: (doctorId: string, slotTime: string) => void;
   allLabOrders: LabOrder[];
@@ -104,8 +104,6 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
   const [clinicPatients] = useState<ClinicPatient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [queueDate, setQueueDate] = useState<string>(() => istDateStr());
-  // Tracks temp lab-order ids already persisted, so a test is only ever sent once
-  const sentLabIdsRef = useRef<Set<string>>(new Set());
   const today = queueDate;
 
   const refreshData = useCallback(async () => {
@@ -191,12 +189,9 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
 
   const updateQueueLabOrders = useCallback(async (id: string, labOrders: LabOrder[]) => {
     setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, labOrders } : q)));
-    const idMap: Record<string, string> = {};
     // Persist each new lab order to DB
     for (const lab of labOrders) {
-      if (lab.id.startsWith("lab-") && !sentLabIdsRef.current.has(lab.id)) {
-        // Mark before awaiting so a second click can never create a duplicate order
-        sentLabIdsRef.current.add(lab.id);
+      if (lab.id.startsWith("lab-")) {
         try {
         const created = await diagnosticsService.createLabOrder({
             appointment_id: id,
@@ -221,7 +216,6 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
             sample_collected_at: null,
             completed_at: null,
           });
-          idMap[lab.id] = created.id;
           // Update the local ID to the DB ID
           setQueue((prev) => prev.map((q) => q.id === id ? {
             ...q,
@@ -230,12 +224,10 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
           // Invalidate diagnostics queries for cross-module sync
           queryClient.invalidateQueries({ queryKey: ["diagnostics"] });
         } catch (err) {
-          sentLabIdsRef.current.delete(lab.id);
           console.error("Failed to persist lab order:", err);
         }
       }
     }
-    return idMap;
   }, []);
 
   const updateQueueFollowUp = useCallback((id: string, followUpDate: string) => {
