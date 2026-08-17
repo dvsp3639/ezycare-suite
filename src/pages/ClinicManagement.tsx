@@ -222,6 +222,8 @@ const ClinicManagement = () => {
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
+  const [sentConsultIds, setSentConsultIds] = useState<Set<string>>(new Set());
+  const [isSendingConsult, setIsSendingConsult] = useState(false);
   const [newLabTest, setNewLabTest] = useState("");
   const [newLabPriority, setNewLabPriority] = useState<"Routine" | "Urgent">("Routine");
   const [newLabCategory, setNewLabCategory] = useState<LabCategory>("Blood");
