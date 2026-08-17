@@ -262,11 +262,17 @@ export const diagnosticsService = {
     if (error) throw error;
   },
 
-  async updateLabOrderPayment(id: string, paymentMode: "Cash" | "Credit"): Promise<void> {
-    const { error } = await supabase
-      .from("lab_orders")
-      .update({ payment_status: "Paid", payment_mode: paymentMode } as any)
-      .eq("id", id);
+  async updateLabOrderPayment(
+    id: string,
+    paymentMode: "Cash" | "UPI" | "Card" | "Credit",
+    price?: number
+  ): Promise<void> {
+    const patch: any = {
+      payment_status: paymentMode === "Credit" ? "Credit" : "Paid",
+      payment_mode: paymentMode,
+    };
+    if (typeof price === "number" && price >= 0) patch.price = price;
+    const { error } = await supabase.from("lab_orders").update(patch).eq("id", id);
     if (error) throw error;
   },
 

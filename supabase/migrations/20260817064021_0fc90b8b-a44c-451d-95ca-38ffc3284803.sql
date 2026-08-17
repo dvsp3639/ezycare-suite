@@ -1,0 +1,2 @@
+ALTER TABLE public.lab_orders ADD COLUMN IF NOT EXISTS patient_source text NOT NULL DEFAULT 'OPD';
+UPDATE public.lab_orders SET patient_source = 'OPD' WHERE patient_source IS NULL OR patient_source = '';

@@ -1941,6 +1941,7 @@ export type Database = {
           patient_mobile: string | null
           patient_name: string
           patient_reg_no: string
+          patient_source: string
           payment_mode: string | null
           payment_status: string | null
           price: number
@@ -1968,6 +1969,7 @@ export type Database = {
           patient_mobile?: string | null
           patient_name: string
           patient_reg_no: string
+          patient_source?: string
           payment_mode?: string | null
           payment_status?: string | null
           price?: number
@@ -1995,6 +1997,7 @@ export type Database = {
           patient_mobile?: string | null
           patient_name?: string
           patient_reg_no?: string
+          patient_source?: string
           payment_mode?: string | null
           payment_status?: string | null
           price?: number

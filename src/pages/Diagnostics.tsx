@@ -62,6 +62,7 @@ interface DisplayLabOrder {
   patientGender?: string | null;
   patientMobile?: string | null;
   patientAddress?: string | null;
+  patientSource?: string;
   sampleCollectedAt?: string | null;
   completedAt?: string | null;
   results?: { parameter: string; value: string; unit: string; normalRange: string; isAbnormal: boolean }[];
@@ -89,6 +90,7 @@ function mapDbOrder(o: any): DisplayLabOrder {
     patientGender: o.patientGender ?? null,
     patientMobile: o.patientMobile ?? null,
     patientAddress: o.patientAddress ?? null,
+    patientSource: o.patientSource || "OPD",
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
     results: (o.results || []).map((r: any) => ({
@@ -152,7 +154,7 @@ const Diagnostics = () => {
 
   // Payment dialog
   const [paymentOrder, setPaymentOrder] = useState<DisplayLabOrder | null>(null);
-  const [paymentMode, setPaymentMode] = useState<"Cash" | "Credit">("Cash");
+  const [paymentMode, setPaymentMode] = useState<"Cash" | "UPI" | "Card" | "Credit">("Cash");
 
   // Test catalog management
   const [catalogTab, setCatalogTab] = useState<string>("all");
@@ -190,8 +192,18 @@ const Diagnostics = () => {
   const completedCount = completedOrders.length;
 
   // Payment: show payment dialog before accepting (collecting sample)
+  // Falls back to the catalog price when the order was created before pricing existed
+  const resolvePrice = (order: DisplayLabOrder): number => {
+    const stored = Number(order.price) || 0;
+    if (stored > 0) return stored;
+    const match = (labTestCatalog as any[]).find(
+      (t) => (t.name || "").toLowerCase() === (order.testName || "").toLowerCase()
+    );
+    return Number(match?.price) || 0;
+  };
+
   const handleAcceptOrder = (order: DisplayLabOrder) => {
-    if (order.paymentStatus === "Paid") {
+    if (order.paymentStatus === "Paid" || order.paymentStatus === "Credit") {
       updateStatusMutation.mutate({ id: order.id, status: "Sample Collected" }, {
         onSuccess: () => { toast.success(`Sample collected for ${order.testName} — ${order.patientName}`); refetchOrders(); },
       });
@@ -203,9 +215,14 @@ const Diagnostics = () => {
 
   const handleConfirmPayment = () => {
     if (!paymentOrder) return;
-    updatePaymentMutation.mutate({ id: paymentOrder.id, paymentMode }, {
+    const amount = resolvePrice(paymentOrder);
+    updatePaymentMutation.mutate({ id: paymentOrder.id, paymentMode, price: amount }, {
       onSuccess: () => {
-        toast.success(`Payment ₹${paymentOrder.price} received via ${paymentMode}`);
+        toast.success(
+          paymentMode === "Credit"
+            ? `₹${amount} booked to credit for ${paymentOrder.patientName}`
+            : `Payment ₹${amount} received via ${paymentMode}`
+        );
         updateStatusMutation.mutate({ id: paymentOrder.id, status: "Sample Collected" }, {
           onSuccess: () => { toast.success(`Sample collected for ${paymentOrder.testName}`); refetchOrders(); },
         });
@@ -583,12 +600,20 @@ const Diagnostics = () => {
                           </Badge>
                         )}
                         <Badge variant="outline" className={cn("text-[10px]", statusColors[order.status])}>{order.status}</Badge>
+                        <Badge variant="outline" className="text-[10px] text-info border-info/20 bg-info/10">
+                          {order.patientSource || "OPD"}
+                        </Badge>
                         <Badge variant="outline" className="text-[10px] text-foreground">
-                          <IndianRupee className="h-3 w-3 mr-0.5" /> ₹{order.price}
+                          <IndianRupee className="h-3 w-3 mr-0.5" /> ₹{resolvePrice(order).toLocaleString("en-IN")}
                         </Badge>
                         {order.paymentStatus === "Paid" && (
                           <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10">
                             <CheckCircle2 className="h-3 w-3 mr-0.5" /> Paid ({order.paymentMode})
+                          </Badge>
+                        )}
+                        {order.paymentStatus === "Credit" && (
+                          <Badge variant="outline" className="text-[10px] text-warning border-warning/20 bg-warning/10">
+                            Credit ({order.paymentMode})
                           </Badge>
                         )}
                       </div>
@@ -795,6 +820,7 @@ const Diagnostics = () => {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div><span className="text-muted-foreground">Patient:</span> <strong className="text-foreground">{paymentOrder.patientName}</strong></div>
                   <div><span className="text-muted-foreground">Reg No:</span> <strong className="text-foreground font-mono">{paymentOrder.patientRegNo}</strong></div>
+                  <div><span className="text-muted-foreground">Source:</span> <strong className="text-foreground">{paymentOrder.patientSource || "OPD"}</strong></div>
                   <div><span className="text-muted-foreground">Test:</span> <strong className="text-foreground">{paymentOrder.testName}</strong></div>
                   <div><span className="text-muted-foreground">Category:</span> <strong className="text-foreground">{paymentOrder.category}</strong></div>
                   <div><span className="text-muted-foreground">Priority:</span> <strong className={paymentOrder.priority === "Urgent" ? "text-destructive" : "text-foreground"}>{paymentOrder.priority}</strong></div>
@@ -804,35 +830,45 @@ const Diagnostics = () => {
                 <div className="border-t border-border pt-3 mt-3">
                   <div className="flex items-center justify-between text-lg font-bold">
                     <span className="text-foreground">Total Amount</span>
-                    <span className="text-primary">₹{paymentOrder.price}</span>
+                    <span className="text-primary">₹{resolvePrice(paymentOrder).toLocaleString("en-IN")}</span>
                   </div>
+                  {resolvePrice(paymentOrder) === 0 && (
+                    <p className="text-xs text-warning mt-1">No price configured for this test in the catalog.</p>
+                  )}
                 </div>
               </div>
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Payment Mode</Label>
-                <div className="flex gap-3">
-                  <Button
-                    variant={paymentMode === "Cash" ? "default" : "outline"}
-                    className="flex-1"
-                    onClick={() => setPaymentMode("Cash")}
-                  >
-                    💵 Cash
-                  </Button>
-                  <Button
-                    variant={paymentMode === "Credit" ? "default" : "outline"}
-                    className="flex-1"
-                    onClick={() => setPaymentMode("Credit")}
-                  >
-                    💳 Credit
-                  </Button>
+                <div className="grid grid-cols-4 gap-2">
+                  {([
+                    { mode: "Cash", label: "💵 Cash" },
+                    { mode: "UPI", label: "📱 UPI" },
+                    { mode: "Card", label: "💳 Card" },
+                    { mode: "Credit", label: "🧾 Credit" },
+                  ] as const).map((m) => (
+                    <Button
+                      key={m.mode}
+                      variant={paymentMode === m.mode ? "default" : "outline"}
+                      className="w-full text-xs px-1"
+                      onClick={() => setPaymentMode(m.mode)}
+                    >
+                      {m.label}
+                    </Button>
+                  ))}
                 </div>
+                {paymentMode === "Credit" && (
+                  <p className="text-xs text-muted-foreground">Credit: amount will be billed later; sample collection proceeds.</p>
+                )}
               </div>
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setPaymentOrder(null)}>Cancel</Button>
                 <Button onClick={handleConfirmPayment}>
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> Confirm Payment & Collect Sample
+                  <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                  {paymentMode === "Credit"
+                    ? `Bill ₹${resolvePrice(paymentOrder).toLocaleString("en-IN")} to Credit & Collect`
+                    : `Confirm ₹${resolvePrice(paymentOrder).toLocaleString("en-IN")} & Collect Sample`}
                 </Button>
               </DialogFooter>
             </>

@@ -104,8 +104,8 @@ export function useUpdateLabOrderStatus() {
 export function useUpdateLabOrderPayment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, paymentMode }: { id: string; paymentMode: "Cash" | "Credit" }) =>
-      diagnosticsService.updateLabOrderPayment(id, paymentMode),
+    mutationFn: ({ id, paymentMode, price }: { id: string; paymentMode: "Cash" | "UPI" | "Card" | "Credit"; price?: number }) =>
+      diagnosticsService.updateLabOrderPayment(id, paymentMode, price),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["diagnostics"] }),
   });
 }
