@@ -812,6 +812,7 @@ const Diagnostics = () => {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div><span className="text-muted-foreground">Patient:</span> <strong className="text-foreground">{paymentOrder.patientName}</strong></div>
                   <div><span className="text-muted-foreground">Reg No:</span> <strong className="text-foreground font-mono">{paymentOrder.patientRegNo}</strong></div>
+                  <div><span className="text-muted-foreground">Source:</span> <strong className="text-foreground">{paymentOrder.patientSource || "OPD"}</strong></div>
                   <div><span className="text-muted-foreground">Test:</span> <strong className="text-foreground">{paymentOrder.testName}</strong></div>
                   <div><span className="text-muted-foreground">Category:</span> <strong className="text-foreground">{paymentOrder.category}</strong></div>
                   <div><span className="text-muted-foreground">Priority:</span> <strong className={paymentOrder.priority === "Urgent" ? "text-destructive" : "text-foreground"}>{paymentOrder.priority}</strong></div>
@@ -821,35 +822,45 @@ const Diagnostics = () => {
                 <div className="border-t border-border pt-3 mt-3">
                   <div className="flex items-center justify-between text-lg font-bold">
                     <span className="text-foreground">Total Amount</span>
-                    <span className="text-primary">₹{paymentOrder.price}</span>
+                    <span className="text-primary">₹{resolvePrice(paymentOrder).toLocaleString("en-IN")}</span>
                   </div>
+                  {resolvePrice(paymentOrder) === 0 && (
+                    <p className="text-xs text-warning mt-1">No price configured for this test in the catalog.</p>
+                  )}
                 </div>
               </div>
 
               <div className="space-y-2">
                 <Label className="text-sm font-medium">Payment Mode</Label>
-                <div className="flex gap-3">
-                  <Button
-                    variant={paymentMode === "Cash" ? "default" : "outline"}
-                    className="flex-1"
-                    onClick={() => setPaymentMode("Cash")}
-                  >
-                    💵 Cash
-                  </Button>
-                  <Button
-                    variant={paymentMode === "Credit" ? "default" : "outline"}
-                    className="flex-1"
-                    onClick={() => setPaymentMode("Credit")}
-                  >
-                    💳 Credit
-                  </Button>
+                <div className="grid grid-cols-4 gap-2">
+                  {([
+                    { mode: "Cash", label: "💵 Cash" },
+                    { mode: "UPI", label: "📱 UPI" },
+                    { mode: "Card", label: "💳 Card" },
+                    { mode: "Credit", label: "🧾 Credit" },
+                  ] as const).map((m) => (
+                    <Button
+                      key={m.mode}
+                      variant={paymentMode === m.mode ? "default" : "outline"}
+                      className="w-full text-xs px-1"
+                      onClick={() => setPaymentMode(m.mode)}
+                    >
+                      {m.label}
+                    </Button>
+                  ))}
                 </div>
+                {paymentMode === "Credit" && (
+                  <p className="text-xs text-muted-foreground">Credit: amount will be billed later; sample collection proceeds.</p>
+                )}
               </div>
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setPaymentOrder(null)}>Cancel</Button>
                 <Button onClick={handleConfirmPayment}>
-                  <CheckCircle2 className="h-4 w-4 mr-1.5" /> Confirm Payment & Collect Sample
+                  <CheckCircle2 className="h-4 w-4 mr-1.5" />
+                  {paymentMode === "Credit"
+                    ? `Bill ₹${resolvePrice(paymentOrder).toLocaleString("en-IN")} to Credit & Collect`
+                    : `Confirm ₹${resolvePrice(paymentOrder).toLocaleString("en-IN")} & Collect Sample`}
                 </Button>
               </DialogFooter>
             </>
