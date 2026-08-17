@@ -600,12 +600,20 @@ const Diagnostics = () => {
                           </Badge>
                         )}
                         <Badge variant="outline" className={cn("text-[10px]", statusColors[order.status])}>{order.status}</Badge>
+                        <Badge variant="outline" className="text-[10px] text-info border-info/20 bg-info/10">
+                          {order.patientSource || "OPD"}
+                        </Badge>
                         <Badge variant="outline" className="text-[10px] text-foreground">
-                          <IndianRupee className="h-3 w-3 mr-0.5" /> ₹{order.price}
+                          <IndianRupee className="h-3 w-3 mr-0.5" /> ₹{resolvePrice(order).toLocaleString("en-IN")}
                         </Badge>
                         {order.paymentStatus === "Paid" && (
                           <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10">
                             <CheckCircle2 className="h-3 w-3 mr-0.5" /> Paid ({order.paymentMode})
+                          </Badge>
+                        )}
+                        {order.paymentStatus === "Credit" && (
+                          <Badge variant="outline" className="text-[10px] text-warning border-warning/20 bg-warning/10">
+                            Credit ({order.paymentMode})
                           </Badge>
                         )}
                       </div>
