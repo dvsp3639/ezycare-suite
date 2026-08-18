@@ -521,15 +521,19 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = () => {
+  const handleSaveData = async () => {
     if (!consultPatient) return;
+    if (saveSendState !== "idle") return;
+    setSaveSendState("saving");
+    try {
     // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
     // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders(persisted);
     }
     // Send prescription to pharmacy (saved on queue entry)
     const prescriptionLines = consultPrescriptions
@@ -548,6 +552,11 @@ const ClinicManagement = () => {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
     toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+      setSaveSendState("sent");
+    } catch (err: any) {
+      setSaveSendState("idle");
+      toast.error(err?.message || "Failed to send. Please try again.");
+    }
   };
 
   const handleCompleteConsultation = () => {
