@@ -238,6 +238,14 @@ export const daycareService = {
   },
 
   /** Lab technician lookup: active Day Care cases by name, reg. no. or mobile. */
+  async markSessionLabOrdersPaid(sessionId: string, paymentMode: string): Promise<void> {
+    const { error } = await (supabase.from("lab_orders") as any)
+      .update({ payment_status: "Paid", payment_mode: `Day Care Bill (${paymentMode})` })
+      .eq("daycare_session_id", sessionId)
+      .neq("payment_status", "Paid");
+    if (error) throw error;
+  },
+
   async searchActiveSessions(query: string): Promise<any[]> {
     const q = query.trim();
     if (q.length < 2) return [];
