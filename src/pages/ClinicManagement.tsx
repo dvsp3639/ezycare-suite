@@ -557,8 +557,11 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleCompleteConsultation = () => {
+  const handleCompleteConsultation = async () => {
     if (!consultPatient) return;
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
     // Every clinical field (vitals, diagnosis, Rx, labs) is optional.
     const prescriptionLines = consultPrescriptions
       .filter((p) => p.medicine.trim())
@@ -572,7 +575,8 @@ const ClinicManagement = () => {
     });
 
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders(persisted);
     }
     if (consultFollowUp) {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
@@ -583,6 +587,9 @@ const ClinicManagement = () => {
 
     toast.success(`Consultation completed for ${consultPatient.patientName}`);
     setConsultPatient(null);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const addPrescriptionRow = () => setConsultPrescriptions((prev) => [...prev, emptyPrescriptionItem()]);
