@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { format } from "date-fns";
+import { istDisplayDateTime } from "./datetime";
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
@@ -335,7 +335,7 @@ function buildDoc(
     ["Sample Type", input.sampleType || defaultSampleType(input.category)],
     ["Registered", input.registeredAt || input.orderedAt || "—"],
     ["Collected", input.sampleCollectedAt || input.orderedAt || "—"],
-    ["Reported", input.completedAt || format(new Date(), "dd/MM/yyyy HH:mm")],
+    ["Reported", input.completedAt || istDisplayDateTime()],
     ["Collected By", input.collectedBy || "—"],
     ["Location", input.collectionLocation || hospital.name || "—"],
   ];
@@ -467,7 +467,7 @@ function buildDoc(
     doc.setFontSize(7.5);
     doc.setTextColor(120, 120, 120);
     doc.text(
-      `Digitally signed on ${format(new Date(), "dd/MM/yyyy HH:mm")}`,
+      `Digitally signed on ${istDisplayDateTime()}`,
       M,
       cursorY + 54
     );
@@ -483,7 +483,7 @@ function buildDoc(
   if (config.pathologistReg) {
     doc.text(`Reg No: ${config.pathologistReg}`, M + sigColW, cursorY + 36);
   }
-  doc.text(`Verified: ${input.completedAt || format(new Date(), "dd/MM/yyyy HH:mm")}`, M + sigColW, cursorY + 48);
+  doc.text(`Verified: ${input.completedAt || istDisplayDateTime()}`, M + sigColW, cursorY + 48);
 
   // ─── Footer (every page) — confidentiality + page numbers ───
   const pageCount = doc.getNumberOfPages();

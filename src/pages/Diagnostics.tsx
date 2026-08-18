@@ -20,6 +20,7 @@ import {
   Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 import { resolveLabReportBlob } from "@/lib/labReports";
 import { generateLabReportPdfAsync } from "@/lib/labReportPdf";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,6 +58,7 @@ interface DisplayLabOrder {
   clinicalNotes?: string;
   orderedBy: string;
   orderedAt: string;
+  orderedAtRaw?: string | null;
   patientName: string;
   patientRegNo: string;
   patientAge?: number | null;
@@ -90,6 +92,7 @@ function mapDbOrder(o: any): DisplayLabOrder {
     clinicalNotes: o.clinicalNotes,
     orderedBy: o.orderedBy,
     orderedAt: o.orderedAt ? new Date(o.orderedAt).toLocaleTimeString() : "",
+    orderedAtRaw: o.orderedAt || null,
     patientName: o.patientName,
     patientRegNo: o.patientRegNo,
     patientAge: o.patientAge ?? null,
@@ -340,8 +343,8 @@ const Diagnostics = () => {
           uhid: resultOrder.patientRegNo,
           sampleId: resultOrder.sampleId,
           sampleType: resultOrder.sampleType,
-          sampleCollectedAt: resultOrder.sampleCollectedAt || undefined,
-          registeredAt: resultOrder.orderedAt,
+          sampleCollectedAt: resultOrder.sampleCollectedAtRaw ? istDisplayDateTime(resultOrder.sampleCollectedAtRaw) : undefined,
+          registeredAt: resultOrder.orderedAtRaw ? istDisplayDateTime(resultOrder.orderedAtRaw) : resultOrder.orderedAt,
           collectedBy: resultOrder.collectedBy || resolvedSigner,
           collectionLocation: hospitalProfile?.name,
           patientSource: resultOrder.patientSource || "OPD",
@@ -349,8 +352,8 @@ const Diagnostics = () => {
           reportId: resultOrder.reportId || resultOrder.sampleId,
           orderedBy: resultOrder.orderedBy,
           priority: resultOrder.priority,
-          orderedAt: resultOrder.orderedAt,
-          completedAt: new Date().toLocaleString(),
+          orderedAt: resultOrder.orderedAtRaw ? istDisplayDateTime(resultOrder.orderedAtRaw) : resultOrder.orderedAt,
+          completedAt: istDisplayDateTime(),
           price: resultOrder.price,
           paymentStatus: resultOrder.paymentStatus,
           paymentMode: resultOrder.paymentMode,
@@ -1408,7 +1411,7 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
 
     <footer className="diagnostics-print-footer">
       <span>Lab Technician: ___________________</span>
-      <span>Date: {new Date().toLocaleDateString("en-GB")}</span>
+      <span>Date: {istDisplayDate()}</span>
     </footer>
   </section>
 );
