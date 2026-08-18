@@ -380,7 +380,7 @@ const Pharmacy = () => {
           patient_name: customerName, registration_number: selectedPatient?.registrationNumber || "",
           customer_name: customerName, customer_mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           sale_channel: isDirectSale ? "Direct" : "Patient",
-          doctor_name: doctorPrescription?.doctorName || "", issue_type: isDirectSale ? "OP Sale" : issueType, issue_date: istDateStr(),
+          doctor_name: activeRxOrder?.doctorName || doctorPrescription?.doctorName || "", issue_type: isDirectSale ? "OP Sale" : issueType, issue_date: istDateStr(),
           age: selectedPatient?.age || null, gender: selectedPatient?.gender || "", mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           total_amount: subtotal, discount: discountAmount, gst_amount: gstAmount, net_amount: netAmount,
           payment_mode: finalPaymentMode, status: "Completed",
@@ -398,6 +398,14 @@ const Pharmacy = () => {
         } catch (e) { console.warn("prescription link failed", e); }
       }
       await refetchMedicines();
+      // Close the doctor's prescription order once — guarded server-side against double dispensing
+      if (activeRxOrder && !isReturn) {
+        try {
+          await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          setActiveRxOrder(null);
+          setRxQueueToken((t) => t + 1);
+        } catch (e) { console.warn("prescription order completion failed", e); }
+      }
       setOrderCompleted(true);
       toast.success(
         isReturn
@@ -420,6 +428,8 @@ const Pharmacy = () => {
     setGlobalDiscount(0);
     setDirectCustomer({ name: "", mobile: "" });
     setActiveScanId("");
+    setActiveRxOrder(null);
+    setRxQueueToken((t) => t + 1);
   };
 
   const handlePrintReceipt = () => {
