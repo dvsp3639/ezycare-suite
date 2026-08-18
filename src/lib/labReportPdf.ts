@@ -483,7 +483,7 @@ function buildDoc(
   if (config.pathologistReg) {
     doc.text(`Reg No: ${config.pathologistReg}`, M + sigColW, cursorY + 36);
   }
-  doc.text(`Verified: ${input.completedAt || format(new Date(), "dd/MM/yyyy HH:mm")}`, M + sigColW, cursorY + 48);
+  doc.text(`Verified: ${input.completedAt || istDisplayDateTime()}`, M + sigColW, cursorY + 48);
 
   // ─── Footer (every page) — confidentiality + page numbers ───
   const pageCount = doc.getNumberOfPages();
