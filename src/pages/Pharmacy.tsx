@@ -511,6 +511,18 @@ const Pharmacy = () => {
         })}
       </div>
 
+      {!isDirectSale && !isReturn && !orderCompleted && (
+        <PrescriptionOrderQueue
+          refreshToken={rxQueueToken}
+          activeOrderId={activeRxOrder?.id}
+          onDispense={handleDispenseRxOrder}
+          stockByName={(name) => {
+            const m = findMedicineByName(name);
+            return m ? { id: m.id, stock: m.stock } : null;
+          }}
+        />
+      )}
+
       {isDirectSale && !orderCompleted && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6">
           <div className="flex items-center gap-2 mb-4">
