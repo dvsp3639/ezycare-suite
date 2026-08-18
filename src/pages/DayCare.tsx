@@ -52,6 +52,7 @@ const CHART_COLORS = [
 
 const DayCare = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const { roles } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
   const today = format(new Date(), "yyyy-MM-dd");
