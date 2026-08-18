@@ -176,6 +176,7 @@ const Diagnostics = () => {
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAddTest, setShowAddTest] = useState(false);
   const [showWalkIn, setShowWalkIn] = useState(false);
+  const [showDayCare, setShowDayCare] = useState(false);
   const [editTest, setEditTest] = useState<LabTestCatalogItem | null>(null);
   const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "" });
   const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
