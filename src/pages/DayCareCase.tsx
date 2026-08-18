@@ -24,7 +24,9 @@ import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
 import { DayCareMedicinePicker } from "@/components/daycare/DayCareMedicinePicker";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
-import { istDisplayDateTime } from "@/lib/datetime";
+import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
+import type { DayCareBillDoc } from "@/lib/daycareBill";
+import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
 
@@ -121,6 +123,7 @@ const DayCareCase = () => {
   const [busy, setBusy] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
+  const [billOpen, setBillOpen] = useState(false);
 
   const labOrderById = useMemo(
     () => new Map((labOrders as any[]).map((o) => [o.id, o])),
@@ -133,6 +136,36 @@ const DayCareCase = () => {
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
+
+  const billDoc: DayCareBillDoc | null = useMemo(() => {
+    if (!bill || !session) return null;
+    const lines = (bill.items?.length ? bill.items : items).map((i: any) => ({
+      category: i.category || billCategory[uiItemType(i.itemType)] || "Other",
+      description: i.description || i.name,
+      qty: Number(i.qty) || 0,
+      unitPrice: Number(i.unitPrice) || 0,
+      total: Number(i.total) || 0,
+    }));
+    return {
+      billNo: `DC-${String(bill.id).slice(0, 8).toUpperCase()}`,
+      billDate: istDisplayDateTime(bill.createdAt || new Date()),
+      patientName: session.patientName || "",
+      registrationNumber: session.registrationNumber || "",
+      ageGender: [session.age, session.gender].filter(Boolean).join(" / "),
+      mobile: session.mobile || "",
+      doctorName: session.doctorName || "",
+      diagnosis: session.diagnosis || "",
+      sessionDate: session.sessionDate ? istDisplayDate(session.sessionDate) : "",
+      admissionTime: session.admissionTime || "",
+      lines,
+      subtotal: Number(bill.subtotal) || 0,
+      discount: Number(bill.discount) || 0,
+      tax: Number(bill.tax) || 0,
+      grandTotal: Number(bill.grandTotal) || 0,
+      paymentMode: bill.paymentMode || "",
+      paymentStatus: bill.paymentStatus || "Pending",
+    };
+  }, [bill, session, items]);
 
   // Only medicines that physically exist in inventory, with live stock.
   const medicineOptions: MedicineOption[] = useMemo(
@@ -445,7 +478,7 @@ const DayCareCase = () => {
       await daycareService.updateSession(sessionId, { status: "Completed" } as any);
       refreshCase();
       toast({ title: "Case completed" });
-      navigate("/day-care");
+      setBillOpen(true);
     } catch (e: any) {
       toast({ title: "Could not complete case", description: e.message, variant: "destructive" });
     } finally {
@@ -854,6 +887,11 @@ const DayCareCase = () => {
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
                 </Button>
               )}
+              {bill && (
+                <Button variant="outline" onClick={() => setBillOpen(true)}>
+                  <FileText className="h-4 w-4 mr-1" />View bill
+                </Button>
+              )}
               {session.status === "Completed" && (
                 <Badge className="text-xs bg-success/10 text-success border-success/30">Case completed</Badge>
               )}
@@ -861,6 +899,8 @@ const DayCareCase = () => {
           </div>
         </CardContent>
       </Card>
+
+      <DayCareBillDialog open={billOpen} onOpenChange={setBillOpen} doc={billDoc} />
     </div>
   );
 };
