@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
 import { DayCareMedicinePicker } from "@/components/daycare/DayCareMedicinePicker";
+import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { istDisplayDateTime } from "@/lib/datetime";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
@@ -102,7 +103,8 @@ const DayCareCase = () => {
     queryKey: ["daycare", "lab-orders", sessionId],
     queryFn: () => daycareService.getSessionLabOrders(sessionId),
     enabled: !!sessionId,
-    refetchInterval: 30000,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: treatments = [] } = useDayCareTreatments();
@@ -690,24 +692,7 @@ const DayCareCase = () => {
         </Card>
       )}
 
-      <Dialog open={!!reportOrder} onOpenChange={(o) => !o && setReportOrder(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{reportOrder?.testName} — report</DialogTitle></DialogHeader>
-          {reportOrder && (
-            <div className="space-y-2 text-sm">
-              <p className="text-xs text-muted-foreground">
-                Report ID {reportOrder.reportId || "—"} · Completed {reportOrder.completedAt ? istDisplayDateTime(reportOrder.completedAt) : "—"}
-              </p>
-              <p className="whitespace-pre-wrap">{reportOrder.reportNotes || "No remarks recorded."}</p>
-              {reportOrder.reportFileUrl && (
-                <a className="text-primary underline text-xs" href={reportOrder.reportFileUrl} target="_blank" rel="noreferrer">
-                  Open attached report
-                </a>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <LabReportViewerDialog order={reportOrder} onClose={() => setReportOrder(null)} />
 
       {medTxns.length > 0 && (
         <Card>
