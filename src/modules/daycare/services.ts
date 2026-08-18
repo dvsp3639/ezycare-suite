@@ -301,7 +301,6 @@ export const daycareService = {
   },
 
   async getMedicineTxns(sessionId: string): Promise<any[]> {
-    const _unused = null;
     const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
       .select("*")
       .eq("session_id", sessionId)
@@ -335,5 +334,36 @@ export const daycareService = {
       recent: recent.slice(0, 8),
       frequent: [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 8),
     };
+  },
+
+  /* ── Consumables: reuse the existing inventory stock engine (atomic RPCs) ── */
+
+  /** Issues a consumable from inventory: deducts stock and adds the billing line. */
+  async issueConsumable(params: {
+    sessionId: string;
+    inventoryItemId: string;
+    qty: number;
+    unitPrice?: number | null;
+    name?: string | null;
+  }): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_issue_consumable", {
+      _session_id: params.sessionId,
+      _inventory_item_id: params.inventoryItemId,
+      _qty: params.qty,
+      _unit_price: params.unitPrice ?? null,
+      _name: params.name ?? null,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Removes a consumable line, returning usable stock back to inventory. */
+  async returnConsumable(caseItemId: string, condition: "usable" | "damaged" = "usable"): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_return_consumable", {
+      _case_item_id: caseItemId,
+      _condition: condition,
+    });
+    if (error) throw error;
+    return data;
   },
 };
