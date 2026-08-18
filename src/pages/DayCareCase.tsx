@@ -362,6 +362,10 @@ const DayCareCase = () => {
     setBusy(true);
     try {
       await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
+      // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
+      await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
+      await refetchLabs();
+      qc.invalidateQueries({ queryKey: ["diagnostics"] });
       refreshCase();
       toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
     } catch (e: any) {
