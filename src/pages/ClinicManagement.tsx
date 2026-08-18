@@ -1422,8 +1422,19 @@ const ClinicManagement = () => {
                   <Button variant="outline" onClick={() => setConsultPatient(null)}>{isReadOnly ? "Close" : "Cancel"}</Button>
                   {!isReadOnly && (
                     <>
-                      <Button variant="secondary" onClick={handleSaveData}>
-                        <Save className="h-4 w-4 mr-1.5" /> Save & Send
+                      <Button
+                        variant="secondary"
+                        onClick={handleSaveData}
+                        disabled={saveSendState !== "idle"}
+                        aria-disabled={saveSendState !== "idle"}
+                      >
+                        {saveSendState === "sent" ? (
+                          <><CheckCircle2 className="h-4 w-4 mr-1.5" /> Sent</>
+                        ) : saveSendState === "saving" ? (
+                          <><Save className="h-4 w-4 mr-1.5 animate-pulse" /> Sending…</>
+                        ) : (
+                          <><Save className="h-4 w-4 mr-1.5" /> Save & Send</>
+                        )}
                       </Button>
                       <Button onClick={handleCompleteConsultation}>
                         <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
