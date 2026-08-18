@@ -232,6 +232,9 @@ const PatientRegistration = () => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  // Registered patient details are read-only until "Edit Details" is clicked
+  const locked = isRegistered && !editMode;
+
   const handleSave = async () => {
     if (!form.name || !form.mobile || !form.age || !form.address) {
       toast.error("Please fill all required fields");
