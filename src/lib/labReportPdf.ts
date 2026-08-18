@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { format } from "date-fns";
+import { istDisplayDateTime } from "./datetime";
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
