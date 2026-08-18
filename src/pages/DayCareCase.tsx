@@ -35,6 +35,24 @@ const billCategory: Record<ItemType, string> = {
   Consumable: "Consumable",
 };
 
+// DB check constraint allows only these values
+const dbItemType: Record<ItemType, string> = {
+  Treatment: "procedure",
+  Medicine: "medicine",
+  Lab: "investigation",
+  Consumable: "consumable",
+};
+
+const uiItemType = (raw: string): ItemType => {
+  switch ((raw || "").toLowerCase()) {
+    case "procedure": return "Treatment";
+    case "medicine": return "Medicine";
+    case "investigation": return "Lab";
+    case "consumable": return "Consumable";
+    default: return (raw as ItemType) || "Treatment";
+  }
+};
+
 const DayCareCase = () => {
   const { sessionId = "" } = useParams();
   const navigate = useNavigate();
@@ -94,7 +112,7 @@ const DayCareCase = () => {
       await daycareService.addCaseItem({
         session_id: sessionId,
         hospital_id: hospitalId,
-        item_type: addType,
+        item_type: dbItemType[addType],
         name: selected.name,
         ref_id: selected.id || null,
         qty,
@@ -140,7 +158,7 @@ const DayCareCase = () => {
         items.map((i: any) => ({
           hospital_id: hospitalId,
           description: i.name,
-          category: billCategory[i.itemType as ItemType] || "Other",
+          category: billCategory[uiItemType(i.itemType)] || "Other",
           qty: i.qty,
           unit_price: i.unitPrice,
           total: i.total,
@@ -306,7 +324,7 @@ const DayCareCase = () => {
             <TableBody>
               {items.map((i: any) => (
                 <TableRow key={i.id}>
-                  <TableCell><Badge variant="outline" className={`text-xs ${typeColor[i.itemType as ItemType] || ""}`}>{i.itemType}</Badge></TableCell>
+                  <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">{i.name}</TableCell>
                   <TableCell className="text-center">{i.qty}</TableCell>
                   <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
