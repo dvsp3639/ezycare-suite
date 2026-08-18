@@ -372,7 +372,6 @@ const PatientRegistration = () => {
   };
 
   const resetForm = () => {
-    // reset handled below
     setForm(emptyForm);
     setSelectedPatient(null);
     setIsRegistered(false);
