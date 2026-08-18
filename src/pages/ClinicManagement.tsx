@@ -476,6 +476,7 @@ const ClinicManagement = () => {
 
   const handleOpenConsultDialog = async (entry: QueueEntry) => {
     setConsultPatient(entry);
+    setSaveSendState("idle");
     setOpenedConsults((prev) => new Set(prev).add(entry.id));
     setConsultTab("vitals");
     setConsultDiagnosis(entry.diagnosis || "");
