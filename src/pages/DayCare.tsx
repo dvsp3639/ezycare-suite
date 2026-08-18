@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -396,7 +397,7 @@ const DayCare = () => {
                       <TableCell><Badge className={`text-xs ${paymentColor(p.bill!.paymentStatus)}`}>{p.bill!.paymentStatus}</Badge></TableCell>
                       <TableCell>{p.bill!.paymentMode || "—"}</TableCell>
                       <TableCell>
-                        <Button size="sm" variant="ghost" onClick={() => openBilling(p.id)}><Edit className="h-3.5 w-3.5" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => navigate(`/day-care/${p.id}`)}><Eye className="h-3.5 w-3.5" /></Button>
                       </TableCell>
                     </TableRow>
                   ))}
