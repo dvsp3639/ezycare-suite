@@ -61,7 +61,7 @@ export function DayCareCaseSearchDialog({ open, onOpenChange }: Props) {
           {results.map((s) => (
             <button
               key={s.id}
-              onClick={() => { onOpenChange(false); navigate(`/day-care/case/${s.id}`); }}
+              onClick={() => { onOpenChange(false); navigate(`/day-care/${s.id}`); }}
               className="w-full text-left px-3 py-2 hover:bg-muted"
             >
               <div className="flex items-center justify-between gap-2">
