@@ -201,4 +201,31 @@ export const daycareService = {
     if (error) throw error;
     return snakeToCamel(data || []) as any[];
   },
+
+  /** Recent + frequently used medicines for this hospital (RLS scopes rows automatically). */
+  async getMedicineUsageStats(): Promise<{ recent: { id: string; name: string }[]; frequent: { id: string; name: string; count: number }[] }> {
+    const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
+      .select("medicine_id, medicine_name, txn_type, created_at")
+      .eq("txn_type", "issue")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) throw error;
+    const rows = (data || []).filter((r: any) => r.medicine_id);
+    const recent: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    const counts = new Map<string, { id: string; name: string; count: number }>();
+    for (const r of rows) {
+      if (!seen.has(r.medicine_id)) {
+        seen.add(r.medicine_id);
+        recent.push({ id: r.medicine_id, name: r.medicine_name });
+      }
+      const c = counts.get(r.medicine_id) || { id: r.medicine_id, name: r.medicine_name, count: 0 };
+      c.count += 1;
+      counts.set(r.medicine_id, c);
+    }
+    return {
+      recent: recent.slice(0, 8),
+      frequent: [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 8),
+    };
+  },
 };
