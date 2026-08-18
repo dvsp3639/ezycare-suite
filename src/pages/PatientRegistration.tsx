@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Search, UserPlus, Save, Printer, Calendar, Clock, X, Loader2, Gift, Stethoscope, Pill, FlaskConical, Activity } from "lucide-react";
-import { useCreatePatient } from "@/modules/patients/hooks";
+import { Search, UserPlus, Save, Printer, Calendar, Clock, X, Loader2, Gift, Stethoscope, Pill, FlaskConical, Activity, Pencil } from "lucide-react";
+import { useCreatePatient, useUpdatePatient } from "@/modules/patients/hooks";
 import { patientService } from "@/modules/patients/services";
 import { useDoctorSchedules, useAppointments, useCreateAppointment } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
@@ -90,6 +90,8 @@ const PatientRegistration = () => {
   const [showAddNew, setShowAddNew] = useState(false);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   // OPD Booking
   const [showOPD, setShowOPD] = useState(false);
@@ -108,6 +110,7 @@ const PatientRegistration = () => {
   const [followup, setFollowup] = useState<any | null>(null);
 
   const createPatient = useCreatePatient();
+  const updatePatient = useUpdatePatient();
   const createAppointment = useCreateAppointment();
   const qc = useQueryClient();
   const [bookingBusy, setBookingBusy] = useState(false);
@@ -194,6 +197,7 @@ const PatientRegistration = () => {
     setRegistrationNumber(p.registrationNumber);
     setSearchResults(null);
     setShowAddNew(false);
+    setEditMode(false);
     loadPatientContext(p.id, p.registrationNumber);
   };
 
@@ -219,6 +223,7 @@ const PatientRegistration = () => {
     setShowAddNew(true);
     setSelectedPatient(null);
     setIsRegistered(false);
+    setEditMode(false);
     setRegistrationNumber("");
     setForm({ ...emptyForm, mobile: searchMobile });
   };
@@ -226,6 +231,9 @@ const PatientRegistration = () => {
   const updateField = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
+
+  // Registered patient details are read-only until "Edit Details" is clicked
+  const locked = isRegistered && !editMode;
 
   const handleSave = async () => {
     if (!form.name || !form.mobile || !form.age || !form.address) {
@@ -377,6 +385,59 @@ const PatientRegistration = () => {
     setShowAddNew(false);
     setHistory(null);
     setFollowup(null);
+    setEditMode(false);
+  };
+
+  const cancelEdit = () => {
+    const p = selectedPatient;
+    if (p) {
+      setForm({
+        name: p.name, mobile: p.mobile, age: p.age != null ? String(p.age) : "", gender: p.gender,
+        emergencyContact: p.emergencyContact || "", bloodGroup: p.bloodGroup || "",
+        address: p.address || "", chronicConditions: p.chronicConditions || "",
+      });
+    }
+    setEditMode(false);
+  };
+
+  const handleUpdate = async () => {
+    if (!selectedPatient) return;
+    if (!form.name.trim() || !form.mobile || !form.age || !form.address.trim()) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    if (!/^\d{10}$/.test(form.mobile)) {
+      toast.error("Enter a valid 10-digit mobile number");
+      return;
+    }
+    const ageNum = parseInt(form.age, 10);
+    if (isNaN(ageNum) || ageNum < 0 || ageNum > 120) {
+      toast.error("Enter a valid age (0-120)");
+      return;
+    }
+    setUpdating(true);
+    try {
+      const updated = await updatePatient.mutateAsync({
+        id: selectedPatient.id,
+        updates: {
+          name: form.name.trim(),
+          mobile: form.mobile,
+          age: ageNum,
+          gender: form.gender as "Male" | "Female" | "Other",
+          emergencyContact: form.emergencyContact,
+          bloodGroup: form.bloodGroup,
+          address: form.address.trim(),
+          chronicConditions: form.chronicConditions,
+        },
+      });
+      setSelectedPatient(snakeToCamel(updated) as UIPatient);
+      setEditMode(false);
+      toast.success("Patient details updated");
+    } catch (err: any) {
+      toast.error(err?.message || "Error updating patient details");
+    } finally {
+      setUpdating(false);
+    }
   };
 
   return (
@@ -503,15 +564,23 @@ const PatientRegistration = () => {
       {/* Patient Form */}
       {(searchResults !== null || selectedPatient || showAddNew) && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6 animate-fade-in">
-          <h3 className="text-sm font-semibold text-foreground mb-4">Patient Details</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-foreground">Patient Details</h3>
+            {isRegistered && selectedPatient && !editMode && (
+              <Button variant="outline" size="sm" onClick={() => setEditMode(true)}>
+                <Pencil className="mr-2 h-3.5 w-3.5" />
+                Edit Details
+              </Button>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Full Name *</Label>
-              <Input value={form.name} onChange={(e) => updateField("name", e.target.value)} placeholder="Patient name" />
+              <Input value={form.name} disabled={locked} onChange={(e) => updateField("name", e.target.value)} placeholder="Patient name" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Mobile *</Label>
-              <Input value={form.mobile} onChange={(e) => updateField("mobile", e.target.value)} placeholder="Mobile" />
+              <Input value={form.mobile} disabled={locked} onChange={(e) => updateField("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="Mobile" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Age *</Label>
@@ -522,12 +591,13 @@ const PatientRegistration = () => {
                 max={120}
                 placeholder="Age in years"
                 value={form.age}
+                disabled={locked}
                 onChange={(e) => updateField("age", e.target.value.replace(/\D/g, "").slice(0, 3))}
               />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Gender *</Label>
-              <Select value={form.gender} onValueChange={(v) => updateField("gender", v)}>
+              <Select value={form.gender} disabled={locked} onValueChange={(v) => updateField("gender", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Male">Male</SelectItem>
@@ -538,11 +608,11 @@ const PatientRegistration = () => {
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Emergency Contact</Label>
-              <Input value={form.emergencyContact} onChange={(e) => updateField("emergencyContact", e.target.value)} placeholder="Optional" />
+              <Input value={form.emergencyContact} disabled={locked} onChange={(e) => updateField("emergencyContact", e.target.value)} placeholder="Optional" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Blood Group</Label>
-              <Select value={form.bloodGroup} onValueChange={(v) => updateField("bloodGroup", v)}>
+              <Select value={form.bloodGroup} disabled={locked} onValueChange={(v) => updateField("bloodGroup", v)}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
@@ -553,16 +623,27 @@ const PatientRegistration = () => {
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs text-muted-foreground">Address *</Label>
-              <Textarea value={form.address} onChange={(e) => updateField("address", e.target.value)} placeholder="Full address" rows={2} />
+              <Textarea value={form.address} disabled={locked} onChange={(e) => updateField("address", e.target.value)} placeholder="Full address" rows={2} />
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs text-muted-foreground">Chronic Conditions</Label>
-              <ChronicConditionsSelect
-                value={form.chronicConditions}
-                onChange={(v) => updateField("chronicConditions", v)}
-              />
+              <div className={cn(locked && "pointer-events-none opacity-60")}>
+                <ChronicConditionsSelect
+                  value={form.chronicConditions}
+                  onChange={(v) => updateField("chronicConditions", v)}
+                />
+              </div>
             </div>
           </div>
+          {isRegistered && editMode && (
+            <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-border">
+              <Button variant="outline" onClick={cancelEdit} disabled={updating}>Cancel</Button>
+              <Button onClick={handleUpdate} disabled={updating}>
+                {updating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Update Details
+              </Button>
+            </div>
+          )}
           {((form.name && !isRegistered) || showAddNew) && (
             <div className="flex justify-end mt-6 pt-4 border-t border-border">
               <Button onClick={handleSave} disabled={saving}>
