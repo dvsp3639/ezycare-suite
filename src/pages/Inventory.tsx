@@ -730,6 +730,7 @@ const Inventory = () => {
           <TabsTrigger value="pharma"><IndianRupee className="h-4 w-4 mr-1" /> Pharma</TabsTrigger>
           <TabsTrigger value="purchases"><Receipt className="h-4 w-4 mr-1" /> Purchase Invoices</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
+          <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
           <TabsTrigger value="transfers"><ArrowLeftRight className="h-4 w-4 mr-1" /> Transfers</TabsTrigger>
           <TabsTrigger value="beds-wards"><BedDouble className="h-4 w-4 mr-1" /> Beds & Wards</TabsTrigger>
           <TabsTrigger value="assets"><Landmark className="h-4 w-4 mr-1" /> Assets</TabsTrigger>
