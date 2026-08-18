@@ -219,6 +219,51 @@ const Pharmacy = () => {
     setOrderSource("manual");
   };
 
+  const findMedicineByName = (name: string) => {
+    const n = (name || "").toLowerCase().trim();
+    return (
+      allMedicines.find((m) => m.name.toLowerCase() === n) ||
+      allMedicines.find((m) => n.startsWith(m.name.toLowerCase()) || m.name.toLowerCase().startsWith(n)) ||
+      null
+    );
+  };
+
+  /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
+  const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
+    setSelectedPatient(
+      patient ?? {
+        id: order.patientId || order.id, registrationNumber: order.registrationNumber, name: order.patientName,
+        mobile: order.mobile || "", gender: "Male", age: 0, lastVisit: "", totalVisits: 0,
+        doctor: order.doctorName, diagnosis: order.diagnosis, visitHistory: [],
+      } as ClinicPatient,
+    );
+    const items: PharmacyOrderItem[] = order.items.map((pi) => {
+      const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
+      const qty = pi.quantity || 1;
+      return {
+        medicineId: med?.id ?? "",
+        medicineName: med?.name ?? pi.medicineName,
+        batchNo: med?.batchNo ?? "",
+        quantity: qty,
+        mrp: med?.mrp ?? 0,
+        discount: 0,
+        gstPercent: med?.gstPercent ?? 12,
+        amount: (med?.mrp ?? 0) * qty,
+      };
+    });
+    const missing = items.filter((i) => !i.medicineId).map((i) => i.medicineName);
+    setActiveRxOrder(order);
+    setOrderItems(items);
+    setOrderSource("doctor");
+    setShowPayment(false);
+    setOrderCompleted(false);
+    setGlobalDiscount(0);
+    setSearchQuery("");
+    if (missing.length > 0) toast.warning(`Not found in inventory: ${missing.join(", ")}`);
+    else toast.success(`Prescription loaded for ${order.patientName}`);
+  };
+
   const handleStartDirectSale = () => {
     setSelectedPatient(null);
     setSearchQuery("");
