@@ -1334,6 +1334,13 @@ const ClinicManagement = () => {
                           <div className="flex items-center gap-2 flex-wrap">
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
+                            {lab.sent ? (
+                              <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10">
+                                <CheckCircle2 className="h-3 w-3 mr-0.5" /> Sent
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] text-muted-foreground">Not sent</Badge>
+                            )}
                             <Badge variant="outline" className={cn("text-[10px]", lab.status === "Completed" ? "text-success border-success/20 bg-success/10" : lab.status === "In Progress" ? "text-info border-info/20 bg-info/10" : "text-muted-foreground")}>{lab.status}</Badge>
                             {lab.status === "Completed" && (
                               <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10 cursor-pointer">
@@ -1369,7 +1376,7 @@ const ClinicManagement = () => {
                                 </PopoverContent>
                               </Popover>
                             )}
-                            {!isReadOnly && lab.status === "Ordered" && (
+                            {!isReadOnly && lab.status === "Ordered" && !lab.sent && (
                               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeLabOrder(lab.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
                             )}
                           </div>
