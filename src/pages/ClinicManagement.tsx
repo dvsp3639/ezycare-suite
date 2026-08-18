@@ -1434,10 +1434,10 @@ const ClinicManagement = () => {
                   <Button variant="outline" onClick={() => setConsultPatient(null)}>{isReadOnly ? "Close" : "Cancel"}</Button>
                   {!isReadOnly && (
                     <>
-                      <Button variant="secondary" onClick={handleSaveData}>
-                        <Save className="h-4 w-4 mr-1.5" /> Save & Send
+                      <Button variant="secondary" onClick={handleSaveData} disabled={isSaving}>
+                        <Save className="h-4 w-4 mr-1.5" /> {isSaving ? "Sending…" : "Save & Send"}
                       </Button>
-                      <Button onClick={handleCompleteConsultation}>
+                      <Button onClick={handleCompleteConsultation} disabled={isSaving}>
                         <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
                       </Button>
                     </>
