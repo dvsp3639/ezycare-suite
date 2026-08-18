@@ -2,12 +2,15 @@
 
 export type InventoryCategory = "Medicine" | "Surgical Items" | "Lab Reagents" | "Consumables" | "Equipment" | "Stationery" | "Cleaning Material" | "Beds" | "Wards";
 export type Department = "Store" | "Pharmacy" | "ICU" | "OT" | "Lab" | "Ward A" | "Ward B" | "Emergency" | "Admin";
+/** Medicine = dispensed through the Pharmacy workflow. Consumable = direct clinical usage. */
+export type ItemClass = "Medicine" | "Consumable";
 
 export interface InventoryItem {
   id: string;
   hospital_id: string;
   name: string;
   category: InventoryCategory;
+  item_class: ItemClass;
   sku: string;
   batch_no: string;
   manufacturer: string;
