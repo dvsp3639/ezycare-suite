@@ -1086,9 +1086,13 @@ const Inventory = () => {
           })}
         </TabsContent>
 
+        {/* ════════ DAY CARE TREATMENTS TAB ════════ */}
+        <TabsContent value="daycare">
+          <DayCareTreatmentsTab />
+        </TabsContent>
+
         {/* ════════ TRANSFERS TAB ════════ */}
         <TabsContent value="transfers">
-          {null}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <Badge variant="outline" className="text-xs">Pending: {transfers.filter((t) => t.status === "Pending").length}</Badge>
