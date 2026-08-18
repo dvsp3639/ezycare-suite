@@ -39,6 +39,7 @@ import {
 } from "@/data/mockClinicData";
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import { useLabTestCatalog, useLabOrders } from "@/modules/diagnostics/hooks";
+import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
 
 const formatDateDisplay = (dateStr: string) => {
   if (!dateStr) return "";
@@ -1236,7 +1237,12 @@ const ClinicManagement = () => {
                           )}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
-                          <Input value={rx.medicine} onChange={(e) => updatePrescriptionRow(idx, "medicine", e.target.value)} placeholder="Medicine name" disabled={isReadOnly} className="text-sm" />
+                          <RxMedicineInput
+                            value={rx.medicine}
+                            disabled={isReadOnly}
+                            onChange={(v) => updatePrescriptionRow(idx, "medicine", v)}
+                            onPick={(m) => { if (m.strength) updatePrescriptionRow(idx, "dosage", m.strength); }}
+                          />
                           <Input value={rx.dosage} onChange={(e) => updatePrescriptionRow(idx, "dosage", e.target.value)} placeholder="Dosage (e.g. 500mg)" disabled={isReadOnly} className="text-sm" />
                         </div>
                         <div className="grid grid-cols-3 gap-2">
