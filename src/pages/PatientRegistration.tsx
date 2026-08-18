@@ -561,15 +561,23 @@ const PatientRegistration = () => {
       {/* Patient Form */}
       {(searchResults !== null || selectedPatient || showAddNew) && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6 animate-fade-in">
-          <h3 className="text-sm font-semibold text-foreground mb-4">Patient Details</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-foreground">Patient Details</h3>
+            {isRegistered && selectedPatient && !editMode && (
+              <Button variant="outline" size="sm" onClick={() => setEditMode(true)}>
+                <Pencil className="mr-2 h-3.5 w-3.5" />
+                Edit Details
+              </Button>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Full Name *</Label>
-              <Input value={form.name} onChange={(e) => updateField("name", e.target.value)} placeholder="Patient name" />
+              <Input value={form.name} disabled={locked} onChange={(e) => updateField("name", e.target.value)} placeholder="Patient name" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Mobile *</Label>
-              <Input value={form.mobile} onChange={(e) => updateField("mobile", e.target.value)} placeholder="Mobile" />
+              <Input value={form.mobile} disabled={locked} onChange={(e) => updateField("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="Mobile" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Age *</Label>
@@ -580,12 +588,13 @@ const PatientRegistration = () => {
                 max={120}
                 placeholder="Age in years"
                 value={form.age}
+                disabled={locked}
                 onChange={(e) => updateField("age", e.target.value.replace(/\D/g, "").slice(0, 3))}
               />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Gender *</Label>
-              <Select value={form.gender} onValueChange={(v) => updateField("gender", v)}>
+              <Select value={form.gender} disabled={locked} onValueChange={(v) => updateField("gender", v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Male">Male</SelectItem>
@@ -596,11 +605,11 @@ const PatientRegistration = () => {
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Emergency Contact</Label>
-              <Input value={form.emergencyContact} onChange={(e) => updateField("emergencyContact", e.target.value)} placeholder="Optional" />
+              <Input value={form.emergencyContact} disabled={locked} onChange={(e) => updateField("emergencyContact", e.target.value)} placeholder="Optional" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Blood Group</Label>
-              <Select value={form.bloodGroup} onValueChange={(v) => updateField("bloodGroup", v)}>
+              <Select value={form.bloodGroup} disabled={locked} onValueChange={(v) => updateField("bloodGroup", v)}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
@@ -611,16 +620,27 @@ const PatientRegistration = () => {
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs text-muted-foreground">Address *</Label>
-              <Textarea value={form.address} onChange={(e) => updateField("address", e.target.value)} placeholder="Full address" rows={2} />
+              <Textarea value={form.address} disabled={locked} onChange={(e) => updateField("address", e.target.value)} placeholder="Full address" rows={2} />
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs text-muted-foreground">Chronic Conditions</Label>
-              <ChronicConditionsSelect
-                value={form.chronicConditions}
-                onChange={(v) => updateField("chronicConditions", v)}
-              />
+              <div className={cn(locked && "pointer-events-none opacity-60")}>
+                <ChronicConditionsSelect
+                  value={form.chronicConditions}
+                  onChange={(v) => updateField("chronicConditions", v)}
+                />
+              </div>
             </div>
           </div>
+          {isRegistered && editMode && (
+            <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-border">
+              <Button variant="outline" onClick={cancelEdit} disabled={updating}>Cancel</Button>
+              <Button onClick={handleUpdate} disabled={updating}>
+                {updating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Update Details
+              </Button>
+            </div>
+          )}
           {((form.name && !isRegistered) || showAddNew) && (
             <div className="flex justify-end mt-6 pt-4 border-t border-border">
               <Button onClick={handleSave} disabled={saving}>
