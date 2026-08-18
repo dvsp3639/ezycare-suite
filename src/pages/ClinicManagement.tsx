@@ -40,6 +40,7 @@ import {
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import { useLabTestCatalog, useLabOrders } from "@/modules/diagnostics/hooks";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
+import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
 
 const formatDateDisplay = (dateStr: string) => {
   if (!dateStr) return "";
