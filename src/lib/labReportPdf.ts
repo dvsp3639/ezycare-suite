@@ -335,7 +335,7 @@ function buildDoc(
     ["Sample Type", input.sampleType || defaultSampleType(input.category)],
     ["Registered", input.registeredAt || input.orderedAt || "—"],
     ["Collected", input.sampleCollectedAt || input.orderedAt || "—"],
-    ["Reported", input.completedAt || format(new Date(), "dd/MM/yyyy HH:mm")],
+    ["Reported", input.completedAt || istDisplayDateTime()],
     ["Collected By", input.collectedBy || "—"],
     ["Location", input.collectionLocation || hospital.name || "—"],
   ];
