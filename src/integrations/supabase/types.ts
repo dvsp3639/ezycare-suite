@@ -588,6 +588,9 @@ export type Database = {
       }
       daycare_case_items: {
         Row: {
+          administered_at: string | null
+          administered_by: string | null
+          administered_by_name: string | null
           created_at: string
           doctor_name: string | null
           dosage: string | null
@@ -595,18 +598,25 @@ export type Database = {
           frequency: string | null
           hospital_id: string
           id: string
+          issued_qty: number
           item_type: string
+          medicine_id: string | null
           name: string
           notes: string | null
           qty: number
           ref_id: string | null
+          returned_qty: number
           session_id: string
           status: string
           total: number
           unit_price: number
           updated_at: string
+          wasted_qty: number
         }
         Insert: {
+          administered_at?: string | null
+          administered_by?: string | null
+          administered_by_name?: string | null
           created_at?: string
           doctor_name?: string | null
           dosage?: string | null
@@ -614,18 +624,25 @@ export type Database = {
           frequency?: string | null
           hospital_id: string
           id?: string
+          issued_qty?: number
           item_type: string
+          medicine_id?: string | null
           name: string
           notes?: string | null
           qty?: number
           ref_id?: string | null
+          returned_qty?: number
           session_id: string
           status?: string
           total?: number
           unit_price?: number
           updated_at?: string
+          wasted_qty?: number
         }
         Update: {
+          administered_at?: string | null
+          administered_by?: string | null
+          administered_by_name?: string | null
           created_at?: string
           doctor_name?: string | null
           dosage?: string | null
@@ -633,16 +650,20 @@ export type Database = {
           frequency?: string | null
           hospital_id?: string
           id?: string
+          issued_qty?: number
           item_type?: string
+          medicine_id?: string | null
           name?: string
           notes?: string | null
           qty?: number
           ref_id?: string | null
+          returned_qty?: number
           session_id?: string
           status?: string
           total?: number
           unit_price?: number
           updated_at?: string
+          wasted_qty?: number
         }
         Relationships: [
           {
@@ -654,6 +675,75 @@ export type Database = {
           },
           {
             foreignKeyName: "daycare_case_items_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      daycare_medicine_txns: {
+        Row: {
+          amount: number
+          case_item_id: string | null
+          created_at: string
+          hospital_id: string
+          id: string
+          medicine_id: string | null
+          medicine_name: string
+          qty: number
+          reason: string
+          reference: string
+          session_id: string
+          staff_id: string | null
+          staff_name: string
+          txn_type: string
+          unit_price: number
+        }
+        Insert: {
+          amount?: number
+          case_item_id?: string | null
+          created_at?: string
+          hospital_id: string
+          id?: string
+          medicine_id?: string | null
+          medicine_name: string
+          qty: number
+          reason?: string
+          reference?: string
+          session_id: string
+          staff_id?: string | null
+          staff_name?: string
+          txn_type: string
+          unit_price?: number
+        }
+        Update: {
+          amount?: number
+          case_item_id?: string | null
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          medicine_id?: string | null
+          medicine_name?: string
+          qty?: number
+          reason?: string
+          reference?: string
+          session_id?: string
+          staff_id?: string | null
+          staff_name?: string
+          txn_type?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daycare_medicine_txns_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daycare_medicine_txns_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "daycare_sessions"
@@ -4337,6 +4427,36 @@ export type Database = {
         Args: { _items: Json; _order: Json }
         Returns: Json
       }
+      daycare_exchange_medicine: {
+        Args: {
+          _case_item_id: string
+          _condition?: string
+          _new_medicine_id: string
+          _qty: number
+          _reason?: string
+        }
+        Returns: Json
+      }
+      daycare_issue_medicine: {
+        Args: {
+          _medicine_id: string
+          _qty: number
+          _reference?: string
+          _session_id: string
+          _unit_price?: number
+        }
+        Returns: Json
+      }
+      daycare_return_medicine: {
+        Args: {
+          _case_item_id: string
+          _condition?: string
+          _qty: number
+          _reason?: string
+          _reference?: string
+        }
+        Returns: Json
+      }
       expire_followup_entitlements: { Args: never; Returns: number }
       get_patient_followup_status: {
         Args: { _patient_id?: string; _registration_number?: string }
@@ -4367,6 +4487,7 @@ export type Database = {
         Args: { _hospital_id: string }
         Returns: string
       }
+      recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
       record_medicine_pick: {
         Args: { _medicine_id: string; _query?: string }
         Returns: undefined

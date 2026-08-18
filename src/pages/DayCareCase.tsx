@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
+  RotateCcw, Repeat, History,
 } from "lucide-react";
 import { daycareService } from "@/modules/daycare/services";
 import { useDayCareTreatments } from "@/modules/daycare/hooks";
@@ -19,6 +20,8 @@ import { useLabTestCatalog } from "@/modules/diagnostics/hooks";
 import { useInventoryItems } from "@/modules/inventory/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
+import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
+import { istDisplayDateTime } from "@/lib/datetime";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
 
@@ -54,6 +57,22 @@ const uiItemType = (raw: string): ItemType => {
   }
 };
 
+const txnLabel: Record<string, string> = {
+  issue: "Used",
+  return: "Returned",
+  wastage: "Wastage",
+  exchange_out: "Exchanged out",
+  exchange_in: "Exchanged in",
+};
+
+const txnColor: Record<string, string> = {
+  issue: "bg-primary/10 text-primary border-primary/30",
+  return: "bg-success/10 text-success border-success/30",
+  wastage: "bg-destructive/10 text-destructive border-destructive/30",
+  exchange_out: "bg-warning/10 text-warning border-warning/30",
+  exchange_in: "bg-info/10 text-info border-info/30",
+};
+
 const DayCareCase = () => {
   const { sessionId = "" } = useParams();
   const navigate = useNavigate();
@@ -72,6 +91,11 @@ const DayCareCase = () => {
     queryFn: () => daycareService.getCaseItems(sessionId),
     enabled: !!sessionId,
   });
+  const { data: medTxns = [], refetch: refetchTxns } = useQuery({
+    queryKey: ["daycare", "med-txns", sessionId],
+    queryFn: () => daycareService.getMedicineTxns(sessionId),
+    enabled: !!sessionId,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -85,9 +109,28 @@ const DayCareCase = () => {
   const [discount, setDiscount] = useState(0);
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [busy, setBusy] = useState(false);
+  const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
+
+  // Only medicines that physically exist in inventory, with live stock.
+  const medicineOptions: MedicineOption[] = useMemo(
+    () => (medicines as any[])
+      .filter((m) => m.isActive !== false)
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        price: Number(m.sellingPrice ?? m.mrp) || 0,
+        stock: Number(m.stock) || 0,
+      })),
+    [medicines],
+  );
+
+  const addedMedicineIds = useMemo(
+    () => new Set(items.filter((i: any) => i.itemType === "medicine").map((i: any) => i.medicineId || i.refId)),
+    [items],
+  );
 
   const masterList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,11 +147,19 @@ const DayCareCase = () => {
           consumables: t.consumables || [],
         }));
     }
-    if (addType === "Medicine") list = (medicines as any[]).map((m) => ({ id: m.id, name: m.name, price: Number(m.sellingPrice ?? m.mrp) || 0 }));
+    if (addType === "Medicine") {
+      list = medicineOptions
+        .filter((m) => m.stock > 0 && !addedMedicineIds.has(m.id))
+        .map((m) => ({ id: m.id, name: m.name, price: m.price, stock: m.stock } as any));
+    }
     if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
     if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
-  }, [addType, search, treatments, medicines, labTests, inventory]);
+  }, [addType, search, treatments, medicineOptions, addedMedicineIds, labTests, inventory]);
+
+  const selectedStock = addType === "Medicine" && selected?.id
+    ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
+    : null;
 
   // Quick-pick chips: most common treatments, shown before the user types anything.
   const quickTreatments = useMemo(
@@ -127,6 +178,37 @@ const DayCareCase = () => {
 
   const addItem = async () => {
     if (!addType || !selected?.name) return;
+
+    // Medicines go through the stock-safe RPC: stock is deducted only on administration.
+    if (addType === "Medicine") {
+      if (!selected.id) {
+        toast({ title: "Select a medicine from inventory", variant: "destructive" });
+        return;
+      }
+      if (addedMedicineIds.has(selected.id)) {
+        toast({ title: "Already added", description: `${selected.name} is already in this case.`, variant: "destructive" });
+        return;
+      }
+      if (selectedStock !== null && qty > selectedStock) {
+        toast({ title: "Not enough stock", description: `Only ${selectedStock} unit(s) available.`, variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await daycareService.issueMedicine({ sessionId, medicineId: selected.id, qty, unitPrice: selected.price });
+        await Promise.all([refetchItems(), refetchTxns()]);
+        qc.invalidateQueries({ queryKey: ["pharmacy"] });
+        qc.invalidateQueries({ queryKey: ["daycare"] });
+        toast({ title: "Medicine administered", description: `${qty} × ${selected.name} deducted from stock` });
+        setAddType(null); setSelected(null); setSearch(""); setQty(1);
+      } catch (e: any) {
+        toast({ title: "Could not add medicine", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const lineTotal = qty * selected.price + gstAmount;
@@ -344,25 +426,47 @@ const DayCareCase = () => {
                           <Badge variant="outline" className="text-[10px]">+{m.consumables.length} consumable</Badge>
                         )}
                       </span>
-                      <span className="text-muted-foreground">₹{m.price.toLocaleString()}</span>
+                      <span className="text-muted-foreground flex items-center gap-2">
+                        {addType === "Medicine" && (
+                          <Badge variant="outline" className="text-[10px]">Stock {(m as any).stock}</Badge>
+                        )}
+                        ₹{m.price.toLocaleString()}
+                      </span>
                     </button>
                   );
                 })}
                 {masterList.length === 0 && (
-                  <button
-                    onClick={() => setSelected({ name: search.trim(), price: 0 })}
-                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
-                  >
-                    Use “{search.trim()}” as custom {addType.toLowerCase()}
-                  </button>
+                  addType === "Medicine" ? (
+                    <p className="px-3 py-3 text-xs text-muted-foreground">
+                      No medicine in stock matches “{search.trim()}”. Only medicines available in inventory can be added.
+                    </p>
+                  ) : (
+                    <button
+                      onClick={() => setSelected({ name: search.trim(), price: 0 })}
+                      className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
+                    >
+                      Use “{search.trim()}” as custom {addType.toLowerCase()}
+                    </button>
+                  )
                 )}
               </div>
             )}
             {selected && (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
                 <div>
-                  <Label className="text-xs">Qty</Label>
-                  <Input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, +e.target.value || 1))} />
+                  <Label className="text-xs">
+                    Qty{selectedStock !== null ? ` (avail. ${selectedStock})` : ""}
+                  </Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={selectedStock ?? undefined}
+                    value={qty}
+                    onChange={(e) => {
+                      const v = Math.max(1, +e.target.value || 1);
+                      setQty(selectedStock !== null ? Math.min(selectedStock || 1, v) : v);
+                    }}
+                  />
                 </div>
                 <div>
                   <Label className="text-xs">Unit price</Label>
@@ -376,8 +480,19 @@ const DayCareCase = () => {
                   <Label className="text-xs">Total</Label>
                   <p className="text-sm font-semibold pt-2">₹{(qty * selected.price + gstAmount).toLocaleString()}</p>
                 </div>
-                <Button onClick={addItem} disabled={busy}><Plus className="h-4 w-4 mr-1" />Add to case</Button>
+                <Button
+                  onClick={addItem}
+                  disabled={busy || (selectedStock !== null && (selectedStock <= 0 || qty > selectedStock))}
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  {addType === "Medicine" ? "Mark used & add" : "Add to case"}
+                </Button>
               </div>
+            )}
+            {addType === "Medicine" && (
+              <p className="text-xs text-muted-foreground">
+                Stock is deducted only when the medicine is confirmed as used/administered.
+              </p>
             )}
             {selected?.consumables?.length ? (
               <p className="text-xs text-muted-foreground">
@@ -407,12 +522,32 @@ const DayCareCase = () => {
               {items.map((i: any) => (
                 <TableRow key={i.id}>
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
-                  <TableCell className="font-medium">{i.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {i.name}
+                    {i.itemType === "medicine" && (
+                      <div className="text-[11px] text-muted-foreground font-normal">
+                        {i.administeredByName ? `${i.administeredByName} · ` : ""}
+                        {i.administeredAt ? istDisplayDateTime(i.administeredAt) : istDisplayDateTime(i.createdAt)}
+                        {Number(i.returnedQty) > 0 ? ` · returned ${Number(i.returnedQty)}` : ""}
+                        {Number(i.wastedQty) > 0 ? ` · wastage ${Number(i.wastedQty)}` : ""}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-center">{i.qty}</TableCell>
                   <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
                   <TableCell className="text-right font-medium">₹{Number(i.total).toLocaleString()}</TableCell>
                   <TableCell className="text-right">
-                    {!locked && (
+                    {i.itemType === "medicine" && session.status !== "Completed" && (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "return", item: i })}>
+                          <RotateCcw className="h-3.5 w-3.5 mr-1" />Return
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "exchange", item: i })}>
+                          <Repeat className="h-3.5 w-3.5 mr-1" />Exchange
+                        </Button>
+                      </>
+                    )}
+                    {!locked && i.itemType !== "medicine" && (
                       <Button size="icon" variant="ghost" onClick={() => removeItem(i.id)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
@@ -427,6 +562,60 @@ const DayCareCase = () => {
           </Table>
         </CardContent>
       </Card>
+
+      {/* Medicine audit trail */}
+      {medTxns.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2"><History className="h-4 w-4" />Medicine audit trail</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>When</TableHead>
+                  <TableHead>Medicine</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead className="text-center">Qty</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead>Staff</TableHead>
+                  <TableHead>Ref</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {medTxns.map((t: any) => (
+                  <TableRow key={t.id}>
+                    <TableCell className="text-xs">{istDisplayDateTime(t.createdAt)}</TableCell>
+                    <TableCell className="text-xs font-medium">{t.medicineName}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`text-[10px] ${txnColor[t.txnType] || ""}`}>{txnLabel[t.txnType] || t.txnType}</Badge>
+                    </TableCell>
+                    <TableCell className="text-center text-xs">{Number(t.qty)}</TableCell>
+                    <TableCell className="text-right text-xs">₹{Number(t.amount).toLocaleString()}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{t.reason || "—"}</TableCell>
+                    <TableCell className="text-xs">{t.staffName || "—"}</TableCell>
+                    <TableCell className="text-[10px] text-muted-foreground">{t.reference || "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      <MedicineReturnDialog
+        open={!!medDialog}
+        onOpenChange={(o) => !o && setMedDialog(null)}
+        mode={medDialog?.mode || "return"}
+        item={medDialog ? { id: medDialog.item.id, name: medDialog.item.name, qty: Number(medDialog.item.qty), unitPrice: Number(medDialog.item.unitPrice) } : null}
+        medicines={medicineOptions}
+        onDone={async () => {
+          await Promise.all([refetchItems(), refetchTxns()]);
+          qc.invalidateQueries({ queryKey: ["pharmacy"] });
+          qc.invalidateQueries({ queryKey: ["daycare"] });
+        }}
+      />
 
       {/* Billing & closure */}
       <Card>
