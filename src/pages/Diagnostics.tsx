@@ -20,6 +20,7 @@ import {
   Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 import { resolveLabReportBlob } from "@/lib/labReports";
 import { generateLabReportPdfAsync } from "@/lib/labReportPdf";
 import { useAuth } from "@/contexts/AuthContext";
