@@ -641,6 +641,70 @@ const DayCareCase = () => {
       </Card>
 
       {/* Medicine audit trail */}
+      {labOrders.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2"><FlaskConical className="h-4 w-4" />Lab investigations</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Test</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Ordered</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Sample ID</TableHead>
+                  <TableHead className="text-right">Report</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(labOrders as any[]).map((o) => (
+                  <TableRow key={o.id}>
+                    <TableCell className="text-xs font-medium">{o.testName}</TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">{o.orderSource || "Day Care"}</TableCell>
+                    <TableCell className="text-[11px]">{istDisplayDateTime(o.orderedAt)}</TableCell>
+                    <TableCell><Badge variant="outline" className="text-[10px]">{o.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline" className="text-[10px]">{o.paymentStatus || "Pending"}</Badge></TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">{o.sampleId || "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {o.status === "Completed" ? (
+                        <Button size="sm" variant="ghost" onClick={() => setReportOrder(o)}>
+                          <FileText className="h-3.5 w-3.5 mr-1" />View
+                        </Button>
+                      ) : <span className="text-[11px] text-muted-foreground">Awaiting</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              Case ID: {sessionId} — orders appear in Diagnostics for payment, sample collection, processing and reporting.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={!!reportOrder} onOpenChange={(o) => !o && setReportOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>{reportOrder?.testName} — report</DialogTitle></DialogHeader>
+          {reportOrder && (
+            <div className="space-y-2 text-sm">
+              <p className="text-xs text-muted-foreground">
+                Report ID {reportOrder.reportId || "—"} · Completed {reportOrder.completedAt ? istDisplayDateTime(reportOrder.completedAt) : "—"}
+              </p>
+              <p className="whitespace-pre-wrap">{reportOrder.reportNotes || "No remarks recorded."}</p>
+              {reportOrder.reportFileUrl && (
+                <a className="text-primary underline text-xs" href={reportOrder.reportFileUrl} target="_blank" rel="noreferrer">
+                  Open attached report
+                </a>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {medTxns.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
