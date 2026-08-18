@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
+  RotateCcw, Repeat, History,
 } from "lucide-react";
 import { daycareService } from "@/modules/daycare/services";
 import { useDayCareTreatments } from "@/modules/daycare/hooks";
@@ -19,6 +20,8 @@ import { useLabTestCatalog } from "@/modules/diagnostics/hooks";
 import { useInventoryItems } from "@/modules/inventory/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
+import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
+import { istDisplayDateTime } from "@/lib/datetime";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
 
@@ -72,6 +75,11 @@ const DayCareCase = () => {
     queryFn: () => daycareService.getCaseItems(sessionId),
     enabled: !!sessionId,
   });
+  const { data: medTxns = [], refetch: refetchTxns } = useQuery({
+    queryKey: ["daycare", "med-txns", sessionId],
+    queryFn: () => daycareService.getMedicineTxns(sessionId),
+    enabled: !!sessionId,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -85,9 +93,28 @@ const DayCareCase = () => {
   const [discount, setDiscount] = useState(0);
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [busy, setBusy] = useState(false);
+  const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
+
+  // Only medicines that physically exist in inventory, with live stock.
+  const medicineOptions: MedicineOption[] = useMemo(
+    () => (medicines as any[])
+      .filter((m) => m.isActive !== false)
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        price: Number(m.sellingPrice ?? m.mrp) || 0,
+        stock: Number(m.stock) || 0,
+      })),
+    [medicines],
+  );
+
+  const addedMedicineIds = useMemo(
+    () => new Set(items.filter((i: any) => i.itemType === "medicine").map((i: any) => i.medicineId || i.refId)),
+    [items],
+  );
 
   const masterList = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -104,11 +131,19 @@ const DayCareCase = () => {
           consumables: t.consumables || [],
         }));
     }
-    if (addType === "Medicine") list = (medicines as any[]).map((m) => ({ id: m.id, name: m.name, price: Number(m.sellingPrice ?? m.mrp) || 0 }));
+    if (addType === "Medicine") {
+      list = medicineOptions
+        .filter((m) => m.stock > 0 && !addedMedicineIds.has(m.id))
+        .map((m) => ({ id: m.id, name: m.name, price: m.price, stock: m.stock } as any));
+    }
     if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
     if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
-  }, [addType, search, treatments, medicines, labTests, inventory]);
+  }, [addType, search, treatments, medicineOptions, addedMedicineIds, labTests, inventory]);
+
+  const selectedStock = addType === "Medicine" && selected?.id
+    ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
+    : null;
 
   // Quick-pick chips: most common treatments, shown before the user types anything.
   const quickTreatments = useMemo(
@@ -127,6 +162,37 @@ const DayCareCase = () => {
 
   const addItem = async () => {
     if (!addType || !selected?.name) return;
+
+    // Medicines go through the stock-safe RPC: stock is deducted only on administration.
+    if (addType === "Medicine") {
+      if (!selected.id) {
+        toast({ title: "Select a medicine from inventory", variant: "destructive" });
+        return;
+      }
+      if (addedMedicineIds.has(selected.id)) {
+        toast({ title: "Already added", description: `${selected.name} is already in this case.`, variant: "destructive" });
+        return;
+      }
+      if (selectedStock !== null && qty > selectedStock) {
+        toast({ title: "Not enough stock", description: `Only ${selectedStock} unit(s) available.`, variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await daycareService.issueMedicine({ sessionId, medicineId: selected.id, qty, unitPrice: selected.price });
+        await Promise.all([refetchItems(), refetchTxns()]);
+        qc.invalidateQueries({ queryKey: ["pharmacy"] });
+        qc.invalidateQueries({ queryKey: ["daycare"] });
+        toast({ title: "Medicine administered", description: `${qty} × ${selected.name} deducted from stock` });
+        setAddType(null); setSelected(null); setSearch(""); setQty(1);
+      } catch (e: any) {
+        toast({ title: "Could not add medicine", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const lineTotal = qty * selected.price + gstAmount;
