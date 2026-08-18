@@ -547,6 +547,60 @@ const DayCareCase = () => {
         </CardContent>
       </Card>
 
+      {/* Medicine audit trail */}
+      {medTxns.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2"><History className="h-4 w-4" />Medicine audit trail</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>When</TableHead>
+                  <TableHead>Medicine</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead className="text-center">Qty</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                  <TableHead>Reason</TableHead>
+                  <TableHead>Staff</TableHead>
+                  <TableHead>Ref</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {medTxns.map((t: any) => (
+                  <TableRow key={t.id}>
+                    <TableCell className="text-xs">{istDisplayDateTime(t.createdAt)}</TableCell>
+                    <TableCell className="text-xs font-medium">{t.medicineName}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`text-[10px] ${txnColor[t.txnType] || ""}`}>{txnLabel[t.txnType] || t.txnType}</Badge>
+                    </TableCell>
+                    <TableCell className="text-center text-xs">{Number(t.qty)}</TableCell>
+                    <TableCell className="text-right text-xs">₹{Number(t.amount).toLocaleString()}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{t.reason || "—"}</TableCell>
+                    <TableCell className="text-xs">{t.staffName || "—"}</TableCell>
+                    <TableCell className="text-[10px] text-muted-foreground">{t.reference || "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      <MedicineReturnDialog
+        open={!!medDialog}
+        onOpenChange={(o) => !o && setMedDialog(null)}
+        mode={medDialog?.mode || "return"}
+        item={medDialog ? { id: medDialog.item.id, name: medDialog.item.name, qty: Number(medDialog.item.qty), unitPrice: Number(medDialog.item.unitPrice) } : null}
+        medicines={medicineOptions}
+        onDone={async () => {
+          await Promise.all([refetchItems(), refetchTxns()]);
+          qc.invalidateQueries({ queryKey: ["pharmacy"] });
+          qc.invalidateQueries({ queryKey: ["daycare"] });
+        }}
+      />
+
       {/* Billing & closure */}
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Receipt className="h-4 w-4" />Billing</CardTitle></CardHeader>
