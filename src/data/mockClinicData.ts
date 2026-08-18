@@ -67,6 +67,8 @@ export interface LabOrder {
   reportFiles?: { name: string; url: string; type: string }[];
   reportFileUrl?: string;
   reportFileName?: string;
+  /** true once the order has been persisted to the lab (diagnostics) */
+  sent?: boolean;
 }
 
 export interface QueueEntry {
