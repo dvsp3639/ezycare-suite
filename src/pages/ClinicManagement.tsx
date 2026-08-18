@@ -221,6 +221,7 @@ const ClinicManagement = () => {
   const [consultVitals, setConsultVitals] = useState<Vitals>(emptyVitals());
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
+  const [saveSendState, setSaveSendState] = useState<"idle" | "saving" | "sent">("idle");
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
   const [newLabTest, setNewLabTest] = useState("");
   const [newLabPriority, setNewLabPriority] = useState<"Routine" | "Urgent">("Routine");
