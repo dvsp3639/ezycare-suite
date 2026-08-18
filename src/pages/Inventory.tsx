@@ -18,7 +18,8 @@ import {
   AlertTriangle, CheckCircle2, QrCode, Scan, TrendingUp, TrendingDown,
   Building2, IndianRupee, Clock, XCircle, Landmark, Wrench, CalendarCheck, BedDouble, Star,
 } from "lucide-react";
-import { Receipt } from "lucide-react";
+import { Receipt, Stethoscope } from "lucide-react";
+import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { UniversalScanner } from "@/components/UniversalScanner";
 import { persistScannerOpen, readScannerOpen } from "@/lib/mobileScanHelpers";
@@ -1087,6 +1088,7 @@ const Inventory = () => {
 
         {/* ════════ TRANSFERS TAB ════════ */}
         <TabsContent value="transfers">
+          {null}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
               <Badge variant="outline" className="text-xs">Pending: {transfers.filter((t) => t.status === "Pending").length}</Badge>
