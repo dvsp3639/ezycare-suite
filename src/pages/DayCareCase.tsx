@@ -1,0 +1,387 @@
+import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
+} from "lucide-react";
+import { daycareService } from "@/modules/daycare/services";
+import { useDayCareTreatments } from "@/modules/daycare/hooks";
+import { useMedicines } from "@/modules/pharmacy/hooks";
+import { useLabTestCatalog } from "@/modules/diagnostics/hooks";
+import { useInventoryItems } from "@/modules/inventory/hooks";
+import { useAuth } from "@/contexts/AuthContext";
+
+type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
+
+const typeColor: Record<ItemType, string> = {
+  Treatment: "bg-info/10 text-info border-info/30",
+  Medicine: "bg-primary/10 text-primary border-primary/30",
+  Lab: "bg-warning/10 text-warning border-warning/30",
+  Consumable: "bg-muted text-muted-foreground border-border",
+};
+
+const billCategory: Record<ItemType, string> = {
+  Treatment: "Treatment",
+  Medicine: "Medicine",
+  Lab: "Investigation",
+  Consumable: "Consumable",
+};
+
+const DayCareCase = () => {
+  const { sessionId = "" } = useParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { roles } = useAuth();
+  const hospitalId = roles?.[0]?.hospital_id || "";
+
+  const { data: session } = useQuery({
+    queryKey: ["daycare", "case", sessionId],
+    queryFn: () => daycareService.getSession(sessionId),
+    enabled: !!sessionId,
+  });
+  const { data: items = [], refetch: refetchItems } = useQuery({
+    queryKey: ["daycare", "case-items", sessionId],
+    queryFn: () => daycareService.getCaseItems(sessionId),
+    enabled: !!sessionId,
+  });
+
+  const { data: treatments = [] } = useDayCareTreatments();
+  const { data: medicines = [] } = useMedicines();
+  const { data: labTests = [] } = useLabTestCatalog();
+  const { data: inventory = [] } = useInventoryItems();
+
+  const [addType, setAddType] = useState<ItemType | null>(null);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<{ id?: string; name: string; price: number } | null>(null);
+  const [qty, setQty] = useState(1);
+  const [discount, setDiscount] = useState(0);
+  const [paymentMode, setPaymentMode] = useState("Cash");
+  const [busy, setBusy] = useState(false);
+
+  const bill = session?.bill;
+  const locked = !!bill || session?.status === "Completed";
+
+  const masterList = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let list: { id?: string; name: string; price: number }[] = [];
+    if (addType === "Treatment") list = (treatments as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
+    if (addType === "Medicine") list = (medicines as any[]).map((m) => ({ id: m.id, name: m.name, price: Number(m.sellingPrice ?? m.mrp) || 0 }));
+    if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
+    if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
+    return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
+  }, [addType, search, treatments, medicines, labTests, inventory]);
+
+  const openAdd = (type: ItemType) => {
+    setAddType(type);
+    setSearch("");
+    setSelected(null);
+    setQty(1);
+  };
+
+  const addItem = async () => {
+    if (!addType || !selected?.name) return;
+    setBusy(true);
+    try {
+      await daycareService.addCaseItem({
+        session_id: sessionId,
+        hospital_id: hospitalId,
+        item_type: addType,
+        name: selected.name,
+        ref_id: selected.id || null,
+        qty,
+        unit_price: selected.price,
+        total: qty * selected.price,
+        status: "Completed",
+      });
+      await refetchItems();
+      setAddType(null);
+      setSelected(null);
+      setSearch("");
+      setQty(1);
+    } catch (e: any) {
+      toast({ title: "Could not add item", description: e.message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeItem = async (id: string) => {
+    try {
+      await daycareService.deleteCaseItem(id);
+      await refetchItems();
+    } catch (e: any) {
+      toast({ title: "Could not remove item", description: e.message, variant: "destructive" });
+    }
+  };
+
+  const subtotal = items.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
+  const grandTotal = Math.max(0, subtotal - discount);
+
+  const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
+
+  const generateBill = async () => {
+    if (!items.length) return;
+    setBusy(true);
+    try {
+      await daycareService.createBill(
+        {
+          session_id: sessionId, hospital_id: hospitalId, subtotal, discount, tax: 0,
+          grand_total: grandTotal, payment_status: "Pending",
+        } as any,
+        items.map((i: any) => ({
+          hospital_id: hospitalId,
+          description: i.name,
+          category: billCategory[i.itemType as ItemType] || "Other",
+          qty: i.qty,
+          unit_price: i.unitPrice,
+          total: i.total,
+        })) as any
+      );
+      refreshCase();
+      toast({ title: "Bill generated", description: `₹${grandTotal.toLocaleString()}` });
+    } catch (e: any) {
+      toast({ title: "Could not generate bill", description: e.message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const collectPayment = async () => {
+    if (!bill) return;
+    setBusy(true);
+    try {
+      await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
+      refreshCase();
+      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
+    } catch (e: any) {
+      toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const completeCase = async () => {
+    setBusy(true);
+    try {
+      await daycareService.updateSession(sessionId, { status: "Completed" } as any);
+      refreshCase();
+      toast({ title: "Case completed" });
+      navigate("/day-care");
+    } catch (e: any) {
+      toast({ title: "Could not complete case", description: e.message, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!session) {
+    return (
+      <div className="p-6">
+        <Button variant="ghost" onClick={() => navigate("/day-care")}><ArrowLeft className="h-4 w-4 mr-1" />Back</Button>
+        <p className="text-muted-foreground mt-4">Loading case…</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 md:p-6 space-y-5 animate-fade-in">
+      <Button variant="ghost" size="sm" onClick={() => navigate("/day-care")} className="-ml-2">
+        <ArrowLeft className="h-4 w-4 mr-1" />Day Care
+      </Button>
+
+      {/* Patient / doctor / status */}
+      <Card>
+        <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl font-bold text-foreground">{session.patientName}</h1>
+              <Badge variant="outline" className="text-xs">{session.registrationNumber}</Badge>
+              <Badge className="text-xs">{session.status}</Badge>
+              {bill && <Badge variant="outline" className="text-xs">{bill.paymentStatus}</Badge>}
+            </div>
+            <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
+              <span className="flex items-center gap-1"><User className="h-3 w-3" />{session.age || "—"}y / {session.gender || "—"}</span>
+              <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{session.mobile || "—"}</span>
+              <span className="flex items-center gap-1"><Stethoscope className="h-3 w-3" />{session.doctorName || "—"}</span>
+              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{session.admissionTime || "—"}</span>
+            </div>
+            {session.diagnosis && <p className="text-xs text-muted-foreground">Dx: {session.diagnosis}</p>}
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-muted-foreground">Case total</p>
+            <p className="text-2xl font-bold text-foreground">₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Actions */}
+      {!locked && (
+        <div className="flex flex-wrap gap-2">
+          {(["Treatment", "Medicine", "Lab", "Consumable"] as ItemType[]).map((t) => (
+            <Button key={t} size="sm" variant={addType === t ? "default" : "outline"} onClick={() => (addType === t ? setAddType(null) : openAdd(t))}>
+              <Plus className="h-4 w-4 mr-1" />{t}
+            </Button>
+          ))}
+        </div>
+      )}
+
+      {/* Inline composer */}
+      {addType && !locked && (
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <Input
+              autoFocus
+              placeholder={`Search ${addType.toLowerCase()}…`}
+              value={selected ? selected.name : search}
+              onChange={(e) => { setSelected(null); setSearch(e.target.value); }}
+            />
+            {!selected && search.trim().length > 0 && (
+              <div className="max-h-56 overflow-y-auto rounded-md border border-border divide-y divide-border">
+                {masterList.map((m) => (
+                  <button
+                    key={`${m.id}-${m.name}`}
+                    onClick={() => setSelected(m)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-muted text-left"
+                  >
+                    <span>{m.name}</span>
+                    <span className="text-muted-foreground">₹{m.price.toLocaleString()}</span>
+                  </button>
+                ))}
+                {masterList.length === 0 && (
+                  <button
+                    onClick={() => setSelected({ name: search.trim(), price: 0 })}
+                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
+                  >
+                    Use “{search.trim()}” as custom {addType.toLowerCase()}
+                  </button>
+                )}
+              </div>
+            )}
+            {selected && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+                <div>
+                  <Label className="text-xs">Qty</Label>
+                  <Input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, +e.target.value || 1))} />
+                </div>
+                <div>
+                  <Label className="text-xs">Unit price</Label>
+                  <Input type="number" min={0} value={selected.price} onChange={(e) => setSelected({ ...selected, price: +e.target.value || 0 })} />
+                </div>
+                <div>
+                  <Label className="text-xs">Total</Label>
+                  <p className="text-sm font-semibold pt-2">₹{(qty * selected.price).toLocaleString()}</p>
+                </div>
+                <Button onClick={addItem} disabled={busy}><Plus className="h-4 w-4 mr-1" />Add to case</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Items */}
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm">Case items</CardTitle></CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Type</TableHead>
+                <TableHead>Item</TableHead>
+                <TableHead className="text-center">Qty</TableHead>
+                <TableHead className="text-right">Unit</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((i: any) => (
+                <TableRow key={i.id}>
+                  <TableCell><Badge variant="outline" className={`text-xs ${typeColor[i.itemType as ItemType] || ""}`}>{i.itemType}</Badge></TableCell>
+                  <TableCell className="font-medium">{i.name}</TableCell>
+                  <TableCell className="text-center">{i.qty}</TableCell>
+                  <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
+                  <TableCell className="text-right font-medium">₹{Number(i.total).toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    {!locked && (
+                      <Button size="icon" variant="ghost" onClick={() => removeItem(i.id)}>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {items.length === 0 && (
+                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No items yet — add treatment, medicine, lab or consumable in any order.</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Billing & closure */}
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Receipt className="h-4 w-4" />Billing</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
+            <div className="space-y-1 text-sm">
+              <div className="flex gap-6"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">₹{(bill ? Number(bill.subtotal) : subtotal).toLocaleString()}</span></div>
+              <div className="flex gap-6 items-center">
+                <span className="text-muted-foreground">Discount</span>
+                {bill ? <span>₹{Number(bill.discount).toLocaleString()}</span> : (
+                  <Input type="number" min={0} className="w-24 h-8" value={discount} onChange={(e) => setDiscount(Math.max(0, +e.target.value || 0))} />
+                )}
+              </div>
+              <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
+                <span>Grand total</span><span>₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-end gap-2">
+              {!bill && (
+                <Button onClick={generateBill} disabled={busy || items.length === 0}>
+                  <Receipt className="h-4 w-4 mr-1" />Generate bill
+                </Button>
+              )}
+              {bill && bill.paymentStatus !== "Paid" && (
+                <>
+                  <div>
+                    <Label className="text-xs">Payment mode</Label>
+                    <Select value={paymentMode} onValueChange={setPaymentMode}>
+                      <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {["Cash", "Card", "UPI", "Insurance"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button onClick={collectPayment} disabled={busy}>
+                    <IndianRupee className="h-4 w-4 mr-1" />Collect payment
+                  </Button>
+                </>
+              )}
+              {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
+                <Button onClick={completeCase} disabled={busy}>
+                  <CheckCircle className="h-4 w-4 mr-1" />Complete case
+                </Button>
+              )}
+              {session.status === "Completed" && (
+                <Badge className="text-xs bg-success/10 text-success border-success/30">Case completed</Badge>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+export default DayCareCase;
