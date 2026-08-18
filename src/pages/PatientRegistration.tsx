@@ -10,8 +10,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Search, UserPlus, Save, Printer, Calendar, Clock, X, Loader2, Gift, Stethoscope, Pill, FlaskConical, Activity } from "lucide-react";
-import { useCreatePatient } from "@/modules/patients/hooks";
+import { Search, UserPlus, Save, Printer, Calendar, Clock, X, Loader2, Gift, Stethoscope, Pill, FlaskConical, Activity, Pencil } from "lucide-react";
+import { useCreatePatient, useUpdatePatient } from "@/modules/patients/hooks";
 import { patientService } from "@/modules/patients/services";
 import { useDoctorSchedules, useAppointments, useCreateAppointment } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
@@ -90,6 +90,8 @@ const PatientRegistration = () => {
   const [showAddNew, setShowAddNew] = useState(false);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   // OPD Booking
   const [showOPD, setShowOPD] = useState(false);
@@ -108,6 +110,7 @@ const PatientRegistration = () => {
   const [followup, setFollowup] = useState<any | null>(null);
 
   const createPatient = useCreatePatient();
+  const updatePatient = useUpdatePatient();
   const createAppointment = useCreateAppointment();
   const qc = useQueryClient();
   const [bookingBusy, setBookingBusy] = useState(false);
