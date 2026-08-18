@@ -77,4 +77,43 @@ export const daycareService = {
     const { error } = await supabase.from("daycare_bills").update(camelToSnake(updates) as any).eq("id", id);
     if (error) throw error;
   },
+
+  // ---- Case items (unified treatment / medicine / lab / consumable list) ----
+  async getSession(id: string): Promise<any | null> {
+    const { data, error } = await supabase
+      .from("daycare_sessions")
+      .select("*, daycare_bills(*, daycare_bill_items(*))")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const bill = (data as any).daycare_bills?.[0];
+    return {
+      ...snakeToCamel(data),
+      bill: bill ? { ...snakeToCamel(bill), items: snakeToCamel(bill.daycare_bill_items) } : undefined,
+    };
+  },
+
+  async getCaseItems(sessionId: string): Promise<any[]> {
+    const { data, error } = await (supabase.from("daycare_case_items" as any) as any)
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true });
+    if (error) throw error;
+    return snakeToCamel(data || []) as any[];
+  },
+
+  async addCaseItem(item: Record<string, any>): Promise<any> {
+    const { data, error } = await (supabase.from("daycare_case_items" as any) as any)
+      .insert(item)
+      .select()
+      .single();
+    if (error) throw error;
+    return snakeToCamel(data);
+  },
+
+  async deleteCaseItem(id: string): Promise<void> {
+    const { error } = await (supabase.from("daycare_case_items" as any) as any).delete().eq("id", id);
+    if (error) throw error;
+  },
 };
