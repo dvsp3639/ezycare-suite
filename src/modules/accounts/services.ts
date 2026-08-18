@@ -76,6 +76,9 @@ export const accountsService = {
       supabase
         .from("lab_orders")
         .select("id, ordered_at, patient_name, patient_reg_no, price, payment_mode, payment_status, ordered_by, category")
+        // Revenue is recognised only once Diagnostics has actually collected payment.
+        // Orders sent from Consultation stay "Pending" (and "Credit" is uncollected).
+        .eq("payment_status", "Paid")
         .gte("ordered_at", `${from}T00:00:00`)
         .lte("ordered_at", `${to}T23:59:59`),
       supabase
@@ -133,16 +136,18 @@ export const accountsService = {
     });
 
     (lab.data || []).forEach((l: any) => {
+      const amount = Number(l.price) || 0;
+      if (amount <= 0) return;
       txns.push({
         id: `lab-${l.id}`,
         date: String(l.ordered_at).slice(0, 10),
         source: "Diagnostics",
         reference: l.patient_reg_no,
         patient: l.patient_name,
-        amount: Number(l.price) || 0,
+        amount,
         gst: 0,
         paymentMode: l.payment_mode || "Cash",
-        paymentStatus: l.payment_status || "Pending",
+        paymentStatus: "Paid",
         doctor: l.ordered_by,
         department: l.category,
       });
