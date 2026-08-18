@@ -156,6 +156,102 @@ export const daycareService = {
     if (error) throw error;
   },
 
+  // ---- Lab workflow (digital + paper/manual entry) ----
+  /** Lab orders raised from this Day Care case (any source). */
+  async getSessionLabOrders(sessionId: string): Promise<any[]> {
+    const { data, error } = await (supabase.from("lab_orders") as any)
+      .select("*")
+      .eq("daycare_session_id", sessionId)
+      .order("ordered_at", { ascending: false });
+    if (error) throw error;
+    return snakeToCamel(data || []) as any[];
+  },
+
+  /**
+   * Creates a Day Care lab order + the matching case item (billing line) in one go.
+   * Duplicate tests for the same case are blocked by a unique DB index.
+   */
+  async addLabTest(params: {
+    sessionId: string;
+    hospitalId: string;
+    session: any;
+    test: { id?: string | null; name: string; price: number; category?: string };
+    orderedBy: string;
+    orderSource: string;
+  }): Promise<any> {
+    const s = params.session || {};
+    const { data: order, error } = await (supabase.from("lab_orders") as any)
+      .insert({
+        hospital_id: params.hospitalId,
+        daycare_session_id: params.sessionId,
+        test_name: params.test.name,
+        category: params.test.category || "Blood",
+        price: params.test.price || 0,
+        status: "Ordered",
+        payment_status: "Pending",
+        ordered_by: params.orderedBy || "Day Care",
+        order_source: params.orderSource,
+        patient_source: "Day Care",
+        patient_name: s.patientName || "",
+        patient_reg_no: s.registrationNumber || "",
+        patient_age: s.age ?? null,
+        patient_gender: s.gender || null,
+        patient_mobile: s.mobile || null,
+        clinical_notes: s.diagnosis || "",
+      })
+      .select()
+      .single();
+    if (error) {
+      if ((error as any).code === "23505") throw new Error("This test is already ordered for this case.");
+      throw error;
+    }
+
+    const { error: itemError } = await (supabase.from("daycare_case_items" as any) as any).insert({
+      session_id: params.sessionId,
+      hospital_id: params.hospitalId,
+      item_type: "investigation",
+      name: params.test.name,
+      ref_id: params.test.id || null,
+      lab_order_id: order.id,
+      qty: 1,
+      unit_price: params.test.price || 0,
+      total: params.test.price || 0,
+      status: "Ordered",
+    });
+    if (itemError) {
+      await (supabase.from("lab_orders") as any).delete().eq("id", order.id);
+      throw itemError;
+    }
+    return snakeToCamel(order);
+  },
+
+  /** Removes a lab test from the case (only while the lab has not started work). */
+  async removeLabTest(caseItemId: string, labOrderId?: string | null): Promise<void> {
+    if (labOrderId) {
+      const { error } = await (supabase.from("lab_orders") as any)
+        .delete()
+        .eq("id", labOrderId)
+        .eq("status", "Ordered");
+      if (error) throw error;
+    }
+    await daycareService.deleteCaseItem(caseItemId);
+  },
+
+  /** Lab technician lookup: active Day Care cases by name, reg. no. or mobile. */
+  async searchActiveSessions(query: string): Promise<any[]> {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const { data, error } = await supabase
+      .from("daycare_sessions")
+      .select("*")
+      .neq("status", "Completed")
+      .or(`patient_name.ilike.%${q}%,registration_number.ilike.%${q}%,mobile.ilike.%${q}%`)
+      .order("created_at", { ascending: false })
+      .limit(15);
+    if (error) throw error;
+    return snakeToCamel(data || []) as any[];
+  },
+
   // ---- Medicine workflow (stock-safe issue / return / exchange) ----
   async issueMedicine(params: { sessionId: string; medicineId: string; qty: number; unitPrice?: number | null }): Promise<any> {
     const { data, error } = await (supabase.rpc as any)("daycare_issue_medicine", {
