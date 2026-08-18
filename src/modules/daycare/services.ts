@@ -301,6 +301,7 @@ export const daycareService = {
   },
 
   async getMedicineTxns(sessionId: string): Promise<any[]> {
+    const _unused = null;
     const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
       .select("*")
       .eq("session_id", sessionId)
