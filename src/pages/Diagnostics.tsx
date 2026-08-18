@@ -1411,7 +1411,7 @@ const PrintableLabReport = ({ order }: { order: DisplayLabOrder }) => (
 
     <footer className="diagnostics-print-footer">
       <span>Lab Technician: ___________________</span>
-      <span>Date: {new Date().toLocaleDateString("en-GB")}</span>
+      <span>Date: {istDisplayDate()}</span>
     </footer>
   </section>
 );
