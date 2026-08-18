@@ -160,11 +160,14 @@ export const daycareService = {
   /** Lab orders raised from this Day Care case (any source). */
   async getSessionLabOrders(sessionId: string): Promise<any[]> {
     const { data, error } = await (supabase.from("lab_orders") as any)
-      .select("*")
+      .select("*, lab_results(*)")
       .eq("daycare_session_id", sessionId)
       .order("ordered_at", { ascending: false });
     if (error) throw error;
-    return snakeToCamel(data || []) as any[];
+    return (data || []).map((o: any) => ({
+      ...snakeToCamel(o),
+      results: snakeToCamel(o.lab_results || []),
+    })) as any[];
   },
 
   /**
