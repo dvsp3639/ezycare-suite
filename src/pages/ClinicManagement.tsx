@@ -520,15 +520,19 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = () => {
+  const handleSaveData = async () => {
     if (!consultPatient) return;
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
     // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
     // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders(persisted);
     }
     // Send prescription to pharmacy (saved on queue entry)
     const prescriptionLines = consultPrescriptions
@@ -547,6 +551,9 @@ const ClinicManagement = () => {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
     toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCompleteConsultation = () => {
