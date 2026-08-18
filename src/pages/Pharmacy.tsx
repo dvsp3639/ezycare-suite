@@ -34,6 +34,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { MedicineInputBar } from "@/components/pharmacy/MedicineInputBar";
+import { PrescriptionOrderQueue } from "@/components/pharmacy/PrescriptionOrderQueue";
+import { prescriptionOrderService, type PrescriptionOrder } from "@/modules/pharmacy/prescriptionOrders";
 import { supabase } from "@/integrations/supabase/client";
 import type { Medicine as DbMedicine } from "@/modules/pharmacy/types";
 
@@ -78,6 +80,9 @@ const Pharmacy = () => {
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [directCustomer, setDirectCustomer] = useState({ name: "", mobile: "" });
   const [activeScanId, setActiveScanId] = useState<string>("");
+  // Doctor prescription order currently being dispensed (stock deducts only on sale completion)
+  const [activeRxOrder, setActiveRxOrder] = useState<PrescriptionOrder | null>(null);
+  const [rxQueueToken, setRxQueueToken] = useState(0);
 
   // ─── Returns against a previous bill ───
   const [returnBills, setReturnBills] = useState<any[]>([]);
