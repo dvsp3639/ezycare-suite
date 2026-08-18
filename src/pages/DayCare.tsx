@@ -340,14 +340,9 @@ const DayCare = () => {
                       <Button size="sm" variant="outline" onClick={() => { setDetailsPatient(p); setShowDetails(true); }}>
                         <Eye className="h-3.5 w-3.5 mr-1" />View
                       </Button>
-                      {p.status === "In Progress" && (
-                        <Button size="sm" onClick={() => { setSelectedPatientId(p.id); setShowAddTreatment(true); }}>
-                          <Plus className="h-3.5 w-3.5 mr-1" />Add Treatment
-                        </Button>
-                      )}
-                      <Button size="sm" variant="outline" onClick={() => openBilling(p.id)}>
-                        <Receipt className="h-3.5 w-3.5 mr-1" />Bill
-                      </Button>
+                       <Button size="sm" onClick={() => navigate(`/day-care/${p.id}`)}>
+                         Open Case
+                       </Button>
                     </div>
                   </div>
 
@@ -478,23 +473,6 @@ const DayCare = () => {
           </div>
         </TabsContent>
       </Tabs>
-
-      {/* ===== ADD TREATMENT DIALOG ===== */}
-      <Dialog open={showAddTreatment} onOpenChange={setShowAddTreatment}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Treatment</DialogTitle></DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Notes</Label>
-              <Textarea value={treatmentNameInput} onChange={(e) => setTreatmentNameInput(e.target.value)} placeholder="Enter treatment notes…" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddTreatment(false)}>Cancel</Button>
-            <Button onClick={handleAddTreatment} disabled={!treatmentNameInput.trim()}>Add Treatment</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* ===== BILLING DIALOG ===== */}
       <Dialog open={showBilling} onOpenChange={setShowBilling}>
