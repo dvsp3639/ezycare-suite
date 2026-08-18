@@ -18,6 +18,7 @@ import { useMedicines } from "@/modules/pharmacy/hooks";
 import { useLabTestCatalog } from "@/modules/diagnostics/hooks";
 import { useInventoryItems } from "@/modules/inventory/hooks";
 import { useAuth } from "@/contexts/AuthContext";
+import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
 
@@ -79,7 +80,7 @@ const DayCareCase = () => {
 
   const [addType, setAddType] = useState<ItemType | null>(null);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<{ id?: string; name: string; price: number } | null>(null);
+  const [selected, setSelected] = useState<{ id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] } | null>(null);
   const [qty, setQty] = useState(1);
   const [discount, setDiscount] = useState(0);
   const [paymentMode, setPaymentMode] = useState("Cash");
@@ -90,13 +91,32 @@ const DayCareCase = () => {
 
   const masterList = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let list: { id?: string; name: string; price: number }[] = [];
-    if (addType === "Treatment") list = (treatments as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
+    let list: { id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] }[] = [];
+    if (addType === "Treatment") {
+      list = (treatments as any[])
+        .filter((t) => t.isActive !== false)
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          price: Number(t.billingPrice ?? t.price) || 0,
+          icon: t.icon,
+          gstPercent: Number(t.gstPercent) || 0,
+          consumables: t.consumables || [],
+        }));
+    }
     if (addType === "Medicine") list = (medicines as any[]).map((m) => ({ id: m.id, name: m.name, price: Number(m.sellingPrice ?? m.mrp) || 0 }));
     if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
     if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
   }, [addType, search, treatments, medicines, labTests, inventory]);
+
+  // Quick-pick chips: most common treatments, shown before the user types anything.
+  const quickTreatments = useMemo(
+    () => (treatments as any[]).filter((t) => t.isActive !== false).slice(0, 12),
+    [treatments],
+  );
+
+  const gstAmount = selected?.gstPercent ? (qty * selected.price * selected.gstPercent) / 100 : 0;
 
   const openAdd = (type: ItemType) => {
     setAddType(type);
@@ -109,6 +129,7 @@ const DayCareCase = () => {
     if (!addType || !selected?.name) return;
     setBusy(true);
     try {
+      const lineTotal = qty * selected.price + gstAmount;
       await daycareService.addCaseItem({
         session_id: sessionId,
         hospital_id: hospitalId,
@@ -117,9 +138,29 @@ const DayCareCase = () => {
         ref_id: selected.id || null,
         qty,
         unit_price: selected.price,
-        total: qty * selected.price,
+        total: lineTotal,
         status: "Completed",
       });
+
+      // Pull in configured consumables for this treatment
+      if (addType === "Treatment" && selected.consumables?.length) {
+        for (const c of selected.consumables) {
+          const cQty = (Number(c.qty) || 1) * qty;
+          const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
+          await daycareService.addCaseItem({
+            session_id: sessionId,
+            hospital_id: hospitalId,
+            item_type: dbItemType.Consumable,
+            name: c.itemName,
+            ref_id: c.inventoryItemId || null,
+            qty: cQty,
+            unit_price: cPrice,
+            total: cQty * cPrice,
+            status: "Completed",
+          });
+        }
+      }
+
       await refetchItems();
       setAddType(null);
       setSelected(null);
@@ -263,18 +304,50 @@ const DayCareCase = () => {
               value={selected ? selected.name : search}
               onChange={(e) => { setSelected(null); setSearch(e.target.value); }}
             />
+            {addType === "Treatment" && !selected && search.trim().length === 0 && quickTreatments.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {quickTreatments.map((t: any) => {
+                  const Icon = treatmentIcon(t.icon, t.name);
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => setSelected({
+                        id: t.id, name: t.name,
+                        price: Number(t.billingPrice ?? t.price) || 0,
+                        icon: t.icon, gstPercent: Number(t.gstPercent) || 0,
+                        consumables: t.consumables || [],
+                      })}
+                      className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-muted"
+                    >
+                      <Icon className="h-3.5 w-3.5 text-primary" />
+                      {t.name}
+                      <span className="text-muted-foreground">₹{Number(t.billingPrice ?? t.price ?? 0).toLocaleString()}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {!selected && search.trim().length > 0 && (
               <div className="max-h-56 overflow-y-auto rounded-md border border-border divide-y divide-border">
-                {masterList.map((m) => (
-                  <button
-                    key={`${m.id}-${m.name}`}
-                    onClick={() => setSelected(m)}
-                    className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-muted text-left"
-                  >
-                    <span>{m.name}</span>
-                    <span className="text-muted-foreground">₹{m.price.toLocaleString()}</span>
-                  </button>
-                ))}
+                {masterList.map((m) => {
+                  const Icon = addType === "Treatment" ? treatmentIcon(m.icon, m.name) : null;
+                  return (
+                    <button
+                      key={`${m.id}-${m.name}`}
+                      onClick={() => setSelected(m)}
+                      className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-muted text-left"
+                    >
+                      <span className="flex items-center gap-2">
+                        {Icon && <Icon className="h-4 w-4 text-primary" />}
+                        {m.name}
+                        {!!m.consumables?.length && (
+                          <Badge variant="outline" className="text-[10px]">+{m.consumables.length} consumable</Badge>
+                        )}
+                      </span>
+                      <span className="text-muted-foreground">₹{m.price.toLocaleString()}</span>
+                    </button>
+                  );
+                })}
                 {masterList.length === 0 && (
                   <button
                     onClick={() => setSelected({ name: search.trim(), price: 0 })}
@@ -286,7 +359,7 @@ const DayCareCase = () => {
               </div>
             )}
             {selected && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
                 <div>
                   <Label className="text-xs">Qty</Label>
                   <Input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, +e.target.value || 1))} />
@@ -296,12 +369,21 @@ const DayCareCase = () => {
                   <Input type="number" min={0} value={selected.price} onChange={(e) => setSelected({ ...selected, price: +e.target.value || 0 })} />
                 </div>
                 <div>
+                  <Label className="text-xs">GST</Label>
+                  <p className="text-sm pt-2">{selected.gstPercent ? `${selected.gstPercent}% · ₹${gstAmount.toFixed(2)}` : "—"}</p>
+                </div>
+                <div>
                   <Label className="text-xs">Total</Label>
-                  <p className="text-sm font-semibold pt-2">₹{(qty * selected.price).toLocaleString()}</p>
+                  <p className="text-sm font-semibold pt-2">₹{(qty * selected.price + gstAmount).toLocaleString()}</p>
                 </div>
                 <Button onClick={addItem} disabled={busy}><Plus className="h-4 w-4 mr-1" />Add to case</Button>
               </div>
             )}
+            {selected?.consumables?.length ? (
+              <p className="text-xs text-muted-foreground">
+                Auto-adds: {selected.consumables.map((c: any) => `${c.itemName} ×${c.qty}`).join(", ")}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       )}

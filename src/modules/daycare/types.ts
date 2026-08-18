@@ -9,6 +9,22 @@ export interface DayCareTreatment {
   price: number;
   description: string;
   created_at: string;
+  icon?: string | null;
+  gst_percent?: number;
+  billing_price?: number | null;
+  is_active?: boolean;
+  consumables?: DayCareTreatmentConsumable[];
+}
+
+export interface DayCareTreatmentConsumable {
+  id: string;
+  hospital_id: string;
+  treatment_id: string;
+  inventory_item_id: string | null;
+  item_name: string;
+  qty: number;
+  unit_price: number;
+  charge_separately: boolean;
 }
 
 export interface DayCareSession {

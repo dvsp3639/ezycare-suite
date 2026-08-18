@@ -18,7 +18,8 @@ import {
   AlertTriangle, CheckCircle2, QrCode, Scan, TrendingUp, TrendingDown,
   Building2, IndianRupee, Clock, XCircle, Landmark, Wrench, CalendarCheck, BedDouble, Star,
 } from "lucide-react";
-import { Receipt } from "lucide-react";
+import { Receipt, Stethoscope } from "lucide-react";
+import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { UniversalScanner } from "@/components/UniversalScanner";
 import { persistScannerOpen, readScannerOpen } from "@/lib/mobileScanHelpers";
@@ -730,6 +731,7 @@ const Inventory = () => {
           <TabsTrigger value="pharma"><IndianRupee className="h-4 w-4 mr-1" /> Pharma</TabsTrigger>
           <TabsTrigger value="purchases"><Receipt className="h-4 w-4 mr-1" /> Purchase Invoices</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
+          <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
           <TabsTrigger value="transfers"><ArrowLeftRight className="h-4 w-4 mr-1" /> Transfers</TabsTrigger>
           <TabsTrigger value="beds-wards"><BedDouble className="h-4 w-4 mr-1" /> Beds & Wards</TabsTrigger>
           <TabsTrigger value="assets"><Landmark className="h-4 w-4 mr-1" /> Assets</TabsTrigger>
@@ -1082,6 +1084,11 @@ const Inventory = () => {
               </div>
             );
           })}
+        </TabsContent>
+
+        {/* ════════ DAY CARE TREATMENTS TAB ════════ */}
+        <TabsContent value="daycare">
+          <DayCareTreatmentsTab />
         </TabsContent>
 
         {/* ════════ TRANSFERS TAB ════════ */}

@@ -4,15 +4,54 @@ import type { DayCareTreatment, DayCareSession, DayCareSessionTreatment, DayCare
 
 export const daycareService = {
   async getTreatments(): Promise<DayCareTreatment[]> {
-    const { data, error } = await supabase.from("daycare_treatments").select("*").order("name");
+    const { data, error } = await supabase
+      .from("daycare_treatments")
+      .select("*, daycare_treatment_consumables(*)" as any)
+      .order("name");
     if (error) throw error;
-    return snakeToCamel(data || []) as DayCareTreatment[];
+    return (data || []).map((t: any) => ({
+      ...snakeToCamel(t),
+      consumables: snakeToCamel(t.daycare_treatment_consumables || []),
+    })) as any as DayCareTreatment[];
   },
 
   async createTreatment(treatment: Partial<DayCareTreatment>): Promise<DayCareTreatment> {
     const { data, error } = await supabase.from("daycare_treatments").insert(camelToSnake(treatment) as any).select().single();
     if (error) throw error;
     return snakeToCamel(data) as DayCareTreatment;
+  },
+
+  async updateTreatment(id: string, updates: Partial<DayCareTreatment>): Promise<void> {
+    const { error } = await supabase.from("daycare_treatments").update(camelToSnake(updates) as any).eq("id", id);
+    if (error) throw error;
+  },
+
+  async deleteTreatment(id: string): Promise<void> {
+    const { error } = await supabase.from("daycare_treatments").delete().eq("id", id);
+    if (error) throw error;
+  },
+
+  async setTreatmentConsumables(
+    treatmentId: string,
+    hospitalId: string,
+    consumables: { inventoryItemId?: string | null; itemName: string; qty: number; unitPrice: number; chargeSeparately: boolean }[],
+  ): Promise<void> {
+    const table = supabase.from("daycare_treatment_consumables" as any) as any;
+    const { error: delError } = await table.delete().eq("treatment_id", treatmentId);
+    if (delError) throw delError;
+    if (!consumables.length) return;
+    const { error } = await table.insert(
+      consumables.map((c) => ({
+        treatment_id: treatmentId,
+        hospital_id: hospitalId,
+        inventory_item_id: c.inventoryItemId || null,
+        item_name: c.itemName,
+        qty: c.qty,
+        unit_price: c.unitPrice,
+        charge_separately: c.chargeSeparately,
+      })),
+    );
+    if (error) throw error;
   },
 
   async getSessions(date?: string, status?: string): Promise<DayCareSession[]> {

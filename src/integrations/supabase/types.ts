@@ -869,34 +869,104 @@ export type Database = {
           },
         ]
       }
+      daycare_treatment_consumables: {
+        Row: {
+          charge_separately: boolean
+          created_at: string
+          hospital_id: string
+          id: string
+          inventory_item_id: string | null
+          item_name: string
+          qty: number
+          treatment_id: string
+          unit_price: number
+        }
+        Insert: {
+          charge_separately?: boolean
+          created_at?: string
+          hospital_id: string
+          id?: string
+          inventory_item_id?: string | null
+          item_name: string
+          qty?: number
+          treatment_id: string
+          unit_price?: number
+        }
+        Update: {
+          charge_separately?: boolean
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          inventory_item_id?: string | null
+          item_name?: string
+          qty?: number
+          treatment_id?: string
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daycare_treatment_consumables_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daycare_treatment_consumables_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daycare_treatment_consumables_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daycare_treatments: {
         Row: {
+          billing_price: number | null
           category: string
           created_at: string
           description: string | null
           duration: string | null
+          gst_percent: number
           hospital_id: string
+          icon: string | null
           id: string
+          is_active: boolean
           name: string
           price: number | null
         }
         Insert: {
+          billing_price?: number | null
           category?: string
           created_at?: string
           description?: string | null
           duration?: string | null
+          gst_percent?: number
           hospital_id: string
+          icon?: string | null
           id?: string
+          is_active?: boolean
           name: string
           price?: number | null
         }
         Update: {
+          billing_price?: number | null
           category?: string
           created_at?: string
           description?: string | null
           duration?: string | null
+          gst_percent?: number
           hospital_id?: string
+          icon?: string | null
           id?: string
+          is_active?: boolean
           name?: string
           price?: number | null
         }
