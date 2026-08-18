@@ -58,6 +58,7 @@ interface DisplayLabOrder {
   clinicalNotes?: string;
   orderedBy: string;
   orderedAt: string;
+  orderedAtRaw?: string | null;
   patientName: string;
   patientRegNo: string;
   patientAge?: number | null;
