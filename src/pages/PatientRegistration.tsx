@@ -197,6 +197,7 @@ const PatientRegistration = () => {
     setRegistrationNumber(p.registrationNumber);
     setSearchResults(null);
     setShowAddNew(false);
+    setEditMode(false);
     loadPatientContext(p.id, p.registrationNumber);
   };
 
@@ -222,6 +223,7 @@ const PatientRegistration = () => {
     setShowAddNew(true);
     setSelectedPatient(null);
     setIsRegistered(false);
+    setEditMode(false);
     setRegistrationNumber("");
     setForm({ ...emptyForm, mobile: searchMobile });
   };
@@ -380,6 +382,59 @@ const PatientRegistration = () => {
     setShowAddNew(false);
     setHistory(null);
     setFollowup(null);
+    setEditMode(false);
+  };
+
+  const cancelEdit = () => {
+    const p = selectedPatient;
+    if (p) {
+      setForm({
+        name: p.name, mobile: p.mobile, age: p.age != null ? String(p.age) : "", gender: p.gender,
+        emergencyContact: p.emergencyContact || "", bloodGroup: p.bloodGroup || "",
+        address: p.address || "", chronicConditions: p.chronicConditions || "",
+      });
+    }
+    setEditMode(false);
+  };
+
+  const handleUpdate = async () => {
+    if (!selectedPatient) return;
+    if (!form.name.trim() || !form.mobile || !form.age || !form.address.trim()) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+    if (!/^\d{10}$/.test(form.mobile)) {
+      toast.error("Enter a valid 10-digit mobile number");
+      return;
+    }
+    const ageNum = parseInt(form.age, 10);
+    if (isNaN(ageNum) || ageNum < 0 || ageNum > 120) {
+      toast.error("Enter a valid age (0-120)");
+      return;
+    }
+    setUpdating(true);
+    try {
+      const updated = await updatePatient.mutateAsync({
+        id: selectedPatient.id,
+        updates: {
+          name: form.name.trim(),
+          mobile: form.mobile,
+          age: ageNum,
+          gender: form.gender as "Male" | "Female" | "Other",
+          emergencyContact: form.emergencyContact,
+          bloodGroup: form.bloodGroup,
+          address: form.address.trim(),
+          chronicConditions: form.chronicConditions,
+        },
+      });
+      setSelectedPatient(snakeToCamel(updated) as UIPatient);
+      setEditMode(false);
+      toast.success("Patient details updated");
+    } catch (err: any) {
+      toast.error(err?.message || "Error updating patient details");
+    } finally {
+      setUpdating(false);
+    }
   };
 
   return (
