@@ -376,6 +376,12 @@ const DayCareCase = () => {
         qc.invalidateQueries({ queryKey: ["diagnostics"] });
         return;
       }
+      if (item.itemType === "consumable" && (item.inventoryItemId || item.refId)) {
+        await daycareService.returnConsumable(item.id, "usable");
+        await refetchItems();
+        qc.invalidateQueries({ queryKey: ["inventory"] });
+        return;
+      }
       await daycareService.deleteCaseItem(item.id);
       await refetchItems();
     } catch (e: any) {
