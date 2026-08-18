@@ -187,12 +187,46 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
     clinicService.saveVitals({ appointmentId: id, ...vitals } as any).catch(console.error);
   }, []);
 
-  const updateQueueLabOrders = useCallback(async (id: string, labOrders: LabOrder[]) => {
+  // Guards against duplicate sends across repeated clicks / retries while a send is in flight
+  const labSendInFlight = useRef<Set<string>>(new Set());
+
+  const updateQueueLabOrders = useCallback(async (id: string, labOrders: LabOrder[]): Promise<LabOrder[]> => {
     setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, labOrders } : q)));
-    // Persist each new lab order to DB
+
+    // What already exists in the lab for this appointment (source of truth)
+    const existingByName = new Map<string, string>();
+    try {
+      const existing = await diagnosticsService.getLabOrders({ appointmentId: id });
+      for (const o of existing as any[]) {
+        existingByName.set(String(o.test_name || o.testName || "").toLowerCase(), o.id);
+      }
+    } catch (err) {
+      console.error("Failed to load existing lab orders:", err);
+    }
+
+    const persisted: LabOrder[] = [];
     for (const lab of labOrders) {
-      if (lab.id.startsWith("lab-")) {
-        try {
+      const key = lab.testName.trim().toLowerCase();
+      const flightKey = `${id}|${key}`;
+
+      // Already persisted (real DB id) → nothing to do
+      if (!lab.id.startsWith("lab-")) {
+        persisted.push({ ...lab, sent: true });
+        continue;
+      }
+      // Already exists in the lab → adopt the existing id instead of inserting again
+      if (existingByName.has(key)) {
+        persisted.push({ ...lab, id: existingByName.get(key)!, sent: true });
+        continue;
+      }
+      // A send for this exact test is already running
+      if (labSendInFlight.current.has(flightKey)) {
+        persisted.push(lab);
+        continue;
+      }
+
+      labSendInFlight.current.add(flightKey);
+      try {
         const created = await diagnosticsService.createLabOrder({
             appointment_id: id,
             test_name: lab.testName,
@@ -216,18 +250,41 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
             sample_collected_at: null,
             completed_at: null,
           });
-          // Update the local ID to the DB ID
-          setQueue((prev) => prev.map((q) => q.id === id ? {
-            ...q,
-            labOrders: q.labOrders?.map((l) => l.id === lab.id ? { ...l, id: created.id } : l),
-          } : q));
-          // Invalidate diagnostics queries for cross-module sync
-          queryClient.invalidateQueries({ queryKey: ["diagnostics"] });
-        } catch (err) {
-          console.error("Failed to persist lab order:", err);
+        existingByName.set(key, created.id);
+        persisted.push({ ...lab, id: created.id, sent: true });
+        // Update the local ID to the DB ID
+        setQueue((prev) => prev.map((q) => q.id === id ? {
+          ...q,
+          labOrders: q.labOrders?.map((l) => l.id === lab.id ? { ...l, id: created.id, sent: true } : l),
+        } : q));
+        // Invalidate diagnostics queries for cross-module sync
+        queryClient.invalidateQueries({ queryKey: ["diagnostics"] });
+      } catch (err: any) {
+        // Unique index hit → the order already exists, adopt it instead of failing
+        if (err?.code === "23505") {
+          try {
+            const again = await diagnosticsService.getLabOrders({ appointmentId: id });
+            const match = (again as any[]).find(
+              (o) => String(o.test_name || o.testName || "").toLowerCase() === key
+            );
+            if (match) {
+              existingByName.set(key, match.id);
+              persisted.push({ ...lab, id: match.id, sent: true });
+              setQueue((prev) => prev.map((q) => q.id === id ? {
+                ...q,
+                labOrders: q.labOrders?.map((l) => l.id === lab.id ? { ...l, id: match.id, sent: true } : l),
+              } : q));
+              continue;
+            }
+          } catch { /* fall through */ }
         }
+        console.error("Failed to persist lab order:", err);
+        persisted.push(lab);
+      } finally {
+        labSendInFlight.current.delete(flightKey);
       }
     }
+    return persisted;
   }, []);
 
   const updateQueueFollowUp = useCallback((id: string, followUpDate: string) => {
