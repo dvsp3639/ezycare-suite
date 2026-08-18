@@ -490,6 +490,7 @@ const ClinicManagement = () => {
       const dbOrders = await diagnosticsService.getLabOrders({ appointmentId: entry.id });
       const appointmentOrders = dbOrders.map((o: any): LabOrder => ({
         id: o.id,
+        sent: true,
         testName: o.testName,
         category: o.category as LabCategory,
         priority: o.priority as "Routine" | "Urgent",
