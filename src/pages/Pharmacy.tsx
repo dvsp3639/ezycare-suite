@@ -34,6 +34,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { MedicineInputBar } from "@/components/pharmacy/MedicineInputBar";
+import { PrescriptionOrderQueue } from "@/components/pharmacy/PrescriptionOrderQueue";
+import { prescriptionOrderService, type PrescriptionOrder } from "@/modules/pharmacy/prescriptionOrders";
 import { supabase } from "@/integrations/supabase/client";
 import type { Medicine as DbMedicine } from "@/modules/pharmacy/types";
 
@@ -78,6 +80,9 @@ const Pharmacy = () => {
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [directCustomer, setDirectCustomer] = useState({ name: "", mobile: "" });
   const [activeScanId, setActiveScanId] = useState<string>("");
+  // Doctor prescription order currently being dispensed (stock deducts only on sale completion)
+  const [activeRxOrder, setActiveRxOrder] = useState<PrescriptionOrder | null>(null);
+  const [rxQueueToken, setRxQueueToken] = useState(0);
 
   // ─── Returns against a previous bill ───
   const [returnBills, setReturnBills] = useState<any[]>([]);
@@ -214,6 +219,51 @@ const Pharmacy = () => {
     setOrderSource("manual");
   };
 
+  const findMedicineByName = (name: string) => {
+    const n = (name || "").toLowerCase().trim();
+    return (
+      allMedicines.find((m) => m.name.toLowerCase() === n) ||
+      allMedicines.find((m) => n.startsWith(m.name.toLowerCase()) || m.name.toLowerCase().startsWith(n)) ||
+      null
+    );
+  };
+
+  /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
+  const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
+    setSelectedPatient(
+      patient ?? {
+        id: order.patientId || order.id, registrationNumber: order.registrationNumber, name: order.patientName,
+        mobile: order.mobile || "", gender: "Male", age: 0, lastVisit: "", totalVisits: 0,
+        doctor: order.doctorName, diagnosis: order.diagnosis, visitHistory: [],
+      } as ClinicPatient,
+    );
+    const items: PharmacyOrderItem[] = order.items.map((pi) => {
+      const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
+      const qty = pi.quantity || 1;
+      return {
+        medicineId: med?.id ?? "",
+        medicineName: med?.name ?? pi.medicineName,
+        batchNo: med?.batchNo ?? "",
+        quantity: qty,
+        mrp: med?.mrp ?? 0,
+        discount: 0,
+        gstPercent: med?.gstPercent ?? 12,
+        amount: (med?.mrp ?? 0) * qty,
+      };
+    });
+    const missing = items.filter((i) => !i.medicineId).map((i) => i.medicineName);
+    setActiveRxOrder(order);
+    setOrderItems(items);
+    setOrderSource("doctor");
+    setShowPayment(false);
+    setOrderCompleted(false);
+    setGlobalDiscount(0);
+    setSearchQuery("");
+    if (missing.length > 0) toast.warning(`Not found in inventory: ${missing.join(", ")}`);
+    else toast.success(`Prescription loaded for ${order.patientName}`);
+  };
+
   const handleStartDirectSale = () => {
     setSelectedPatient(null);
     setSearchQuery("");
@@ -330,7 +380,7 @@ const Pharmacy = () => {
           patient_name: customerName, registration_number: selectedPatient?.registrationNumber || "",
           customer_name: customerName, customer_mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           sale_channel: isDirectSale ? "Direct" : "Patient",
-          doctor_name: doctorPrescription?.doctorName || "", issue_type: isDirectSale ? "OP Sale" : issueType, issue_date: istDateStr(),
+          doctor_name: activeRxOrder?.doctorName || doctorPrescription?.doctorName || "", issue_type: isDirectSale ? "OP Sale" : issueType, issue_date: istDateStr(),
           age: selectedPatient?.age || null, gender: selectedPatient?.gender || "", mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           total_amount: subtotal, discount: discountAmount, gst_amount: gstAmount, net_amount: netAmount,
           payment_mode: finalPaymentMode, status: "Completed",
@@ -348,6 +398,14 @@ const Pharmacy = () => {
         } catch (e) { console.warn("prescription link failed", e); }
       }
       await refetchMedicines();
+      // Close the doctor's prescription order once — guarded server-side against double dispensing
+      if (activeRxOrder && !isReturn) {
+        try {
+          await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          setActiveRxOrder(null);
+          setRxQueueToken((t) => t + 1);
+        } catch (e) { console.warn("prescription order completion failed", e); }
+      }
       setOrderCompleted(true);
       toast.success(
         isReturn
@@ -370,6 +428,8 @@ const Pharmacy = () => {
     setGlobalDiscount(0);
     setDirectCustomer({ name: "", mobile: "" });
     setActiveScanId("");
+    setActiveRxOrder(null);
+    setRxQueueToken((t) => t + 1);
   };
 
   const handlePrintReceipt = () => {
@@ -450,6 +510,18 @@ const Pharmacy = () => {
           );
         })}
       </div>
+
+      {!isDirectSale && !isReturn && !orderCompleted && (
+        <PrescriptionOrderQueue
+          refreshToken={rxQueueToken}
+          activeOrderId={activeRxOrder?.id}
+          onDispense={handleDispenseRxOrder}
+          stockByName={(name) => {
+            const m = findMedicineByName(name);
+            return m ? { id: m.id, stock: m.stock } : null;
+          }}
+        />
+      )}
 
       {isDirectSale && !orderCompleted && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6">

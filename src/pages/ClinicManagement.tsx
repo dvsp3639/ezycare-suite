@@ -40,6 +40,7 @@ import {
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import { useLabTestCatalog, useLabOrders } from "@/modules/diagnostics/hooks";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
+import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
 
 const formatDateDisplay = (dateStr: string) => {
   if (!dateStr) return "";
@@ -553,9 +554,32 @@ const ClinicManagement = () => {
     if (consultFollowUp) {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
+    await syncPrescriptionOrder();
     toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  /** Creates/updates the Pharmacy prescription order for this visit (no stock deduction here). */
+  const syncPrescriptionOrder = async () => {
+    if (!consultPatient) return;
+    const rx = consultPrescriptions.filter((p) => p.medicine.trim());
+    try {
+      await prescriptionOrderService.syncFromConsultation(
+        consultPatient.id,
+        rx.map((p) => ({
+          medicineName: p.medicine,
+          dosage: p.dosage,
+          frequency: p.frequency,
+          duration: p.duration,
+          instructions: p.instructions,
+        })),
+        consultDiagnosis,
+      );
+    } catch (e) {
+      console.error("prescription order sync failed", e);
+      if (rx.length > 0) toast.error("Prescription saved, but sending to Pharmacy failed");
     }
   };
 
@@ -587,6 +611,7 @@ const ClinicManagement = () => {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
 
+    await syncPrescriptionOrder();
     toast.success(`Consultation completed for ${consultPatient.patientName}`);
     setConsultPatient(null);
     } finally {

@@ -1,0 +1,136 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type PrescriptionOrderStatus = "Pending" | "Dispensed" | "Completed" | "Cancelled";
+
+export interface PrescriptionOrderItem {
+  id: string;
+  medicineId: string | null;
+  medicineName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  quantity: number;
+}
+
+export interface PrescriptionOrder {
+  id: string;
+  appointmentId: string | null;
+  patientId: string | null;
+  patientName: string;
+  registrationNumber: string;
+  mobile: string;
+  doctorName: string;
+  diagnosis: string;
+  status: PrescriptionOrderStatus;
+  prescribedAt: string;
+  dispensedAt: string | null;
+  completedAt: string | null;
+  pharmacyOrderId: string | null;
+  items: PrescriptionOrderItem[];
+}
+
+/** Per-day dose count derived from the doctor's frequency label. */
+const FREQ_PER_DAY: Record<string, number> = {
+  "once daily": 1,
+  "twice daily": 2,
+  "thrice daily": 3,
+  "before meals": 3,
+  "after meals": 3,
+  "at bedtime": 1,
+  weekly: 0,
+  sos: 0,
+};
+
+/** Simple, predictable quantity estimate: doses/day × days (min 1). */
+export function estimateQuantity(frequency: string, duration: string): number {
+  const perDay = FREQ_PER_DAY[(frequency || "").toLowerCase().trim()] ?? 1;
+  const days = parseInt(String(duration || "").replace(/[^0-9]/g, ""), 10);
+  if (!perDay || !days || Number.isNaN(days)) return 1;
+  return Math.max(1, Math.min(perDay * days, 500));
+}
+
+function mapOrder(row: any): PrescriptionOrder {
+  return {
+    id: row.id,
+    appointmentId: row.appointment_id,
+    patientId: row.patient_id,
+    patientName: row.patient_name || "",
+    registrationNumber: row.registration_number || "",
+    mobile: row.mobile || "",
+    doctorName: row.doctor_name || "",
+    diagnosis: row.diagnosis || "",
+    status: (row.status || "Pending") as PrescriptionOrderStatus,
+    prescribedAt: row.prescribed_at,
+    dispensedAt: row.dispensed_at,
+    completedAt: row.completed_at,
+    pharmacyOrderId: row.pharmacy_order_id,
+    items: (row.prescription_order_items || []).map((i: any) => ({
+      id: i.id,
+      medicineId: i.medicine_id,
+      medicineName: i.medicine_name,
+      dosage: i.dosage || "",
+      frequency: i.frequency || "",
+      duration: i.duration || "",
+      instructions: i.instructions || "",
+      quantity: Number(i.quantity) || 1,
+    })),
+  };
+}
+
+export const prescriptionOrderService = {
+  /** Called when a doctor saves/completes a consultation. Idempotent per appointment. */
+  async syncFromConsultation(
+    appointmentId: string,
+    items: {
+      medicineId?: string | null;
+      medicineName: string;
+      dosage?: string;
+      frequency?: string;
+      duration?: string;
+      instructions?: string;
+      quantity?: number;
+    }[],
+    diagnosis = "",
+  ) {
+    const payload = items
+      .filter((i) => (i.medicineName || "").trim())
+      .map((i) => ({
+        medicine_id: i.medicineId || null,
+        medicine_name: i.medicineName.trim(),
+        dosage: i.dosage || "",
+        frequency: i.frequency || "",
+        duration: i.duration || "",
+        instructions: i.instructions || "",
+        quantity: i.quantity ?? estimateQuantity(i.frequency || "", i.duration || ""),
+      }));
+    const { data, error } = await (supabase as any).rpc("upsert_prescription_order", {
+      _appointment_id: appointmentId,
+      _items: payload,
+      _diagnosis: diagnosis,
+    });
+    if (error) throw error;
+    return data as { order_id: string | null; status: string; updated: boolean };
+  },
+
+  async list(statuses: PrescriptionOrderStatus[] = ["Pending", "Dispensed"]): Promise<PrescriptionOrder[]> {
+    const { data, error } = await (supabase as any)
+      .from("prescription_orders")
+      .select("*, prescription_order_items(*)")
+      .in("status", statuses)
+      .order("prescribed_at", { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return (data || []).map(mapOrder);
+  },
+
+  /** Marks the order dispensed+completed exactly once (guards duplicate stock deduction). */
+  async complete(orderId: string, pharmacyOrderId?: string) {
+    const { data, error } = await (supabase as any).rpc("complete_prescription_order", {
+      _order_id: orderId,
+      _pharmacy_order_id: pharmacyOrderId || null,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string; changed: boolean };
+  },
+};

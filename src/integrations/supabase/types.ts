@@ -3166,6 +3166,135 @@ export type Database = {
           },
         ]
       }
+      prescription_order_items: {
+        Row: {
+          created_at: string
+          dosage: string | null
+          duration: string | null
+          frequency: string | null
+          hospital_id: string
+          id: string
+          instructions: string | null
+          medicine_id: string | null
+          medicine_name: string
+          order_id: string
+          quantity: number
+        }
+        Insert: {
+          created_at?: string
+          dosage?: string | null
+          duration?: string | null
+          frequency?: string | null
+          hospital_id: string
+          id?: string
+          instructions?: string | null
+          medicine_id?: string | null
+          medicine_name: string
+          order_id: string
+          quantity?: number
+        }
+        Update: {
+          created_at?: string
+          dosage?: string | null
+          duration?: string | null
+          frequency?: string | null
+          hospital_id?: string
+          id?: string
+          instructions?: string | null
+          medicine_id?: string | null
+          medicine_name?: string
+          order_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescription_order_items_medicine_id_fkey"
+            columns: ["medicine_id"]
+            isOneToOne: false
+            referencedRelation: "medicines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescription_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "prescription_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prescription_orders: {
+        Row: {
+          appointment_id: string | null
+          completed_at: string | null
+          created_at: string
+          diagnosis: string | null
+          dispensed_at: string | null
+          doctor_name: string
+          hospital_id: string
+          id: string
+          mobile: string | null
+          patient_id: string | null
+          patient_name: string
+          pharmacy_order_id: string | null
+          prescribed_at: string
+          registration_number: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          dispensed_at?: string | null
+          doctor_name?: string
+          hospital_id: string
+          id?: string
+          mobile?: string | null
+          patient_id?: string | null
+          patient_name?: string
+          pharmacy_order_id?: string | null
+          prescribed_at?: string
+          registration_number?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          dispensed_at?: string | null
+          doctor_name?: string
+          hospital_id?: string
+          id?: string
+          mobile?: string | null
+          patient_id?: string | null
+          patient_name?: string
+          pharmacy_order_id?: string | null
+          prescribed_at?: string
+          registration_number?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prescription_orders_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescription_orders_pharmacy_order_id_fkey"
+            columns: ["pharmacy_order_id"]
+            isOneToOne: false
+            referencedRelation: "pharmacy_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prescription_scans: {
         Row: {
           barcode_verifications: Json | null
@@ -4459,6 +4588,10 @@ export type Database = {
         }
         Returns: Json
       }
+      complete_prescription_order: {
+        Args: { _order_id: string; _pharmacy_order_id?: string }
+        Returns: Json
+      }
       create_pharmacy_sale: {
         Args: { _items: Json; _order: Json }
         Returns: Json
@@ -4562,6 +4695,10 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      upsert_prescription_order: {
+        Args: { _appointment_id: string; _diagnosis?: string; _items: Json }
+        Returns: Json
+      }
     }
     Enums: {
       ai_event_status: "success" | "error" | "low_confidence" | "blocked"
