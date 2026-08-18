@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
@@ -79,8 +80,7 @@ const DayCareCase = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { roles } = useAuth();
-  const { profile } = useAuth();
+  const { roles, profile } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
 
   const { data: session } = useQuery({
@@ -586,6 +586,21 @@ const DayCareCase = () => {
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
+                    {i.itemType === "investigation" && (() => {
+                      const order = i.labOrderId ? labOrderById.get(i.labOrderId) : null;
+                      if (!order) return null;
+                      return (
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-[10px]">{order.status}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{order.paymentStatus || "Pending"}</Badge>
+                          {order.status === "Completed" && (
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setReportOrder(order)}>
+                              <FileText className="h-3 w-3 mr-1" />View report
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
@@ -610,7 +625,7 @@ const DayCareCase = () => {
                       </>
                     )}
                     {!locked && i.itemType !== "medicine" && (
-                      <Button size="icon" variant="ghost" onClick={() => removeItem(i.id)}>
+                      <Button size="icon" variant="ghost" onClick={() => removeItem(i)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
                     )}
