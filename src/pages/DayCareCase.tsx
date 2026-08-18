@@ -506,12 +506,32 @@ const DayCareCase = () => {
               {items.map((i: any) => (
                 <TableRow key={i.id}>
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
-                  <TableCell className="font-medium">{i.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {i.name}
+                    {i.itemType === "medicine" && (
+                      <div className="text-[11px] text-muted-foreground font-normal">
+                        {i.administeredByName ? `${i.administeredByName} · ` : ""}
+                        {i.administeredAt ? istDisplayDateTime(i.administeredAt) : istDisplayDateTime(i.createdAt)}
+                        {Number(i.returnedQty) > 0 ? ` · returned ${Number(i.returnedQty)}` : ""}
+                        {Number(i.wastedQty) > 0 ? ` · wastage ${Number(i.wastedQty)}` : ""}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell className="text-center">{i.qty}</TableCell>
                   <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
                   <TableCell className="text-right font-medium">₹{Number(i.total).toLocaleString()}</TableCell>
                   <TableCell className="text-right">
-                    {!locked && (
+                    {i.itemType === "medicine" && session.status !== "Completed" && (
+                      <>
+                        <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "return", item: i })}>
+                          <RotateCcw className="h-3.5 w-3.5 mr-1" />Return
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "exchange", item: i })}>
+                          <Repeat className="h-3.5 w-3.5 mr-1" />Exchange
+                        </Button>
+                      </>
+                    )}
+                    {!locked && i.itemType !== "medicine" && (
                       <Button size="icon" variant="ghost" onClick={() => removeItem(i.id)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
