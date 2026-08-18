@@ -410,25 +410,47 @@ const DayCareCase = () => {
                           <Badge variant="outline" className="text-[10px]">+{m.consumables.length} consumable</Badge>
                         )}
                       </span>
-                      <span className="text-muted-foreground">₹{m.price.toLocaleString()}</span>
+                      <span className="text-muted-foreground flex items-center gap-2">
+                        {addType === "Medicine" && (
+                          <Badge variant="outline" className="text-[10px]">Stock {(m as any).stock}</Badge>
+                        )}
+                        ₹{m.price.toLocaleString()}
+                      </span>
                     </button>
                   );
                 })}
                 {masterList.length === 0 && (
-                  <button
-                    onClick={() => setSelected({ name: search.trim(), price: 0 })}
-                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
-                  >
-                    Use “{search.trim()}” as custom {addType.toLowerCase()}
-                  </button>
+                  addType === "Medicine" ? (
+                    <p className="px-3 py-3 text-xs text-muted-foreground">
+                      No medicine in stock matches “{search.trim()}”. Only medicines available in inventory can be added.
+                    </p>
+                  ) : (
+                    <button
+                      onClick={() => setSelected({ name: search.trim(), price: 0 })}
+                      className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
+                    >
+                      Use “{search.trim()}” as custom {addType.toLowerCase()}
+                    </button>
+                  )
                 )}
               </div>
             )}
             {selected && (
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
                 <div>
-                  <Label className="text-xs">Qty</Label>
-                  <Input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, +e.target.value || 1))} />
+                  <Label className="text-xs">
+                    Qty{selectedStock !== null ? ` (avail. ${selectedStock})` : ""}
+                  </Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={selectedStock ?? undefined}
+                    value={qty}
+                    onChange={(e) => {
+                      const v = Math.max(1, +e.target.value || 1);
+                      setQty(selectedStock !== null ? Math.min(selectedStock || 1, v) : v);
+                    }}
+                  />
                 </div>
                 <div>
                   <Label className="text-xs">Unit price</Label>
@@ -442,8 +464,19 @@ const DayCareCase = () => {
                   <Label className="text-xs">Total</Label>
                   <p className="text-sm font-semibold pt-2">₹{(qty * selected.price + gstAmount).toLocaleString()}</p>
                 </div>
-                <Button onClick={addItem} disabled={busy}><Plus className="h-4 w-4 mr-1" />Add to case</Button>
+                <Button
+                  onClick={addItem}
+                  disabled={busy || (selectedStock !== null && (selectedStock <= 0 || qty > selectedStock))}
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  {addType === "Medicine" ? "Mark used & add" : "Add to case"}
+                </Button>
               </div>
+            )}
+            {addType === "Medicine" && (
+              <p className="text-xs text-muted-foreground">
+                Stock is deducted only when the medicine is confirmed as used/administered.
+              </p>
             )}
             {selected?.consumables?.length ? (
               <p className="text-xs text-muted-foreground">
