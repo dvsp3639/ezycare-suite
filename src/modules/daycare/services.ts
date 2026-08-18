@@ -155,4 +155,50 @@ export const daycareService = {
     const { error } = await (supabase.from("daycare_case_items" as any) as any).delete().eq("id", id);
     if (error) throw error;
   },
+
+  // ---- Medicine workflow (stock-safe issue / return / exchange) ----
+  async issueMedicine(params: { sessionId: string; medicineId: string; qty: number; unitPrice?: number | null }): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_issue_medicine", {
+      _session_id: params.sessionId,
+      _medicine_id: params.medicineId,
+      _qty: params.qty,
+      _unit_price: params.unitPrice ?? null,
+      _reference: "",
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async returnMedicine(params: { caseItemId: string; qty: number; condition: "usable" | "damaged"; reason?: string }): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_return_medicine", {
+      _case_item_id: params.caseItemId,
+      _qty: params.qty,
+      _condition: params.condition,
+      _reason: params.reason || "",
+      _reference: "",
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async exchangeMedicine(params: { caseItemId: string; qty: number; newMedicineId: string; condition: "usable" | "damaged"; reason?: string }): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_exchange_medicine", {
+      _case_item_id: params.caseItemId,
+      _qty: params.qty,
+      _new_medicine_id: params.newMedicineId,
+      _condition: params.condition,
+      _reason: params.reason || "",
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  async getMedicineTxns(sessionId: string): Promise<any[]> {
+    const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return snakeToCamel(data || []) as any[];
+  },
 };
