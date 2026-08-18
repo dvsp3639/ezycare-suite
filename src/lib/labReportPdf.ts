@@ -467,7 +467,7 @@ function buildDoc(
     doc.setFontSize(7.5);
     doc.setTextColor(120, 120, 120);
     doc.text(
-      `Digitally signed on ${format(new Date(), "dd/MM/yyyy HH:mm")}`,
+      `Digitally signed on ${istDisplayDateTime()}`,
       M,
       cursorY + 54
     );
