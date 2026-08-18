@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { istDateStr } from "@/lib/datetime";
 import { useQueryClient } from "@tanstack/react-query";
 import { clinicService } from "@/modules/clinic/services";
@@ -25,7 +25,7 @@ interface ClinicDataContextType {
   updateQueueStatus: (id: string, status: QueueEntry["status"]) => void;
   updateQueueConsultation: (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => void;
   updateQueueVitals: (id: string, vitals: Vitals) => void;
-  updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => void;
+  updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => Promise<LabOrder[]>;
   updateQueueFollowUp: (id: string, followUpDate: string) => void;
   incrementSlotBooked: (doctorId: string, slotTime: string) => void;
   allLabOrders: LabOrder[];
