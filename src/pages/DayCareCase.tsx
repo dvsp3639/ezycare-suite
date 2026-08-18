@@ -376,8 +376,23 @@ const DayCareCase = () => {
         </div>
       )}
 
+      {/* Medicine composer (multi-select) */}
+      {addType === "Medicine" && !locked && (
+        <DayCareMedicinePicker
+          sessionId={sessionId}
+          medicines={medicineOptions}
+          addedMedicineIds={addedMedicineIds as Set<string>}
+          onDone={async () => {
+            await Promise.all([refetchItems(), refetchTxns()]);
+            qc.invalidateQueries({ queryKey: ["pharmacy"] });
+            qc.invalidateQueries({ queryKey: ["daycare"] });
+          }}
+          onClose={() => setAddType(null)}
+        />
+      )}
+
       {/* Inline composer */}
-      {addType && !locked && (
+      {addType && addType !== "Medicine" && !locked && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
