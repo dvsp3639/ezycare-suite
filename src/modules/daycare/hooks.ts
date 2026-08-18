@@ -26,6 +26,23 @@ export function useCreateDayCareTreatment() {
   });
 }
 
+export function useUpdateDayCareTreatment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, updates }: { id: string; updates: Partial<DayCareTreatment> }) =>
+      daycareService.updateTreatment(id, updates),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.treatments }),
+  });
+}
+
+export function useDeleteDayCareTreatment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => daycareService.deleteTreatment(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEYS.treatments }),
+  });
+}
+
 export function useCreateDayCareSession() {
   const qc = useQueryClient();
   return useMutation({
