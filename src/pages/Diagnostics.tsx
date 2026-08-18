@@ -35,6 +35,7 @@ import {
 } from "@/modules/diagnostics/hooks";
 import type { LabTestCatalogItem } from "@/modules/diagnostics/types";
 import { WalkInLabOrderDialog } from "@/components/diagnostics/WalkInLabOrderDialog";
+import { DayCareCaseSearchDialog } from "@/components/diagnostics/DayCareCaseSearchDialog";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -175,6 +176,7 @@ const Diagnostics = () => {
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAddTest, setShowAddTest] = useState(false);
   const [showWalkIn, setShowWalkIn] = useState(false);
+  const [showDayCare, setShowDayCare] = useState(false);
   const [editTest, setEditTest] = useState<LabTestCatalogItem | null>(null);
   const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "" });
   const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
@@ -561,10 +563,17 @@ const Diagnostics = () => {
           <h1 className="text-xl font-display font-bold text-foreground">Diagnostics</h1>
           <p className="text-sm text-muted-foreground">Lab workflow — Doctor prescribes → Lab executes → Report returns</p>
         </div>
-        <Button onClick={() => setShowWalkIn(true)}>
-          <Plus className="h-4 w-4 mr-1.5" /> Walk-in Lab Test
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setShowDayCare(true)}>
+            <Search className="h-4 w-4 mr-1.5" /> Day Care case
+          </Button>
+          <Button onClick={() => setShowWalkIn(true)}>
+            <Plus className="h-4 w-4 mr-1.5" /> Walk-in Lab Test
+          </Button>
+        </div>
       </div>
+
+      <DayCareCaseSearchDialog open={showDayCare} onOpenChange={setShowDayCare} />
 
       <WalkInLabOrderDialog
         open={showWalkIn}

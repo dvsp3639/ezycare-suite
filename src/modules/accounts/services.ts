@@ -79,6 +79,8 @@ export const accountsService = {
         // Revenue is recognised only once Diagnostics has actually collected payment.
         // Orders sent from Consultation stay "Pending" (and "Credit" is uncollected).
         .eq("payment_status", "Paid")
+        // Day Care lab tests are billed inside the Day Care case bill — skip to avoid double counting.
+        .is("daycare_session_id", null)
         .gte("ordered_at", `${from}T00:00:00`)
         .lte("ordered_at", `${to}T23:59:59`),
       supabase

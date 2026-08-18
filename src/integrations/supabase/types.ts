@@ -600,6 +600,7 @@ export type Database = {
           id: string
           issued_qty: number
           item_type: string
+          lab_order_id: string | null
           medicine_id: string | null
           name: string
           notes: string | null
@@ -626,6 +627,7 @@ export type Database = {
           id?: string
           issued_qty?: number
           item_type: string
+          lab_order_id?: string | null
           medicine_id?: string | null
           name: string
           notes?: string | null
@@ -652,6 +654,7 @@ export type Database = {
           id?: string
           issued_qty?: number
           item_type?: string
+          lab_order_id?: string | null
           medicine_id?: string | null
           name?: string
           notes?: string | null
@@ -671,6 +674,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daycare_case_items_lab_order_id_fkey"
+            columns: ["lab_order_id"]
+            isOneToOne: false
+            referencedRelation: "lab_orders"
             referencedColumns: ["id"]
           },
           {
@@ -2121,8 +2131,10 @@ export type Database = {
           collected_by: string
           completed_at: string | null
           created_at: string
+          daycare_session_id: string | null
           hospital_id: string
           id: string
+          order_source: string
           ordered_at: string
           ordered_by: string
           patient_address: string | null
@@ -2153,8 +2165,10 @@ export type Database = {
           collected_by?: string
           completed_at?: string | null
           created_at?: string
+          daycare_session_id?: string | null
           hospital_id: string
           id?: string
+          order_source?: string
           ordered_at?: string
           ordered_by: string
           patient_address?: string | null
@@ -2185,8 +2199,10 @@ export type Database = {
           collected_by?: string
           completed_at?: string | null
           created_at?: string
+          daycare_session_id?: string | null
           hospital_id?: string
           id?: string
+          order_source?: string
           ordered_at?: string
           ordered_by?: string
           patient_address?: string | null
@@ -2216,6 +2232,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: false
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lab_orders_daycare_session_id_fkey"
+            columns: ["daycare_session_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_sessions"
             referencedColumns: ["id"]
           },
           {

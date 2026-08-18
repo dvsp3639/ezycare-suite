@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
-  RotateCcw, Repeat, History,
+  RotateCcw, Repeat, History, FlaskConical, FileText,
 } from "lucide-react";
 import { daycareService } from "@/modules/daycare/services";
 import { useDayCareTreatments } from "@/modules/daycare/hooks";
@@ -79,7 +80,7 @@ const DayCareCase = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const { roles } = useAuth();
+  const { roles, profile } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
 
   const { data: session } = useQuery({
@@ -97,6 +98,12 @@ const DayCareCase = () => {
     queryFn: () => daycareService.getMedicineTxns(sessionId),
     enabled: !!sessionId,
   });
+  const { data: labOrders = [], refetch: refetchLabs } = useQuery({
+    queryKey: ["daycare", "lab-orders", sessionId],
+    queryFn: () => daycareService.getSessionLabOrders(sessionId),
+    enabled: !!sessionId,
+    refetchInterval: 30000,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -111,6 +118,16 @@ const DayCareCase = () => {
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [busy, setBusy] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
+  const [reportOrder, setReportOrder] = useState<any | null>(null);
+
+  const labOrderById = useMemo(
+    () => new Map((labOrders as any[]).map((o) => [o.id, o])),
+    [labOrders],
+  );
+  const addedLabNames = useMemo(
+    () => new Set((labOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
+    [labOrders],
+  );
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
@@ -153,10 +170,14 @@ const DayCareCase = () => {
         .filter((m) => m.stock > 0 && !addedMedicineIds.has(m.id))
         .map((m) => ({ id: m.id, name: m.name, price: m.price, stock: m.stock } as any));
     }
-    if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
+    if (addType === "Lab") {
+      list = (labTests as any[])
+        .filter((t) => !addedLabNames.has((t.name || "").toLowerCase()))
+        .map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0, category: t.category } as any));
+    }
     if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
-  }, [addType, search, treatments, medicineOptions, addedMedicineIds, labTests, inventory]);
+  }, [addType, search, treatments, medicineOptions, addedMedicineIds, addedLabNames, labTests, inventory]);
 
   const selectedStock = addType === "Medicine" && selected?.id
     ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
@@ -210,6 +231,34 @@ const DayCareCase = () => {
       return;
     }
 
+    // Lab tests create a linked Diagnostics order (paper request → "Manual Entry – Day Care").
+    if (addType === "Lab") {
+      if (addedLabNames.has(selected.name.trim().toLowerCase())) {
+        toast({ title: "Already ordered", description: `${selected.name} is already ordered for this case.`, variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await daycareService.addLabTest({
+          sessionId,
+          hospitalId,
+          session,
+          test: { id: selected.id || null, name: selected.name.trim(), price: selected.price, category: (selected as any).category },
+          orderedBy: session.doctorName || "Day Care",
+          orderSource: `Manual Entry – Day Care · ${profile?.full_name || "Lab technician"}`,
+        });
+        await Promise.all([refetchItems(), refetchLabs()]);
+        qc.invalidateQueries({ queryKey: ["diagnostics"] });
+        toast({ title: "Lab order created", description: `${selected.name} sent to Diagnostics` });
+        setAddType(null); setSelected(null); setSearch(""); setQty(1);
+      } catch (e: any) {
+        toast({ title: "Could not order test", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const lineTotal = qty * selected.price + gstAmount;
@@ -256,9 +305,20 @@ const DayCareCase = () => {
     }
   };
 
-  const removeItem = async (id: string) => {
+  const removeItem = async (item: any) => {
     try {
-      await daycareService.deleteCaseItem(id);
+      if (item.itemType === "investigation" && item.labOrderId) {
+        const order = labOrderById.get(item.labOrderId);
+        if (order && order.status !== "Ordered") {
+          toast({ title: "Cannot remove", description: "The lab has already started this test.", variant: "destructive" });
+          return;
+        }
+        await daycareService.removeLabTest(item.id, item.labOrderId);
+        await Promise.all([refetchItems(), refetchLabs()]);
+        qc.invalidateQueries({ queryKey: ["diagnostics"] });
+        return;
+      }
+      await daycareService.deleteCaseItem(item.id);
       await refetchItems();
     } catch (e: any) {
       toast({ title: "Could not remove item", description: e.message, variant: "destructive" });
@@ -302,6 +362,10 @@ const DayCareCase = () => {
     setBusy(true);
     try {
       await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
+      // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
+      await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
+      await refetchLabs();
+      qc.invalidateQueries({ queryKey: ["diagnostics"] });
       refreshCase();
       toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
     } catch (e: any) {
@@ -526,6 +590,21 @@ const DayCareCase = () => {
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
+                    {i.itemType === "investigation" && (() => {
+                      const order = i.labOrderId ? labOrderById.get(i.labOrderId) : null;
+                      if (!order) return null;
+                      return (
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-[10px]">{order.status}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{order.paymentStatus || "Pending"}</Badge>
+                          {order.status === "Completed" && (
+                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setReportOrder(order)}>
+                              <FileText className="h-3 w-3 mr-1" />View report
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
@@ -550,7 +629,7 @@ const DayCareCase = () => {
                       </>
                     )}
                     {!locked && i.itemType !== "medicine" && (
-                      <Button size="icon" variant="ghost" onClick={() => removeItem(i.id)}>
+                      <Button size="icon" variant="ghost" onClick={() => removeItem(i)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
                     )}
@@ -566,6 +645,70 @@ const DayCareCase = () => {
       </Card>
 
       {/* Medicine audit trail */}
+      {labOrders.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2"><FlaskConical className="h-4 w-4" />Lab investigations</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Test</TableHead>
+                  <TableHead>Source</TableHead>
+                  <TableHead>Ordered</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Sample ID</TableHead>
+                  <TableHead className="text-right">Report</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(labOrders as any[]).map((o) => (
+                  <TableRow key={o.id}>
+                    <TableCell className="text-xs font-medium">{o.testName}</TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">{o.orderSource || "Day Care"}</TableCell>
+                    <TableCell className="text-[11px]">{istDisplayDateTime(o.orderedAt)}</TableCell>
+                    <TableCell><Badge variant="outline" className="text-[10px]">{o.status}</Badge></TableCell>
+                    <TableCell><Badge variant="outline" className="text-[10px]">{o.paymentStatus || "Pending"}</Badge></TableCell>
+                    <TableCell className="text-[11px] text-muted-foreground">{o.sampleId || "—"}</TableCell>
+                    <TableCell className="text-right">
+                      {o.status === "Completed" ? (
+                        <Button size="sm" variant="ghost" onClick={() => setReportOrder(o)}>
+                          <FileText className="h-3.5 w-3.5 mr-1" />View
+                        </Button>
+                      ) : <span className="text-[11px] text-muted-foreground">Awaiting</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              Case ID: {sessionId} — orders appear in Diagnostics for payment, sample collection, processing and reporting.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={!!reportOrder} onOpenChange={(o) => !o && setReportOrder(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>{reportOrder?.testName} — report</DialogTitle></DialogHeader>
+          {reportOrder && (
+            <div className="space-y-2 text-sm">
+              <p className="text-xs text-muted-foreground">
+                Report ID {reportOrder.reportId || "—"} · Completed {reportOrder.completedAt ? istDisplayDateTime(reportOrder.completedAt) : "—"}
+              </p>
+              <p className="whitespace-pre-wrap">{reportOrder.reportNotes || "No remarks recorded."}</p>
+              {reportOrder.reportFileUrl && (
+                <a className="text-primary underline text-xs" href={reportOrder.reportFileUrl} target="_blank" rel="noreferrer">
+                  Open attached report
+                </a>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {medTxns.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
