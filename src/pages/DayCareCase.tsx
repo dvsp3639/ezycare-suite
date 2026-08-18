@@ -57,6 +57,24 @@ const uiItemType = (raw: string): ItemType => {
   }
 };
 
+const txnLabel: Record<string, string> = {
+  issue: "Used",
+  return: "Returned",
+  wastage: "Wastage",
+  exchange_out: "Exchanged out",
+  exchange_in: "Exchanged in",
+};
+
+const txnColorUnused = (raw: string): ItemType => {
+  switch ((raw || "").toLowerCase()) {
+    case "procedure": return "Treatment";
+    case "medicine": return "Medicine";
+    case "investigation": return "Lab";
+    case "consumable": return "Consumable";
+    default: return (raw as ItemType) || "Treatment";
+  }
+};
+
 const DayCareCase = () => {
   const { sessionId = "" } = useParams();
   const navigate = useNavigate();
