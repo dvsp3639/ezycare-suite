@@ -601,7 +601,7 @@ const DayCareCase = () => {
                           <Badge variant="outline" className="text-[10px]">{order.paymentStatus || "Pending"}</Badge>
                           {order.status === "Completed" && (
                             <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setReportOrder(order)}>
-                              <FileText className="h-3 w-3 mr-1" />View report
+                              <FileText className="h-3 w-3 mr-1" />Open report
                             </Button>
                           )}
                         </div>
@@ -677,7 +677,7 @@ const DayCareCase = () => {
                     <TableCell className="text-right">
                       {o.status === "Completed" ? (
                         <Button size="sm" variant="ghost" onClick={() => setReportOrder(o)}>
-                          <FileText className="h-3.5 w-3.5 mr-1" />View
+                          <FileText className="h-3.5 w-3.5 mr-1" />View report
                         </Button>
                       ) : <span className="text-[11px] text-muted-foreground">Awaiting</span>}
                     </TableCell>
