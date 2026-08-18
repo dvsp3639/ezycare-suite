@@ -65,14 +65,12 @@ const txnLabel: Record<string, string> = {
   exchange_in: "Exchanged in",
 };
 
-const txnColorUnused = (raw: string): ItemType => {
-  switch ((raw || "").toLowerCase()) {
-    case "procedure": return "Treatment";
-    case "medicine": return "Medicine";
-    case "investigation": return "Lab";
-    case "consumable": return "Consumable";
-    default: return (raw as ItemType) || "Treatment";
-  }
+const txnColor: Record<string, string> = {
+  issue: "bg-primary/10 text-primary border-primary/30",
+  return: "bg-success/10 text-success border-success/30",
+  wastage: "bg-destructive/10 text-destructive border-destructive/30",
+  exchange_out: "bg-warning/10 text-warning border-warning/30",
+  exchange_in: "bg-info/10 text-info border-info/30",
 };
 
 const DayCareCase = () => {
