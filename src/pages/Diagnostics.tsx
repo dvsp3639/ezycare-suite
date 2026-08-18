@@ -92,6 +92,7 @@ function mapDbOrder(o: any): DisplayLabOrder {
     clinicalNotes: o.clinicalNotes,
     orderedBy: o.orderedBy,
     orderedAt: o.orderedAt ? new Date(o.orderedAt).toLocaleTimeString() : "",
+    orderedAtRaw: o.orderedAt || null,
     patientName: o.patientName,
     patientRegNo: o.patientRegNo,
     patientAge: o.patientAge ?? null,
