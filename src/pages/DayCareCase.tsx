@@ -443,27 +443,18 @@ const DayCareCase = () => {
                         )}
                       </span>
                       <span className="text-muted-foreground flex items-center gap-2">
-                        {addType === "Medicine" && (
-                          <Badge variant="outline" className="text-[10px]">Stock {(m as any).stock}</Badge>
-                        )}
                         ₹{m.price.toLocaleString()}
                       </span>
                     </button>
                   );
                 })}
                 {masterList.length === 0 && (
-                  addType === "Medicine" ? (
-                    <p className="px-3 py-3 text-xs text-muted-foreground">
-                      No medicine in stock matches “{search.trim()}”. Only medicines available in inventory can be added.
-                    </p>
-                  ) : (
-                    <button
-                      onClick={() => setSelected({ name: search.trim(), price: 0 })}
-                      className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
-                    >
-                      Use “{search.trim()}” as custom {addType.toLowerCase()}
-                    </button>
-                  )
+                  <button
+                    onClick={() => setSelected({ name: search.trim(), price: 0 })}
+                    className="w-full px-3 py-2 text-sm text-left hover:bg-muted"
+                  >
+                    Use “{search.trim()}” as custom {addType.toLowerCase()}
+                  </button>
                 )}
               </div>
             )}
@@ -501,14 +492,9 @@ const DayCareCase = () => {
                   disabled={busy || (selectedStock !== null && (selectedStock <= 0 || qty > selectedStock))}
                 >
                   <Plus className="h-4 w-4 mr-1" />
-                  {addType === "Medicine" ? "Mark used & add" : "Add to case"}
+                  Add to case
                 </Button>
               </div>
-            )}
-            {addType === "Medicine" && (
-              <p className="text-xs text-muted-foreground">
-                Stock is deducted only when the medicine is confirmed as used/administered.
-              </p>
             )}
             {selected?.consumables?.length ? (
               <p className="text-xs text-muted-foreground">
