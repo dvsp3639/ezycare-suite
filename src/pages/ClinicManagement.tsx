@@ -221,6 +221,7 @@ const ClinicManagement = () => {
   const [consultVitals, setConsultVitals] = useState<Vitals>(emptyVitals());
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
+  const [saveSendState, setSaveSendState] = useState<"idle" | "saving" | "sent">("idle");
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
   const [newLabTest, setNewLabTest] = useState("");
   const [newLabPriority, setNewLabPriority] = useState<"Routine" | "Urgent">("Routine");
@@ -475,6 +476,7 @@ const ClinicManagement = () => {
 
   const handleOpenConsultDialog = async (entry: QueueEntry) => {
     setConsultPatient(entry);
+    setSaveSendState("idle");
     setOpenedConsults((prev) => new Set(prev).add(entry.id));
     setConsultTab("vitals");
     setConsultDiagnosis(entry.diagnosis || "");
@@ -520,15 +522,19 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = () => {
+  const handleSaveData = async () => {
     if (!consultPatient) return;
+    if (saveSendState !== "idle") return;
+    setSaveSendState("saving");
+    try {
     // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
       updateQueueVitals(consultPatient.id, consultVitals);
     }
     // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
-      updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders(persisted);
     }
     // Send prescription to pharmacy (saved on queue entry)
     const prescriptionLines = consultPrescriptions
@@ -547,6 +553,11 @@ const ClinicManagement = () => {
       updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
     toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+      setSaveSendState("sent");
+    } catch (err: any) {
+      setSaveSendState("idle");
+      toast.error(err?.message || "Failed to send. Please try again.");
+    }
   };
 
   const handleCompleteConsultation = () => {
@@ -1411,8 +1422,19 @@ const ClinicManagement = () => {
                   <Button variant="outline" onClick={() => setConsultPatient(null)}>{isReadOnly ? "Close" : "Cancel"}</Button>
                   {!isReadOnly && (
                     <>
-                      <Button variant="secondary" onClick={handleSaveData}>
-                        <Save className="h-4 w-4 mr-1.5" /> Save & Send
+                      <Button
+                        variant="secondary"
+                        onClick={handleSaveData}
+                        disabled={saveSendState !== "idle"}
+                        aria-disabled={saveSendState !== "idle"}
+                      >
+                        {saveSendState === "sent" ? (
+                          <><CheckCircle2 className="h-4 w-4 mr-1.5" /> Sent</>
+                        ) : saveSendState === "saving" ? (
+                          <><Save className="h-4 w-4 mr-1.5 animate-pulse" /> Sending…</>
+                        ) : (
+                          <><Save className="h-4 w-4 mr-1.5" /> Save & Send</>
+                        )}
                       </Button>
                       <Button onClick={handleCompleteConsultation}>
                         <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
