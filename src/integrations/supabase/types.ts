@@ -598,6 +598,7 @@ export type Database = {
           frequency: string | null
           hospital_id: string
           id: string
+          inventory_item_id: string | null
           issued_qty: number
           item_type: string
           lab_order_id: string | null
@@ -625,6 +626,7 @@ export type Database = {
           frequency?: string | null
           hospital_id: string
           id?: string
+          inventory_item_id?: string | null
           issued_qty?: number
           item_type: string
           lab_order_id?: string | null
@@ -652,6 +654,7 @@ export type Database = {
           frequency?: string | null
           hospital_id?: string
           id?: string
+          inventory_item_id?: string | null
           issued_qty?: number
           item_type?: string
           lab_order_id?: string | null
@@ -674,6 +677,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daycare_case_items_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
             referencedColumns: ["id"]
           },
           {
@@ -1917,6 +1927,7 @@ export type Database = {
           hospital_id: string
           hsn_code: string | null
           id: string
+          item_class: string
           manufacturer: string | null
           min_stock: number | null
           name: string
@@ -1941,6 +1952,7 @@ export type Database = {
           hospital_id: string
           hsn_code?: string | null
           id?: string
+          item_class?: string
           manufacturer?: string | null
           min_stock?: number | null
           name: string
@@ -1965,6 +1977,7 @@ export type Database = {
           hospital_id?: string
           hsn_code?: string | null
           id?: string
+          item_class?: string
           manufacturer?: string | null
           min_stock?: number | null
           name?: string
@@ -4460,6 +4473,16 @@ export type Database = {
         }
         Returns: Json
       }
+      daycare_issue_consumable: {
+        Args: {
+          _inventory_item_id: string
+          _name?: string
+          _qty: number
+          _session_id: string
+          _unit_price?: number
+        }
+        Returns: Json
+      }
       daycare_issue_medicine: {
         Args: {
           _medicine_id: string
@@ -4468,6 +4491,10 @@ export type Database = {
           _session_id: string
           _unit_price?: number
         }
+        Returns: Json
+      }
+      daycare_return_consumable: {
+        Args: { _case_item_id: string; _condition?: string }
         Returns: Json
       }
       daycare_return_medicine: {

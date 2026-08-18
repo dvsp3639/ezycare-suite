@@ -177,12 +177,25 @@ const DayCareCase = () => {
         .filter((t) => !addedLabNames.has((t.name || "").toLowerCase()))
         .map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0, category: t.category } as any));
     }
-    if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
+    if (addType === "Consumable") {
+      list = (inventory as any[])
+        .filter((i) => (i.itemClass ?? "Consumable") !== "Medicine" && (Number(i.stock) || 0) > 0)
+        .map((i) => ({
+          id: i.id,
+          name: i.name,
+          price: Number(i.sellingPrice ?? i.unitPrice) || 0,
+          stock: Number(i.stock) || 0,
+        } as any));
+    }
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
   }, [addType, search, treatments, medicineOptions, addedMedicineIds, addedLabNames, labTests, inventory]);
 
-  const selectedStock = addType === "Medicine" && selected?.id
-    ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
+  const selectedStock = selected?.id
+    ? addType === "Medicine"
+      ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
+      : addType === "Consumable"
+        ? Number((inventory as any[]).find((i) => i.id === selected.id)?.stock ?? 0)
+        : null
     : null;
 
   // Quick-pick chips: most common treatments, shown before the user types anything.
@@ -261,6 +274,33 @@ const DayCareCase = () => {
       return;
     }
 
+    // Consumables run through the shared inventory stock engine (atomic deduction + billing).
+    if (addType === "Consumable" && selected.id) {
+      if (selectedStock !== null && qty > selectedStock) {
+        toast({ title: "Not enough stock", description: `Only ${selectedStock} unit(s) available.`, variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await daycareService.issueConsumable({
+          sessionId,
+          inventoryItemId: selected.id,
+          qty,
+          unitPrice: selected.price,
+        });
+        await refetchItems();
+        qc.invalidateQueries({ queryKey: ["inventory"] });
+        qc.invalidateQueries({ queryKey: ["daycare"] });
+        toast({ title: "Consumable used", description: `${qty} × ${selected.name} deducted from inventory` });
+        setAddType(null); setSelected(null); setSearch(""); setQty(1);
+      } catch (e: any) {
+        toast({ title: "Could not add consumable", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const lineTotal = qty * selected.price + gstAmount;
@@ -281,6 +321,21 @@ const DayCareCase = () => {
         for (const c of selected.consumables) {
           const cQty = (Number(c.qty) || 1) * qty;
           const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
+          if (c.inventoryItemId) {
+            // Linked to inventory → deduct stock through the shared engine.
+            try {
+              await daycareService.issueConsumable({
+                sessionId,
+                inventoryItemId: c.inventoryItemId,
+                qty: cQty,
+                unitPrice: cPrice,
+                name: c.itemName,
+              });
+              continue;
+            } catch (err: any) {
+              toast({ title: `Stock not deducted for ${c.itemName}`, description: err.message, variant: "destructive" });
+            }
+          }
           await daycareService.addCaseItem({
             session_id: sessionId,
             hospital_id: hospitalId,
@@ -296,6 +351,7 @@ const DayCareCase = () => {
       }
 
       await refetchItems();
+      qc.invalidateQueries({ queryKey: ["inventory"] });
       setAddType(null);
       setSelected(null);
       setSearch("");
@@ -318,6 +374,12 @@ const DayCareCase = () => {
         await daycareService.removeLabTest(item.id, item.labOrderId);
         await Promise.all([refetchItems(), refetchLabs()]);
         qc.invalidateQueries({ queryKey: ["diagnostics"] });
+        return;
+      }
+      if (item.itemType === "consumable" && (item.inventoryItemId || item.refId)) {
+        await daycareService.returnConsumable(item.id, "usable");
+        await refetchItems();
+        qc.invalidateQueries({ queryKey: ["inventory"] });
         return;
       }
       await daycareService.deleteCaseItem(item.id);
