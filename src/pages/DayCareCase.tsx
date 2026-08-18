@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Plus, Trash2, Receipt, CheckCircle, Stethoscope, User, Phone, Clock, IndianRupee,
-  RotateCcw, Repeat, History,
+  RotateCcw, Repeat, History, FlaskConical, FileText,
 } from "lucide-react";
 import { daycareService } from "@/modules/daycare/services";
 import { useDayCareTreatments } from "@/modules/daycare/hooks";
@@ -80,6 +80,7 @@ const DayCareCase = () => {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { roles } = useAuth();
+  const { profile } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
 
   const { data: session } = useQuery({
@@ -97,6 +98,12 @@ const DayCareCase = () => {
     queryFn: () => daycareService.getMedicineTxns(sessionId),
     enabled: !!sessionId,
   });
+  const { data: labOrders = [], refetch: refetchLabs } = useQuery({
+    queryKey: ["daycare", "lab-orders", sessionId],
+    queryFn: () => daycareService.getSessionLabOrders(sessionId),
+    enabled: !!sessionId,
+    refetchInterval: 30000,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -111,6 +118,16 @@ const DayCareCase = () => {
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [busy, setBusy] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
+  const [reportOrder, setReportOrder] = useState<any | null>(null);
+
+  const labOrderById = useMemo(
+    () => new Map((labOrders as any[]).map((o) => [o.id, o])),
+    [labOrders],
+  );
+  const addedLabNames = useMemo(
+    () => new Set((labOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
+    [labOrders],
+  );
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
@@ -153,10 +170,14 @@ const DayCareCase = () => {
         .filter((m) => m.stock > 0 && !addedMedicineIds.has(m.id))
         .map((m) => ({ id: m.id, name: m.name, price: m.price, stock: m.stock } as any));
     }
-    if (addType === "Lab") list = (labTests as any[]).map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0 }));
+    if (addType === "Lab") {
+      list = (labTests as any[])
+        .filter((t) => !addedLabNames.has((t.name || "").toLowerCase()))
+        .map((t) => ({ id: t.id, name: t.name, price: Number(t.price) || 0, category: t.category } as any));
+    }
     if (addType === "Consumable") list = (inventory as any[]).map((i) => ({ id: i.id, name: i.name, price: Number(i.selling_price ?? i.unit_price) || 0 }));
     return list.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 30);
-  }, [addType, search, treatments, medicineOptions, addedMedicineIds, labTests, inventory]);
+  }, [addType, search, treatments, medicineOptions, addedMedicineIds, addedLabNames, labTests, inventory]);
 
   const selectedStock = addType === "Medicine" && selected?.id
     ? medicineOptions.find((m) => m.id === selected.id)?.stock ?? 0
@@ -210,6 +231,34 @@ const DayCareCase = () => {
       return;
     }
 
+    // Lab tests create a linked Diagnostics order (paper request → "Manual Entry – Day Care").
+    if (addType === "Lab") {
+      if (addedLabNames.has(selected.name.trim().toLowerCase())) {
+        toast({ title: "Already ordered", description: `${selected.name} is already ordered for this case.`, variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await daycareService.addLabTest({
+          sessionId,
+          hospitalId,
+          session,
+          test: { id: selected.id || null, name: selected.name.trim(), price: selected.price, category: (selected as any).category },
+          orderedBy: session.doctorName || "Day Care",
+          orderSource: `Manual Entry – Day Care · ${profile?.full_name || "Lab technician"}`,
+        });
+        await Promise.all([refetchItems(), refetchLabs()]);
+        qc.invalidateQueries({ queryKey: ["diagnostics"] });
+        toast({ title: "Lab order created", description: `${selected.name} sent to Diagnostics` });
+        setAddType(null); setSelected(null); setSearch(""); setQty(1);
+      } catch (e: any) {
+        toast({ title: "Could not order test", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
     setBusy(true);
     try {
       const lineTotal = qty * selected.price + gstAmount;
@@ -256,9 +305,20 @@ const DayCareCase = () => {
     }
   };
 
-  const removeItem = async (id: string) => {
+  const removeItem = async (item: any) => {
     try {
-      await daycareService.deleteCaseItem(id);
+      if (item.itemType === "investigation" && item.labOrderId) {
+        const order = labOrderById.get(item.labOrderId);
+        if (order && order.status !== "Ordered") {
+          toast({ title: "Cannot remove", description: "The lab has already started this test.", variant: "destructive" });
+          return;
+        }
+        await daycareService.removeLabTest(item.id, item.labOrderId);
+        await Promise.all([refetchItems(), refetchLabs()]);
+        qc.invalidateQueries({ queryKey: ["diagnostics"] });
+        return;
+      }
+      await daycareService.deleteCaseItem(item.id);
       await refetchItems();
     } catch (e: any) {
       toast({ title: "Could not remove item", description: e.message, variant: "destructive" });
