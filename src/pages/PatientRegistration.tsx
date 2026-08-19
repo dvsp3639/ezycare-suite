@@ -164,38 +164,50 @@ const PatientRegistration = () => {
   const todayStr = istDateStr();
   const { data: rawAppointments } = useAppointments(opdDate || todayStr);
 
-  // Debounced partial name search: dropdown appears after 3+ letters
+  // Unified search: name (>=3 chars, non-digit) or mobile (10 digits)
   useEffect(() => {
-    const q = searchName.trim();
+    const q = searchQuery.trim();
+    if (!q) {
+      setNameResults(null);
+      setSearchResults(null);
+      return;
+    }
+    const digitsOnly = /^\d+$/.test(q);
+    if (digitsOnly) {
+      setNameResults(null);
+      if (q.length >= 10) {
+        handleMobileSearch(q);
+      }
+      return;
+    }
     if (q.length < 3) {
       setNameResults(null);
       return;
     }
-    setNameSearching(true);
+    setSearching(true);
     const timer = setTimeout(async () => {
       try {
         const found = await patientService.search(q);
         const uiPatients: UIPatient[] = found.map((p) => snakeToCamel(p) as UIPatient);
         setNameResults(uiPatients);
       } catch (err: any) {
-        toast.error(err.message || "Error searching patients by name");
+        toast.error(err.message || "Error searching patients");
       } finally {
-        setNameSearching(false);
+        setSearching(false);
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchName]);
+  }, [searchQuery]);
 
-  const handleSearch = async () => {
-    if (searchMobile.length < 10) {
+  const handleMobileSearch = async (mobile: string) => {
+    if (mobile.length < 10) {
       toast.error("Enter a valid 10-digit mobile number");
       return;
     }
     setSearching(true);
-    setSearchName("");
     setNameResults(null);
     try {
-      const found = await patientService.getByMobile(searchMobile);
+      const found = await patientService.getByMobile(mobile);
       const uiPatients: UIPatient[] = found.map((p) => snakeToCamel(p) as UIPatient);
       setSearchResults(uiPatients);
       setSelectedPatient(null);
@@ -203,7 +215,7 @@ const PatientRegistration = () => {
       setShowOPD(false);
       setShowAddNew(false);
       if (uiPatients.length === 0) {
-        setForm({ ...emptyForm, mobile: searchMobile });
+        setForm({ ...emptyForm, mobile });
       }
     } catch (err: any) {
       toast.error(err.message || "Error searching patients");
