@@ -165,6 +165,28 @@ const PatientRegistration = () => {
   const todayStr = istDateStr();
   const { data: rawAppointments } = useAppointments(opdDate || todayStr);
 
+  // Debounced partial name search: dropdown appears after 3+ letters
+  useEffect(() => {
+    const q = searchName.trim();
+    if (q.length < 3) {
+      setNameResults(null);
+      return;
+    }
+    setNameSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const found = await patientService.search(q);
+        const uiPatients: UIPatient[] = found.map((p) => snakeToCamel(p) as UIPatient);
+        setNameResults(uiPatients);
+      } catch (err: any) {
+        toast.error(err.message || "Error searching patients by name");
+      } finally {
+        setNameSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchName]);
+
   const handleSearch = async () => {
     if (searchMobile.length < 10) {
       toast.error("Enter a valid 10-digit mobile number");
