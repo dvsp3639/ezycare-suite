@@ -516,27 +516,97 @@ const PatientRegistration = () => {
         </div>
       )}
 
-      {/* Mobile Search */}
+      {/* Patient Search */}
       <div className="bg-card rounded-xl border border-border p-5 mb-6">
-        <Label className="text-sm font-medium text-foreground mb-2 block">Search by Mobile Number</Label>
-        <div className="flex gap-3">
-          <Input
-            value={searchMobile}
-            onChange={(e) => setSearchMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
-            placeholder="Enter 10-digit mobile number"
-            className="h-11 max-w-xs font-mono"
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-          />
-          <Button onClick={handleSearch} className="h-11" disabled={searching}>
-            {searching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-            Search
-          </Button>
-          {(selectedPatient || form.name) && (
-            <Button variant="outline" onClick={resetForm} className="h-11">
-              <X className="mr-2 h-4 w-4" />
-              Clear
-            </Button>
-          )}
+        <Label className="text-sm font-medium text-foreground mb-2 block">Search Patient</Label>
+        <div className="flex flex-col md:flex-row gap-3">
+          {/* Name search with live dropdown */}
+          <div className="relative flex-1 max-w-xs">
+            <Input
+              value={searchName}
+              onChange={(e) => {
+                setSearchName(e.target.value);
+                setSearchResults(null);
+                setSelectedPatient(null);
+                setIsRegistered(false);
+                setShowOPD(false);
+              }}
+              placeholder="Search by name (min 3 letters)"
+              className="h-11 pr-8"
+              disabled={searchMobile.length > 0}
+            />
+            {nameSearching && <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-muted-foreground" />}
+            {searchName && !nameSearching && (
+              <button
+                type="button"
+                onClick={() => { setSearchName(""); setNameResults(null); }}
+                className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+
+            {/* Name search dropdown */}
+            {nameResults !== null && nameResults.length > 0 && (
+              <div className="absolute z-10 mt-1 w-full bg-card border border-border rounded-lg shadow-lg max-h-60 overflow-auto">
+                {nameResults.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      selectPatient(p);
+                      setSearchName("");
+                      setNameResults(null);
+                    }}
+                    className="w-full text-left px-4 py-3 hover:bg-accent border-b border-border last:border-0 flex flex-col transition-colors"
+                  >
+                    <span className="font-medium text-foreground">{p.name}</span>
+                    <span className="text-xs text-muted-foreground">{p.mobile} · {p.registrationNumber}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {nameResults !== null && nameResults.length === 0 && searchName.trim().length >= 3 && (
+              <div className="absolute z-10 mt-1 w-full bg-card border border-border rounded-lg shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAddNewPatient(searchName.trim());
+                    setSearchName("");
+                    setNameResults(null);
+                  }}
+                  className="w-full text-left px-4 py-3 hover:bg-accent text-sm text-foreground flex items-center gap-2"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Register new patient: {searchName.trim()}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile search */}
+          <div className="flex gap-3">
+            <Input
+              value={searchMobile}
+              onChange={(e) => setSearchMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              placeholder="Or search by mobile"
+              className="h-11 max-w-xs font-mono"
+              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+              disabled={searchName.length > 0}
+            />
+            {searchName.length === 0 && (
+              <Button onClick={handleSearch} className="h-11" disabled={searching || searchMobile.length < 10}>
+                {searching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                Search
+              </Button>
+            )}
+            {(selectedPatient || form.name || searchName || searchMobile) && (
+              <Button variant="outline" onClick={resetForm} className="h-11">
+                <X className="mr-2 h-4 w-4" />
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
