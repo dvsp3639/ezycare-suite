@@ -11,6 +11,7 @@ import { loadLabReportConfig } from "@/lib/labReportConfig";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { istDisplayDateTime } from "@/lib/datetime";
 import { useToast } from "@/hooks/use-toast";
+import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -242,6 +243,22 @@ export const LabReportViewerDialog = ({
         </DialogHeader>
 
         <div className="flex-1 overflow-auto bg-muted/30">
+          {order && (
+            <div className="p-3 pb-0">
+              <PatientDetailsBar
+                compact
+                name={order.patientName}
+                regNo={order.patientRegNo}
+                age={order.patientAge}
+                gender={order.patientGender}
+                mobile={order.patientMobile}
+                doctor={order.orderedBy}
+                status={order.status}
+                source={order.patientSource || "Day Care"}
+                extra={[{ label: "Sample ID", value: order.sampleId }, { label: "Sample Type", value: order.sampleType }]}
+              />
+            </div>
+          )}
           {loading ? (
             <div className="h-full grid place-items-center text-sm text-muted-foreground">Loading report...</div>
           ) : preview ? (

@@ -234,7 +234,7 @@ const Pharmacy = () => {
     setSelectedPatient(
       patient ?? {
         id: order.patientId || order.id, registrationNumber: order.registrationNumber, name: order.patientName,
-        mobile: order.mobile || "", gender: "Male", age: 0, lastVisit: "", totalVisits: 0,
+        mobile: order.mobile || "", gender: order.gender || "", age: order.age ?? null, lastVisit: "", totalVisits: 0,
         doctor: order.doctorName, diagnosis: order.diagnosis, visitHistory: [],
       } as ClinicPatient,
     );
@@ -594,13 +594,14 @@ const Pharmacy = () => {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
               {[
-                { label: "Reg No", value: selectedPatient.registrationNumber },
-                { label: "Name", value: selectedPatient.name },
-                { label: "Age", value: `${selectedPatient.age} yrs` },
-                { label: "Gender", value: selectedPatient.gender },
+                { label: "Name", value: selectedPatient.name || "—" },
+                { label: "Reg. No.", value: selectedPatient.registrationNumber || "—" },
+                { label: "Age", value: selectedPatient.age ? `${selectedPatient.age} yrs` : "—" },
+                { label: "Gender", value: selectedPatient.gender || "—" },
+                { label: "Mobile", value: selectedPatient.mobile || "—" },
+                { label: "Doctor", value: activeRxOrder?.doctorName || selectedPatient.doctor || "—" },
+                { label: "Case Status", value: activeRxOrder ? activeRxOrder.status : "Counter Sale" },
                 { label: "Issue Date", value: format(new Date(), "dd/MM/yyyy") },
-                { label: "Mobile", value: selectedPatient.mobile },
-                { label: "Doctor", value: selectedPatient.doctor },
               ].map((f) => (
                 <div key={f.label}>
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">{f.label}</p>

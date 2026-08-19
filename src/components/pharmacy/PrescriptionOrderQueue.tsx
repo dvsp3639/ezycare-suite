@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ClipboardList, RefreshCw, Stethoscope, PackageCheck, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import {
   prescriptionOrderService,
   type PrescriptionOrder,
@@ -64,13 +65,16 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                 activeOrderId === o.id ? "border-primary bg-primary/5" : "border-border",
               )}
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground truncate">
                   {o.patientName} <span className="text-muted-foreground font-normal">· {o.registrationNumber}</span>
                 </p>
-                <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                  <Stethoscope className="h-3 w-3" /> {o.doctorName || "—"} ·{" "}
-                  {o.prescribedAt ? format(new Date(o.prescribedAt), "dd/MM/yyyy HH:mm") : "—"} · {o.items.length} medicine(s)
+                <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span>{o.age != null ? `${o.age} yrs` : "—"} · {o.gender || "—"}</span>
+                  <span>· {o.mobile || "—"}</span>
+                  <span className="flex items-center gap-1">· <Stethoscope className="h-3 w-3" /> {o.doctorName || "—"}</span>
+                  <span>· {o.prescribedAt ? format(new Date(o.prescribedAt), "dd/MM/yyyy HH:mm") : "—"}</span>
+                  <span>· {o.items.length} medicine(s)</span>
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -94,12 +98,20 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
           </DialogHeader>
           {preview && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                <p><strong className="text-foreground">Doctor:</strong> {preview.doctorName || "—"}</p>
-                <p><strong className="text-foreground">Prescribed:</strong> {preview.prescribedAt ? format(new Date(preview.prescribedAt), "dd/MM/yyyy HH:mm") : "—"}</p>
-                <p><strong className="text-foreground">Diagnosis:</strong> {preview.diagnosis || "—"}</p>
-                <p><strong className="text-foreground">Status:</strong> {preview.status}</p>
-              </div>
+              <PatientDetailsBar
+                compact
+                name={preview.patientName}
+                regNo={preview.registrationNumber}
+                age={preview.age}
+                gender={preview.gender}
+                mobile={preview.mobile}
+                doctor={preview.doctorName}
+                status={preview.status}
+                extra={[
+                  { label: "Prescribed", value: preview.prescribedAt ? format(new Date(preview.prescribedAt), "dd/MM/yyyy HH:mm") : "" },
+                  { label: "Diagnosis", value: preview.diagnosis },
+                ]}
+              />
               <Table>
                 <TableHeader>
                   <TableRow>
