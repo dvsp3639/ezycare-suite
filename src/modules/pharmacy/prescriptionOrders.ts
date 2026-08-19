@@ -20,6 +20,8 @@ export interface PrescriptionOrder {
   patientName: string;
   registrationNumber: string;
   mobile: string;
+  age: number | null;
+  gender: string;
   doctorName: string;
   diagnosis: string;
   status: PrescriptionOrderStatus;
@@ -58,6 +60,8 @@ function mapOrder(row: any): PrescriptionOrder {
     patientName: row.patient_name || "",
     registrationNumber: row.registration_number || "",
     mobile: row.mobile || "",
+    age: row.__age ?? null,
+    gender: row.__gender || "",
     doctorName: row.doctor_name || "",
     diagnosis: row.diagnosis || "",
     status: (row.status || "Pending") as PrescriptionOrderStatus,
@@ -121,7 +125,22 @@ export const prescriptionOrderService = {
       .order("prescribed_at", { ascending: false })
       .limit(100);
     if (error) throw error;
-    return (data || []).map(mapOrder);
+    const rows = data || [];
+    // Enrich with age / gender straight from the patient master so Pharmacy shows
+    // the same complete details as Day Care and Diagnostics.
+    const regNos = Array.from(new Set(rows.map((r: any) => r.registration_number).filter(Boolean)));
+    let byReg = new Map<string, any>();
+    if (regNos.length) {
+      const { data: patients } = await (supabase as any)
+        .from("patients")
+        .select("registration_number, age, gender, mobile")
+        .in("registration_number", regNos);
+      byReg = new Map((patients || []).map((p: any) => [p.registration_number, p]));
+    }
+    return rows.map((r: any) => {
+      const p = byReg.get(r.registration_number);
+      return mapOrder({ ...r, __age: p?.age ?? null, __gender: p?.gender || "", mobile: r.mobile || p?.mobile || "" });
+    });
   },
 
   /** Marks the order dispensed+completed exactly once (guards duplicate stock deduction). */
