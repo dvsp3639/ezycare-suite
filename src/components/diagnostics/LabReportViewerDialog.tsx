@@ -173,7 +173,6 @@ export const LabReportViewerDialog = ({
             collectedBy: order.collectedBy || undefined,
             collectionLocation: (hospitalProfile as any)?.name,
             patientSource: order.patientSource || "Day Care",
-            referringDoctor: order.orderedBy || "",
             reportId: order.reportId || order.sampleId || undefined,
             orderedBy: order.orderedBy || "",
             priority: order.priority || "Routine",
