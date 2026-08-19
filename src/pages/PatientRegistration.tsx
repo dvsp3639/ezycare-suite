@@ -545,7 +545,7 @@ const PatientRegistration = () => {
             <p className="text-sm font-medium text-foreground">
               {searchResults.length} patient(s) found
             </p>
-            <Button variant="outline" size="sm" onClick={handleAddNewPatient}>
+            <Button variant="outline" size="sm" onClick={() => handleAddNewPatient()}>
               <UserPlus className="mr-2 h-4 w-4" />
               Add New Patient
             </Button>
