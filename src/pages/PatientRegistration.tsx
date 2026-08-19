@@ -246,13 +246,13 @@ const PatientRegistration = () => {
     }
   };
 
-  const handleAddNewPatient = () => {
+  const handleAddNewPatient = (prefillName = "") => {
     setShowAddNew(true);
     setSelectedPatient(null);
     setIsRegistered(false);
     setEditMode(false);
     setRegistrationNumber("");
-    setForm({ ...emptyForm, mobile: searchMobile });
+    setForm({ ...emptyForm, mobile: searchMobile, name: prefillName });
   };
 
   const updateField = (key: string, value: string) => {
