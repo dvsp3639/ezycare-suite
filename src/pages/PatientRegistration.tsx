@@ -262,7 +262,7 @@ const PatientRegistration = () => {
     setIsRegistered(false);
     setEditMode(false);
     setRegistrationNumber("");
-    setForm({ ...emptyForm, mobile: searchMobile, name: prefillName });
+    setForm({ ...emptyForm, mobile: /^\d+$/.test(searchQuery) ? searchQuery : "", name: prefillName });
   };
 
   const updateField = (key: string, value: string) => {
