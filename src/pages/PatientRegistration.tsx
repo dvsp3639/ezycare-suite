@@ -90,7 +90,6 @@ const PatientRegistration = () => {
   const [registrationNumber, setRegistrationNumber] = useState("");
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [showAddNew, setShowAddNew] = useState(false);
-  const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [updating, setUpdating] = useState(false);
