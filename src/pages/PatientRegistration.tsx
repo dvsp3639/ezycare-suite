@@ -193,6 +193,8 @@ const PatientRegistration = () => {
       return;
     }
     setSearching(true);
+    setSearchName("");
+    setNameResults(null);
     try {
       const found = await patientService.getByMobile(searchMobile);
       const uiPatients: UIPatient[] = found.map((p) => snakeToCamel(p) as UIPatient);
