@@ -408,6 +408,8 @@ const PatientRegistration = () => {
     setRegistrationNumber("");
     setSearchMobile("");
     setSearchResults(null);
+    setSearchName("");
+    setNameResults(null);
     setShowOPD(false);
     setShowAddNew(false);
     setHistory(null);
