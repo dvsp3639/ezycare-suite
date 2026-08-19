@@ -79,11 +79,10 @@ const emptyForm = {
 };
 
 const PatientRegistration = () => {
-  const [searchMobile, setSearchMobile] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UIPatient[] | null>(null);
-  const [searchName, setSearchName] = useState("");
   const [nameResults, setNameResults] = useState<UIPatient[] | null>(null);
-  const [nameSearching, setNameSearching] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const { data: hospitalProfile } = useHospitalProfile();
   const [selectedPatient, setSelectedPatient] = useState<UIPatient | null>(null);
