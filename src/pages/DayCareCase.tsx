@@ -504,20 +504,33 @@ const DayCareCase = () => {
       {/* Patient / doctor / status */}
       <Card>
         <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold text-foreground">{session.patientName}</h1>
               <Badge variant="outline" className="text-xs">{session.registrationNumber}</Badge>
               <Badge className="text-xs">{session.status}</Badge>
+              <Badge variant="secondary" className="text-xs">Day Care</Badge>
               {bill && <Badge variant="outline" className="text-xs">{bill.paymentStatus}</Badge>}
             </div>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-              <span className="flex items-center gap-1"><User className="h-3 w-3" />{session.age || "—"}y / {session.gender || "—"}</span>
-              <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{session.mobile || "—"}</span>
-              <span className="flex items-center gap-1"><Stethoscope className="h-3 w-3" />{session.doctorName || "—"}</span>
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{session.admissionTime || "—"}</span>
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-2">
+              {[
+                { label: "Reg. No.", value: session.registrationNumber || "—" },
+                { label: "Age", value: session.age ? `${session.age} yrs` : "—" },
+                { label: "Gender", value: session.gender || "—" },
+                { label: "Mobile", value: session.mobile || "—" },
+                { label: "Doctor", value: session.doctorName || "—" },
+                { label: "Case Status", value: session.status || "—" },
+              ].map((f) => (
+                <div key={f.label} className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{f.label}</p>
+                  <p className="text-sm font-medium text-foreground truncate">{f.value}</p>
+                </div>
+              ))}
             </div>
-            {session.diagnosis && <p className="text-xs text-muted-foreground">Dx: {session.diagnosis}</p>}
+            <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap pt-1">
+              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{session.admissionTime || "—"}</span>
+              {session.diagnosis && <span>Dx: {session.diagnosis}</span>}
+            </div>
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Case total</p>
