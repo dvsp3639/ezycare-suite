@@ -22,13 +22,15 @@ import { useInventoryItems } from "@/modules/inventory/hooks";
 import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
-import { DayCareMedicinePicker } from "@/components/daycare/DayCareMedicinePicker";
+import { DayCareItemPicker, type StockItemOption } from "@/components/daycare/DayCareItemPicker";
+import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
 import type { DayCareBillDoc } from "@/lib/daycareBill";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
 type ItemType = "Treatment" | "Medicine" | "Lab" | "Consumable";
+type AddMode = ItemType | "Item";
 
 const typeColor: Record<ItemType, string> = {
   Treatment: "bg-info/10 text-info border-info/30",
@@ -114,7 +116,7 @@ const DayCareCase = () => {
   const { data: labTests = [] } = useLabTestCatalog();
   const { data: inventory = [] } = useInventoryItems();
 
-  const [addType, setAddType] = useState<ItemType | null>(null);
+  const [addType, setAddType] = useState<AddMode | null>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<{ id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] } | null>(null);
   const [qty, setQty] = useState(1);
@@ -185,6 +187,40 @@ const DayCareCase = () => {
     [items],
   );
 
+  /** Unified master-inventory list: medicines + consumables with live stock and expiry. */
+  const stockItems: StockItemOption[] = useMemo(() => {
+    const meds = (medicines as any[])
+      .filter((m) => m.isActive !== false)
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        type: "Medicine" as const,
+        price: Number(m.sellingPrice ?? m.mrp) || 0,
+        stock: Number(m.stock) || 0,
+        expiryDate: m.expiryDate ?? null,
+      }));
+    const cons = (inventory as any[])
+      .filter((i) => (i.itemClass ?? "Consumable") !== "Medicine")
+      .map((i) => ({
+        id: i.id,
+        name: i.name,
+        type: "Consumable" as const,
+        price: Number(i.sellingPrice ?? i.unitPrice) || 0,
+        stock: Number(i.stock) || 0,
+        expiryDate: i.expiryDate ?? null,
+      }));
+    return [...meds, ...cons];
+  }, [medicines, inventory]);
+
+  const addedStockItemIds = useMemo(
+    () => new Set(
+      items
+        .filter((i: any) => i.itemType === "medicine" || i.itemType === "consumable")
+        .map((i: any) => i.medicineId || i.inventoryItemId || i.refId),
+    ),
+    [items],
+  );
+
   const masterList = useMemo(() => {
     const q = search.trim().toLowerCase();
     let list: { id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] }[] = [];
@@ -239,7 +275,7 @@ const DayCareCase = () => {
 
   const gstAmount = selected?.gstPercent ? (qty * selected.price * selected.gstPercent) / 100 : 0;
 
-  const openAdd = (type: ItemType) => {
+  const openAdd = (type: AddMode) => {
     setAddType(type);
     setSearch("");
     setSelected(null);
