@@ -30,6 +30,10 @@ export interface PrescriptionItem {
   frequency: string;
   duration: string;
   instructions: string;
+  /** Optional pharmacy fields — quantity prescribed and the matched inventory medicine. */
+  quantity?: number;
+  medicineId?: string | null;
+  availableStock?: number | null;
 }
 
 export type LabCategory = string;
