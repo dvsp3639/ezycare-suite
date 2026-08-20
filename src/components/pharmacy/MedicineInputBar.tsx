@@ -17,6 +17,7 @@ export type MedicineLike = {
   unit?: string;
   batchNo?: string;
   mrp?: number;
+  expiryDate?: string | null;
 };
 
 interface Props {
@@ -89,6 +90,17 @@ async function blobToBase64(blob: Blob): Promise<string> {
 /* ---------------- component ---------------- */
 
 const QUICK_QTYS = [5, 10, 15, 20];
+
+/** Pharmacist-only batch expiry helper (dd/mm/yyyy + status). */
+function expiryInfo(raw?: string | null) {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return null;
+  const label = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  const days = Math.floor((d.getTime() - Date.now()) / 86400000);
+  const status: "expired" | "near" | "ok" = days < 0 ? "expired" : days <= 90 ? "near" : "ok";
+  return { label, days, status };
+}
 
 export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const { aiEnabled } = useHospitalConfig();
