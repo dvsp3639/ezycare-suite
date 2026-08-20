@@ -238,6 +238,8 @@ const ClinicManagement = () => {
   const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<QueueEntry | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [completeConfirmOpen, setCompleteConfirmOpen] = useState(false);
+
   // Consultations already opened once in this session — reopening skips the confirmation prompt
   const [openedConsults, setOpenedConsults] = useState<Set<string>>(new Set());
   const [nurseVitals, setNurseVitals] = useState<Vitals>(emptyVitals());
