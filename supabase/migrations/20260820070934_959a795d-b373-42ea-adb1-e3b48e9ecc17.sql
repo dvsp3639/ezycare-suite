@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.daycare_send_medicines_to_pharmacy(uuid, jsonb) FROM anon;
