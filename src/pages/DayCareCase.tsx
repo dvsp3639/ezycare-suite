@@ -110,6 +110,15 @@ const DayCareCase = () => {
     refetchInterval: 15000,
     refetchOnWindowFocus: true,
   });
+  // Medicines for this case are billed and paid at the Pharmacy counter (kept
+  // separate from the Day Care bill so revenue is never counted twice).
+  const { data: rxOrders = [], refetch: refetchRx } = useQuery({
+    queryKey: ["daycare", "pharmacy-orders", sessionId],
+    queryFn: () => daycareService.getSessionPharmacyOrders(sessionId),
+    enabled: !!sessionId,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -578,7 +587,7 @@ const DayCareCase = () => {
           items={stockItems}
           addedItemIds={addedStockItemIds as Set<string>}
           onDone={async () => {
-            await Promise.all([refetchItems(), refetchTxns()]);
+            await Promise.all([refetchItems(), refetchTxns(), refetchRx()]);
             qc.invalidateQueries({ queryKey: ["pharmacy"] });
             qc.invalidateQueries({ queryKey: ["inventory"] });
             qc.invalidateQueries({ queryKey: ["daycare"] });
