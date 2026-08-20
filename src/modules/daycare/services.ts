@@ -368,15 +368,6 @@ export const daycareService = {
     })) as any[];
   },
 
-  async getMedicineTxnsLegacy(sessionId: string): Promise<any[]> {
-    const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
-      .select("*")
-      .eq("session_id", sessionId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return snakeToCamel(data || []) as any[];
-  },
-
   /** Recent + frequently used medicines for this hospital (RLS scopes rows automatically). */
   async getMedicineUsageStats(): Promise<{ recent: { id: string; name: string }[]; frequent: { id: string; name: string; count: number }[] }> {
     const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)
