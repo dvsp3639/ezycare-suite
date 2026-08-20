@@ -315,6 +315,12 @@ const Pharmacy = () => {
 
   const addMedicineWithQty = (med: Medicine, qty: number) => {
     const existing = orderItems.find((i) => i.medicineId === med.id);
+    const stock = med.stock ?? 0;
+    const current = existing?.quantity || 0;
+    if (current + qty > stock) {
+      toast.error(`Only ${Math.max(0, stock - current)} available for ${med.name} (stock ${stock})`);
+      return;
+    }
     if (existing) {
       setOrderItems((prev) =>
         prev.map((i) =>
