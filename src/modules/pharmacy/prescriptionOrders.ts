@@ -16,6 +16,8 @@ export interface PrescriptionOrderItem {
 export interface PrescriptionOrder {
   id: string;
   appointmentId: string | null;
+  daycareSessionId: string | null;
+  source: string;
   patientId: string | null;
   patientName: string;
   registrationNumber: string;
@@ -56,6 +58,8 @@ function mapOrder(row: any): PrescriptionOrder {
   return {
     id: row.id,
     appointmentId: row.appointment_id,
+    daycareSessionId: row.daycare_session_id ?? null,
+    source: row.source || (row.daycare_session_id ? "Day Care" : "OPD"),
     patientId: row.patient_id,
     patientName: row.patient_name || "",
     registrationNumber: row.registration_number || "",

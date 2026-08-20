@@ -110,6 +110,15 @@ const DayCareCase = () => {
     refetchInterval: 15000,
     refetchOnWindowFocus: true,
   });
+  // Medicines for this case are billed and paid at the Pharmacy counter (kept
+  // separate from the Day Care bill so revenue is never counted twice).
+  const { data: rxOrders = [], refetch: refetchRx } = useQuery({
+    queryKey: ["daycare", "pharmacy-orders", sessionId],
+    queryFn: () => daycareService.getSessionPharmacyOrders(sessionId),
+    enabled: !!sessionId,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+  });
 
   const { data: treatments = [] } = useDayCareTreatments();
   const { data: medicines = [] } = useMedicines();
@@ -578,7 +587,7 @@ const DayCareCase = () => {
           items={stockItems}
           addedItemIds={addedStockItemIds as Set<string>}
           onDone={async () => {
-            await Promise.all([refetchItems(), refetchTxns()]);
+            await Promise.all([refetchItems(), refetchTxns(), refetchRx()]);
             qc.invalidateQueries({ queryKey: ["pharmacy"] });
             qc.invalidateQueries({ queryKey: ["inventory"] });
             qc.invalidateQueries({ queryKey: ["daycare"] });
@@ -823,6 +832,53 @@ const DayCareCase = () => {
       )}
 
       <LabReportViewerDialog order={reportOrder} onClose={() => setReportOrder(null)} />
+
+      {/* Medicines — billed and paid at the Pharmacy counter */}
+      {rxOrders.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Receipt className="h-4 w-4" />Pharmacy medicines
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {(rxOrders as any[]).map((o) => (
+              <div key={o.id} className="rounded-md border border-border p-3">
+                <div className="flex flex-wrap items-center gap-2 mb-2">
+                  <Badge variant="outline" className="text-[10px]">{o.status}</Badge>
+                  <Badge variant="outline" className="text-[10px]">
+                    {o.bill?.paymentStatus === "Paid" ? "Paid at pharmacy" : "Payment pending at pharmacy"}
+                  </Badge>
+                  {o.bill?.invoiceNo && <span className="text-[11px] text-muted-foreground">Invoice {o.bill.invoiceNo}</span>}
+                  {o.bill?.netAmount != null && (
+                    <span className="text-[11px] text-muted-foreground">₹{Number(o.bill.netAmount).toLocaleString()} · {o.bill.paymentMode}</span>
+                  )}
+                </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Medicine</TableHead>
+                      <TableHead className="text-right">Qty</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(o.items || []).map((it: any) => (
+                      <TableRow key={it.id}>
+                        <TableCell className="text-xs font-medium">{it.medicineName}</TableCell>
+                        <TableCell className="text-xs text-right">{Number(it.quantity)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ))}
+            <p className="text-[11px] text-muted-foreground">
+              Medicines are billed at the Pharmacy counter and are not part of this Day Care bill. Stock is deducted
+              only after the pharmacy collects payment and dispenses.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {medTxns.length > 0 && (
         <Card>

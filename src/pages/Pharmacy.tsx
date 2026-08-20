@@ -75,7 +75,9 @@ const Pharmacy = () => {
   const [orderItems, setOrderItems] = useState<PharmacyOrderItem[]>([]);
   const [medicineSearch, setMedicineSearch] = useState("");
   const [showPayment, setShowPayment] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<"Cash" | "Credit" | "">("");
+  const [paymentMode, setPaymentMode] = useState<string>("");
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [splitLines, setSplitLines] = useState<{ mode: string; amount: number }[]>([]);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [directCustomer, setDirectCustomer] = useState({ name: "", mobile: "" });
@@ -136,6 +138,11 @@ const Pharmacy = () => {
   );
   const discountAmount = (subtotal * globalDiscount) / 100;
   const netAmount = subtotal + gstAmount - discountAmount;
+
+  const PAYMENT_MODES = ["Cash", "UPI", "Card"] as const;
+  const paidTotal = splitLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const splitBalance = Math.round((netAmount - paidTotal) * 100) / 100;
+  const paymentComplete = splitEnabled ? Math.abs(splitBalance) < 0.01 && splitLines.length > 0 : !!paymentMode;
 
   const isReturnFlow = issueType.includes("Return");
 
@@ -371,6 +378,8 @@ const Pharmacy = () => {
       toast.error("Add at least one medicine");
       return;
     }
+    if (!isReturn && !paymentMode) setPaymentMode("Cash");
+    if (splitEnabled && splitLines.length === 0) setSplitLines([{ mode: "Cash", amount: netAmount }]);
     setShowPayment(true);
   };
 
@@ -379,11 +388,19 @@ const Pharmacy = () => {
       toast.error("Please enter customer name");
       return;
     }
-    if ((isIP || isDirectSale) && !paymentMode) {
-      toast.error("Please select a payment mode");
+    if (!isReturn && !paymentComplete) {
+      toast.error(
+        splitEnabled
+          ? `Split payment must total ₹${netAmount.toFixed(2)} (balance ₹${splitBalance.toFixed(2)})`
+          : "Please select a payment mode",
+      );
       return;
     }
-    const finalPaymentMode = isIP || isDirectSale ? paymentMode : "Cash";
+    const finalPaymentMode = isReturn
+      ? "Cash"
+      : splitEnabled
+        ? `Split (${splitLines.map((l) => `${l.mode} ₹${Number(l.amount).toFixed(0)}`).join(" + ")})`
+        : paymentMode || "Cash";
     const customerName = isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || "";
     try {
       const created = await pharmacyService.completeSale(
@@ -395,6 +412,10 @@ const Pharmacy = () => {
           age: selectedPatient?.age || null, gender: selectedPatient?.gender || "", mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           total_amount: subtotal, discount: discountAmount, gst_amount: gstAmount, net_amount: netAmount,
           payment_mode: finalPaymentMode, status: "Completed",
+          daycare_session_id: activeRxOrder?.daycareSessionId || null,
+          payments: splitEnabled ? splitLines.map((l) => ({ mode: l.mode, amount: Number(l.amount) || 0 })) : [{ mode: finalPaymentMode, amount: netAmount }],
+          amount_paid: isReturn ? 0 : netAmount,
+          payment_status: isReturn ? "Refunded" : "Paid",
         } as any,
         orderItems.map((i) => ({
           medicine_id: i.medicineId || null, medicine_name: i.medicineName, batch_no: i.batchNo,
@@ -435,6 +456,8 @@ const Pharmacy = () => {
     setShowPayment(false);
     setOrderCompleted(false);
     setPaymentMode("");
+    setSplitEnabled(false);
+    setSplitLines([]);
     setSearchQuery("");
     setGlobalDiscount(0);
     setDirectCustomer({ name: "", mobile: "" });
@@ -834,48 +857,101 @@ const Pharmacy = () => {
                 </div>
 
                 {/* Payment Mode */}
-                {isIP || isDirectSale ? (
-                  <div>
-                    <Label className="text-sm mb-2 block">Payment Mode</Label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        onClick={() => setPaymentMode("Cash")}
-                        className={cn(
-                          "rounded-lg border-2 p-4 text-center transition-all",
-                          paymentMode === "Cash"
-                            ? "border-success bg-success/5 text-success"
-                            : "border-border hover:border-muted-foreground/40"
-                        )}
+                {!isReturn ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">Payment Mode</Label>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs"
+                        onClick={() => {
+                          setSplitEnabled((v) => {
+                            const next = !v;
+                            if (next && splitLines.length === 0) setSplitLines([{ mode: "Cash", amount: netAmount }]);
+                            return next;
+                          });
+                        }}
                       >
-                        <Banknote className="h-5 w-5 mx-auto mb-1" />
-                        <p className="text-sm font-medium">Cash</p>
-                      </button>
-                      <button
-                        onClick={() => setPaymentMode("Credit")}
-                        className={cn(
-                          "rounded-lg border-2 p-4 text-center transition-all",
-                          paymentMode === "Credit"
-                            ? "border-info bg-info/5 text-info"
-                            : "border-border hover:border-muted-foreground/40"
-                        )}
-                      >
-                        <CreditCard className="h-5 w-5 mx-auto mb-1" />
-                        <p className="text-sm font-medium">Credit</p>
-                      </button>
+                        {splitEnabled ? "Single payment" : "Split payment"}
+                      </Button>
                     </div>
+
+                    {!splitEnabled ? (
+                      <div className="grid grid-cols-3 gap-3">
+                        {PAYMENT_MODES.map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setPaymentMode(m)}
+                            className={cn(
+                              "rounded-lg border-2 p-3 text-center transition-all",
+                              paymentMode === m
+                                ? "border-primary bg-primary/5 text-primary"
+                                : "border-border hover:border-muted-foreground/40",
+                            )}
+                          >
+                            {m === "Cash" ? <Banknote className="h-5 w-5 mx-auto mb-1" /> : <CreditCard className="h-5 w-5 mx-auto mb-1" />}
+                            <p className="text-sm font-medium">{m}</p>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {splitLines.map((l, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <Select
+                              value={l.mode}
+                              onValueChange={(v) => setSplitLines((p) => p.map((x, i) => (i === idx ? { ...x, mode: v } : x)))}
+                            >
+                              <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                            <Input
+                              type="number" min={0} step="0.01" className="h-9"
+                              value={l.amount}
+                              onChange={(e) => setSplitLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: Number(e.target.value) || 0 } : x)))}
+                            />
+                            <Button
+                              variant="ghost" size="icon" className="h-9 w-9 text-destructive"
+                              onClick={() => setSplitLines((p) => p.filter((_, i) => i !== idx))}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between">
+                          <Button
+                            variant="outline" size="sm"
+                            onClick={() => setSplitLines((p) => [...p, { mode: "UPI", amount: Math.max(0, splitBalance) }])}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Add mode
+                          </Button>
+                          <p className={cn("text-xs", Math.abs(splitBalance) < 0.01 ? "text-success" : "text-destructive")}>
+                            Paid ₹{paidTotal.toFixed(2)} · Balance ₹{splitBalance.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {activeRxOrder?.daycareSessionId && (
+                      <p className="text-xs text-muted-foreground">
+                        Linked Day Care case — this pharmacy bill is collected separately from the Day Care bill.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="bg-success/5 border border-success/20 rounded-lg p-3 flex items-center gap-2">
                     <Banknote className="h-4 w-4 text-success" />
-                    <span className="text-sm text-foreground">OP transactions are processed as <strong>Cash</strong></span>
+                    <span className="text-sm text-foreground">Refunds are processed as <strong>Cash</strong></span>
                   </div>
                 )}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setShowPayment(false)}>Cancel</Button>
-                <Button onClick={handleCompleteOrder} disabled={isIP && !paymentMode} className="gap-2">
+                <Button onClick={handleCompleteOrder} disabled={!isReturn && !paymentComplete} className="gap-2">
                   <CheckCircle2 className="h-4 w-4" />
-                  {isReturn ? "Process Refund" : "Complete Payment"}
+                  {isReturn ? "Process Refund" : "Collect Payment & Dispense"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -897,7 +973,9 @@ const Pharmacy = () => {
           </p>
           <div className="inline-block bg-muted/50 rounded-lg px-6 py-3 mb-6">
             <p className="text-2xl font-bold text-primary">₹{netAmount.toFixed(2)}</p>
-            <p className="text-xs text-muted-foreground">{isIP || isDirectSale ? paymentMode : "Cash"} · {orderItems.length} items</p>
+            <p className="text-xs text-muted-foreground">
+              {isReturn ? "Cash" : splitEnabled ? `Split — ${splitLines.map((l) => l.mode).join(" + ")}` : paymentMode || "Cash"} · {orderItems.length} items
+            </p>
           </div>
           <div className="flex items-center justify-center gap-3">
             <Button variant="outline" onClick={handlePrintReceipt} className="gap-2">

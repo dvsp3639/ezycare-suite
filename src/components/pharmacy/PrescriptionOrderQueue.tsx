@@ -43,7 +43,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold text-sm text-foreground">Doctor Prescription Orders</h2>
+          <h2 className="font-semibold text-sm text-foreground">Prescription &amp; Day Care Orders</h2>
           <Badge variant="secondary" className="text-[10px]">{orders.length} pending</Badge>
         </div>
         <Button size="sm" variant="ghost" onClick={load} disabled={loading}>
@@ -68,6 +68,9 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground truncate">
                   {o.patientName} <span className="text-muted-foreground font-normal">· {o.registrationNumber}</span>
+                  {o.source === "Day Care" && (
+                    <Badge variant="outline" className="ml-2 text-[10px] border-info/40 text-info">Day Care</Badge>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>{o.age != null ? `${o.age} yrs` : "—"} · {o.gender || "—"}</span>

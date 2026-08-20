@@ -332,6 +332,42 @@ export const daycareService = {
     return snakeToCamel(data || []) as any[];
   },
 
+  /**
+   * Sends Day Care medicines to Pharmacy as a linked order.
+   * Nothing is billed in the Day Care case and no stock moves — the pharmacy
+   * counter bills, collects payment and only then dispenses/deducts stock.
+   */
+  async sendMedicinesToPharmacy(
+    sessionId: string,
+    items: { medicineId?: string | null; medicineName: string; quantity: number; instructions?: string }[],
+  ): Promise<{ order_id: string; items: number }> {
+    const { data, error } = await (supabase.rpc as any)("daycare_send_medicines_to_pharmacy", {
+      _session_id: sessionId,
+      _items: items.map((i) => ({
+        medicine_id: i.medicineId || null,
+        medicine_name: i.medicineName,
+        quantity: i.quantity,
+        instructions: i.instructions || "",
+      })),
+    });
+    if (error) throw error;
+    return data as any;
+  },
+
+  /** Pharmacy orders raised from this Day Care case (medicines are paid at the pharmacy counter). */
+  async getSessionPharmacyOrders(sessionId: string): Promise<any[]> {
+    const { data, error } = await (supabase.from("prescription_orders" as any) as any)
+      .select("*, prescription_order_items(*), pharmacy_orders:pharmacy_order_id(id, invoice_no, net_amount, payment_mode, payment_status, amount_paid, payments, completed_at)")
+      .eq("daycare_session_id", sessionId)
+      .order("prescribed_at", { ascending: false });
+    if (error) throw error;
+    return (data || []).map((o: any) => ({
+      ...snakeToCamel(o),
+      items: snakeToCamel(o.prescription_order_items || []),
+      bill: o.pharmacy_orders ? snakeToCamel(o.pharmacy_orders) : null,
+    })) as any[];
+  },
+
   /** Recent + frequently used medicines for this hospital (RLS scopes rows automatically). */
   async getMedicineUsageStats(): Promise<{ recent: { id: string; name: string }[]; frequent: { id: string; name: string; count: number }[] }> {
     const { data, error } = await (supabase.from("daycare_medicine_txns" as any) as any)

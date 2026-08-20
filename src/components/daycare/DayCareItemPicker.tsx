@@ -90,13 +90,25 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
     }
     setBusy(true);
     const failed: string[] = [];
-    for (const l of cart) {
+    const meds = cart.filter((l) => l.type === "Medicine");
+    const consumables = cart.filter((l) => l.type !== "Medicine");
+
+    // Medicines are NOT billed in the Day Care case — they go to Pharmacy as a
+    // linked order where the counter bills, collects payment and dispenses.
+    if (meds.length) {
       try {
-        if (l.type === "Medicine") {
-          await daycareService.issueMedicine({ sessionId, medicineId: l.id, qty: l.qty, unitPrice: l.price });
-        } else {
-          await daycareService.issueConsumable({ sessionId, inventoryItemId: l.id, qty: l.qty, unitPrice: l.price, name: l.name });
-        }
+        await daycareService.sendMedicinesToPharmacy(
+          sessionId,
+          meds.map((l) => ({ medicineId: l.id, medicineName: l.name, quantity: l.qty })),
+        );
+      } catch (e: any) {
+        meds.forEach((l) => failed.push(`${l.name} (${e.message})`));
+      }
+    }
+
+    for (const l of consumables) {
+      try {
+        await daycareService.issueConsumable({ sessionId, inventoryItemId: l.id, qty: l.qty, unitPrice: l.price, name: l.name });
       } catch (e: any) {
         failed.push(`${l.name} (${e.message})`);
       }
@@ -107,7 +119,13 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
       toast({ title: "Some items failed", description: failed.join(", "), variant: "destructive" });
       setCart((c) => c.filter((l) => failed.some((f) => f.startsWith(l.name))));
     } else {
-      toast({ title: "Items issued", description: `${cart.length} item(s) deducted from inventory` });
+      toast({
+        title: "Items added",
+        description: [
+          meds.length ? `${meds.length} medicine(s) sent to Pharmacy for billing` : "",
+          consumables.length ? `${consumables.length} consumable(s) deducted from inventory` : "",
+        ].filter(Boolean).join(" · "),
+      });
       setCart([]);
       onClose();
     }
@@ -239,13 +257,14 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
 
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <p className="text-xs text-muted-foreground">
-            Selecting does not touch stock. Inventory is deducted only when you mark the items used/issued.
+            Consumables are deducted from inventory when added. Medicines are sent to Pharmacy — the counter bills and
+            collects payment there, and stock is deducted only on dispensing.
           </p>
           <div className="flex items-center gap-3">
             {cart.length > 0 && <span className="text-sm font-semibold">₹{total.toLocaleString()}</span>}
             <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
             <Button size="sm" onClick={confirm} disabled={busy || cart.length === 0}>
-              <Plus className="h-4 w-4 mr-1" />Mark used &amp; add {cart.length ? `(${cart.length})` : ""}
+              <Plus className="h-4 w-4 mr-1" />Confirm {cart.length ? `(${cart.length})` : ""}
             </Button>
           </div>
         </div>
