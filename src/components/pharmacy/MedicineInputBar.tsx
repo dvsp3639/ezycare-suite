@@ -458,7 +458,9 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
 
         {open && suggestions.length > 0 && (
           <div className="absolute z-20 left-0 right-0 mt-1 bg-popover border border-border rounded-lg shadow-lg max-h-72 overflow-y-auto">
-            {suggestions.map((m, i) => (
+            {suggestions.map((m, i) => {
+              const exp = expiryInfo(m.expiryDate);
+              return (
               <button
                 type="button"
                 key={m.id}
@@ -476,12 +478,26 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
                   <Badge variant={m.stock > 0 ? "outline" : "destructive"} className="text-[10px]">
                     Stock {m.stock}
                   </Badge>
+                  {exp && (
+                    <p
+                      className={`text-[10px] mt-0.5 ${
+                        exp.status === "expired"
+                          ? "text-destructive font-medium"
+                          : exp.status === "near"
+                          ? "text-amber-600"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {exp.status === "expired" ? "Expired " : "Exp "}{exp.label}
+                    </p>
+                  )}
                   {typeof m.mrp === "number" && (
                     <p className="text-[11px] text-muted-foreground mt-0.5">₹{m.mrp.toFixed(2)}</p>
                   )}
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
