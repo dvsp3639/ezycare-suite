@@ -1671,9 +1671,30 @@ const ClinicManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Complete Consultation confirmation ─── */}
+      <Dialog open={completeConfirmOpen} onOpenChange={(o) => !o && setCompleteConfirmOpen(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Complete this consultation?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            All consultation details, prescription, lab orders and diagnosis are saved. Are you sure you want to complete?
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCompleteConfirmOpen(false)} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmComplete} disabled={isSaving}>
+              {isSaving ? "Completing…" : "Confirm & Complete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
+
 
 const SummaryCard = ({ label, value, icon, accent }: { label: string; value: number; icon: React.ReactNode; accent: string }) => (
   <div className="bg-card rounded-xl border border-border p-4">
