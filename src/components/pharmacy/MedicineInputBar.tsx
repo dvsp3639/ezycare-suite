@@ -22,6 +22,8 @@ export type MedicineLike = {
 interface Props {
   medicines: MedicineLike[];
   onAdd: (med: MedicineLike, quantity: number) => void;
+  /** Quantity of this medicine already in the cart (used to cap against stock). */
+  getCartQty?: (medicineId: string) => number;
 }
 
 /* ---------------- shared parsing / matching ---------------- */
@@ -86,11 +88,15 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 /* ---------------- component ---------------- */
 
-export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
+const QUICK_QTYS = [5, 10, 15, 20];
+
+export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const { aiEnabled } = useHospitalConfig();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [selected, setSelected] = useState<MedicineLike | null>(null);
+  const [qty, setQty] = useState<string>("1");
   const [recording, setRecording] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
@@ -123,17 +129,46 @@ export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
       .slice(0, 8);
   }, [query, medicines]);
 
+  /** Stock still addable for the selected medicine (stock minus what is already in the cart). */
+  const inCart = selected ? getCartQty?.(selected.id) ?? 0 : 0;
+  const remaining = selected ? Math.max(0, (selected.stock || 0) - inCart) : 0;
+
   const pick = (m: MedicineLike) => {
-    onAdd(m, 1);
-    toast.success(`${m.name} added`);
-    setQuery("");
+    if (!m.stock || m.stock <= 0) {
+      toast.error(`${m.name} is out of stock`);
+      return;
+    }
+    setSelected(m);
+    setQty("1");
+    setQuery(m.name);
     setOpen(false);
     setActiveIdx(0);
+  };
+
+  const clearSelection = () => { setSelected(null); setQty("1"); setQuery(""); };
+
+  const confirmAdd = (n: number) => {
+    if (!selected) return;
+    const q = Math.floor(n);
+    if (!q || q < 1) { toast.error("Enter a valid quantity"); return; }
+    if (q > remaining) {
+      toast.error(
+        remaining > 0
+          ? `Only ${remaining} ${selected.unit || "unit(s)"} available for ${selected.name}`
+          : `${selected.name} has no remaining stock`,
+      );
+      return;
+    }
+    onAdd(selected, q);
+    setLastAdded((prev) => [...prev, { name: selected.name, qty: q }]);
+    toast.success(`${selected.name} × ${q} added`);
+    clearSelection();
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open || !suggestions.length) {
       if (e.key === "Enter" && query.trim()) {
+        if (selected) { e.preventDefault(); confirmAdd(Number(qty)); return; }
         const m = findBestMatch(query.trim(), medicines);
         if (m) pick(m);
         else toast.error("No medicine found");
