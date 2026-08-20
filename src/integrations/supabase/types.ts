@@ -2964,10 +2964,12 @@ export type Database = {
       pharmacy_orders: {
         Row: {
           age: number | null
+          amount_paid: number
           completed_at: string | null
           created_at: string
           customer_mobile: string
           customer_name: string
+          daycare_session_id: string | null
           discount: number | null
           doctor_name: string | null
           gender: string | null
@@ -2981,6 +2983,8 @@ export type Database = {
           net_amount: number | null
           patient_name: string
           payment_mode: string | null
+          payment_status: string
+          payments: Json
           prescription_scan_id: string | null
           registration_number: string | null
           sale_channel: string
@@ -2989,10 +2993,12 @@ export type Database = {
         }
         Insert: {
           age?: number | null
+          amount_paid?: number
           completed_at?: string | null
           created_at?: string
           customer_mobile?: string
           customer_name?: string
+          daycare_session_id?: string | null
           discount?: number | null
           doctor_name?: string | null
           gender?: string | null
@@ -3006,6 +3012,8 @@ export type Database = {
           net_amount?: number | null
           patient_name: string
           payment_mode?: string | null
+          payment_status?: string
+          payments?: Json
           prescription_scan_id?: string | null
           registration_number?: string | null
           sale_channel?: string
@@ -3014,10 +3022,12 @@ export type Database = {
         }
         Update: {
           age?: number | null
+          amount_paid?: number
           completed_at?: string | null
           created_at?: string
           customer_mobile?: string
           customer_name?: string
+          daycare_session_id?: string | null
           discount?: number | null
           doctor_name?: string | null
           gender?: string | null
@@ -3031,6 +3041,8 @@ export type Database = {
           net_amount?: number | null
           patient_name?: string
           payment_mode?: string | null
+          payment_status?: string
+          payments?: Json
           prescription_scan_id?: string | null
           registration_number?: string | null
           sale_channel?: string
@@ -3038,6 +3050,13 @@ export type Database = {
           total_amount?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "pharmacy_orders_daycare_session_id_fkey"
+            columns: ["daycare_session_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_sessions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pharmacy_orders_hospital_id_fkey"
             columns: ["hospital_id"]
@@ -3228,6 +3247,7 @@ export type Database = {
           appointment_id: string | null
           completed_at: string | null
           created_at: string
+          daycare_session_id: string | null
           diagnosis: string | null
           dispensed_at: string | null
           doctor_name: string
@@ -3239,6 +3259,7 @@ export type Database = {
           pharmacy_order_id: string | null
           prescribed_at: string
           registration_number: string
+          source: string
           status: string
           updated_at: string
         }
@@ -3246,6 +3267,7 @@ export type Database = {
           appointment_id?: string | null
           completed_at?: string | null
           created_at?: string
+          daycare_session_id?: string | null
           diagnosis?: string | null
           dispensed_at?: string | null
           doctor_name?: string
@@ -3257,6 +3279,7 @@ export type Database = {
           pharmacy_order_id?: string | null
           prescribed_at?: string
           registration_number?: string
+          source?: string
           status?: string
           updated_at?: string
         }
@@ -3264,6 +3287,7 @@ export type Database = {
           appointment_id?: string | null
           completed_at?: string | null
           created_at?: string
+          daycare_session_id?: string | null
           diagnosis?: string | null
           dispensed_at?: string | null
           doctor_name?: string
@@ -3275,6 +3299,7 @@ export type Database = {
           pharmacy_order_id?: string | null
           prescribed_at?: string
           registration_number?: string
+          source?: string
           status?: string
           updated_at?: string
         }
@@ -3284,6 +3309,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: true
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prescription_orders_daycare_session_id_fkey"
+            columns: ["daycare_session_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -4638,6 +4670,10 @@ export type Database = {
           _reason?: string
           _reference?: string
         }
+        Returns: Json
+      }
+      daycare_send_medicines_to_pharmacy: {
+        Args: { _items: Json; _session_id: string }
         Returns: Json
       }
       expire_followup_entitlements: { Args: never; Returns: number }
