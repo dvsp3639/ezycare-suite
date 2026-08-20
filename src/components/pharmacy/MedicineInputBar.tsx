@@ -398,7 +398,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); setActiveIdx(0); }}
+          onChange={(e) => { setQuery(e.target.value); setSelected(null); setOpen(true); setActiveIdx(0); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKey}
           placeholder="Search medicine by name, salt or brand…"
@@ -406,7 +406,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
         />
         <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {query && (
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setQuery("")}
+            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={clearSelection}
               aria-label="Clear">
               <X className="h-4 w-4" />
             </Button>
@@ -474,11 +474,70 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
         )}
       </div>
 
+      {selected && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground truncate">{selected.name}</p>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {selected.genericName || "—"}{selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={remaining > 0 ? "outline" : "destructive"} className="text-[10px]">
+                Available {remaining} {selected.unit || ""}
+              </Badge>
+              {inCart > 0 && (
+                <Badge variant="secondary" className="text-[10px]">In cart {inCart}</Badge>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {QUICK_QTYS.map((q) => (
+              <Button
+                key={q}
+                type="button"
+                size="sm"
+                variant={Number(qty) === q ? "default" : "outline"}
+                className="h-8 px-3"
+                disabled={q > remaining}
+                onClick={() => setQty(String(q))}
+              >
+                {q}
+              </Button>
+            ))}
+            <Input
+              type="number"
+              min={1}
+              max={remaining || 1}
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirmAdd(Number(qty)); } }}
+              className="h-8 w-24"
+              aria-label="Quantity"
+              placeholder="Qty"
+            />
+            <Button type="button" size="sm" className="h-8" disabled={remaining <= 0} onClick={() => confirmAdd(Number(qty))}>
+              Add
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="h-8" onClick={clearSelection}>
+              Cancel
+            </Button>
+          </div>
+          {Number(qty) > remaining && (
+            <p className="text-[11px] text-destructive">
+              Only {remaining} {selected.unit || "unit(s)"} available in inventory.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span>
           {recording ? "Listening… speak names with quantity (e.g. \"Dolo 650 two, Augmentin one\")"
             : scanBusy ? "Reading image…"
-            : "Type to search, press Enter to add. Use mic for voice or camera to scan."}
+            : "Type to search, select a medicine, then pick a quantity (5/10/15/20 or custom)."}
         </span>
         {lastAdded.length > 0 && (
           <div className="flex flex-wrap gap-1 justify-end">
