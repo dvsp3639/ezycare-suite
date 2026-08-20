@@ -22,6 +22,8 @@ export type MedicineLike = {
 interface Props {
   medicines: MedicineLike[];
   onAdd: (med: MedicineLike, quantity: number) => void;
+  /** Quantity of this medicine already in the cart (used to cap against stock). */
+  getCartQty?: (medicineId: string) => number;
 }
 
 /* ---------------- shared parsing / matching ---------------- */
@@ -86,11 +88,15 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 /* ---------------- component ---------------- */
 
-export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
+const QUICK_QTYS = [5, 10, 15, 20];
+
+export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const { aiEnabled } = useHospitalConfig();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [selected, setSelected] = useState<MedicineLike | null>(null);
+  const [qty, setQty] = useState<string>("1");
   const [recording, setRecording] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
@@ -123,17 +129,46 @@ export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
       .slice(0, 8);
   }, [query, medicines]);
 
+  /** Stock still addable for the selected medicine (stock minus what is already in the cart). */
+  const inCart = selected ? getCartQty?.(selected.id) ?? 0 : 0;
+  const remaining = selected ? Math.max(0, (selected.stock || 0) - inCart) : 0;
+
   const pick = (m: MedicineLike) => {
-    onAdd(m, 1);
-    toast.success(`${m.name} added`);
-    setQuery("");
+    if (!m.stock || m.stock <= 0) {
+      toast.error(`${m.name} is out of stock`);
+      return;
+    }
+    setSelected(m);
+    setQty("1");
+    setQuery(m.name);
     setOpen(false);
     setActiveIdx(0);
+  };
+
+  const clearSelection = () => { setSelected(null); setQty("1"); setQuery(""); };
+
+  const confirmAdd = (n: number) => {
+    if (!selected) return;
+    const q = Math.floor(n);
+    if (!q || q < 1) { toast.error("Enter a valid quantity"); return; }
+    if (q > remaining) {
+      toast.error(
+        remaining > 0
+          ? `Only ${remaining} ${selected.unit || "unit(s)"} available for ${selected.name}`
+          : `${selected.name} has no remaining stock`,
+      );
+      return;
+    }
+    onAdd(selected, q);
+    setLastAdded((prev) => [...prev, { name: selected.name, qty: q }]);
+    toast.success(`${selected.name} × ${q} added`);
+    clearSelection();
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!open || !suggestions.length) {
       if (e.key === "Enter" && query.trim()) {
+        if (selected) { e.preventDefault(); confirmAdd(Number(qty)); return; }
         const m = findBestMatch(query.trim(), medicines);
         if (m) pick(m);
         else toast.error("No medicine found");
@@ -363,7 +398,7 @@ export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
         <Input
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); setActiveIdx(0); }}
+          onChange={(e) => { setQuery(e.target.value); setSelected(null); setOpen(true); setActiveIdx(0); }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKey}
           placeholder="Search medicine by name, salt or brand…"
@@ -371,7 +406,7 @@ export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
         />
         <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
           {query && (
-            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setQuery("")}
+            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={clearSelection}
               aria-label="Clear">
               <X className="h-4 w-4" />
             </Button>
@@ -439,11 +474,70 @@ export const MedicineInputBar = ({ medicines, onAdd }: Props) => {
         )}
       </div>
 
+      {selected && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground truncate">{selected.name}</p>
+              <p className="text-[11px] text-muted-foreground truncate">
+                {selected.genericName || "—"}{selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant={remaining > 0 ? "outline" : "destructive"} className="text-[10px]">
+                Available {remaining} {selected.unit || ""}
+              </Badge>
+              {inCart > 0 && (
+                <Badge variant="secondary" className="text-[10px]">In cart {inCart}</Badge>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {QUICK_QTYS.map((q) => (
+              <Button
+                key={q}
+                type="button"
+                size="sm"
+                variant={Number(qty) === q ? "default" : "outline"}
+                className="h-8 px-3"
+                disabled={q > remaining}
+                onClick={() => setQty(String(q))}
+              >
+                {q}
+              </Button>
+            ))}
+            <Input
+              type="number"
+              min={1}
+              max={remaining || 1}
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirmAdd(Number(qty)); } }}
+              className="h-8 w-24"
+              aria-label="Quantity"
+              placeholder="Qty"
+            />
+            <Button type="button" size="sm" className="h-8" disabled={remaining <= 0} onClick={() => confirmAdd(Number(qty))}>
+              Add
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="h-8" onClick={clearSelection}>
+              Cancel
+            </Button>
+          </div>
+          {Number(qty) > remaining && (
+            <p className="text-[11px] text-destructive">
+              Only {remaining} {selected.unit || "unit(s)"} available in inventory.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span>
           {recording ? "Listening… speak names with quantity (e.g. \"Dolo 650 two, Augmentin one\")"
             : scanBusy ? "Reading image…"
-            : "Type to search, press Enter to add. Use mic for voice or camera to scan."}
+            : "Type to search, select a medicine, then pick a quantity (5/10/15/20 or custom)."}
         </span>
         {lastAdded.length > 0 && (
           <div className="flex flex-wrap gap-1 justify-end">
