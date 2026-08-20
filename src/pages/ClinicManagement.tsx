@@ -1310,11 +1310,41 @@ const ClinicManagement = () => {
                           <RxMedicineInput
                             value={rx.medicine}
                             disabled={isReadOnly}
-                            onChange={(v) => updatePrescriptionRow(idx, "medicine", v)}
-                            onPick={(m) => { if (m.strength) updatePrescriptionRow(idx, "dosage", m.strength); }}
+                            onChange={(v) => setConsultPrescriptions((prev) => prev.map((p, i) => (i === idx ? { ...p, medicine: v, medicineId: null, availableStock: null } : p)))}
+                            onPick={(m) => handleRxPick(idx, m)}
                           />
                           <Input value={rx.dosage} onChange={(e) => updatePrescriptionRow(idx, "dosage", e.target.value)} placeholder="Dosage (e.g. 500mg)" disabled={isReadOnly} className="text-sm" />
                         </div>
+                        {!isReadOnly && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-medium text-muted-foreground">Qty</span>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={rx.quantity ?? 1}
+                              onChange={(e) => setPrescriptionQty(idx, Number(e.target.value))}
+                              className="h-8 w-20 text-xs"
+                            />
+                            {[5, 10, 15, 20].map((q) => (
+                              <Button
+                                key={q}
+                                type="button"
+                                size="sm"
+                                variant={rx.quantity === q ? "default" : "outline"}
+                                className="h-7 px-2.5 text-xs"
+                                onClick={() => setPrescriptionQty(idx, q)}
+                              >
+                                {q}
+                              </Button>
+                            ))}
+                            {rx.availableStock !== null && rx.availableStock !== undefined && (
+                              <Badge variant="outline" className="text-[10px]">Available: {rx.availableStock}</Badge>
+                            )}
+                          </div>
+                        )}
+                        {isReadOnly && rx.quantity ? (
+                          <p className="text-[11px] text-muted-foreground">Qty: {rx.quantity}</p>
+                        ) : null}
                         <div className="grid grid-cols-3 gap-2">
                           <Select value={rx.frequency} onValueChange={(v) => updatePrescriptionRow(idx, "frequency", v)} disabled={isReadOnly}>
                             <SelectTrigger className="text-xs h-9"><SelectValue placeholder="Frequency" /></SelectTrigger>
