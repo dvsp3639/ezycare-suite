@@ -857,48 +857,101 @@ const Pharmacy = () => {
                 </div>
 
                 {/* Payment Mode */}
-                {isIP || isDirectSale ? (
-                  <div>
-                    <Label className="text-sm mb-2 block">Payment Mode</Label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <button
-                        onClick={() => setPaymentMode("Cash")}
-                        className={cn(
-                          "rounded-lg border-2 p-4 text-center transition-all",
-                          paymentMode === "Cash"
-                            ? "border-success bg-success/5 text-success"
-                            : "border-border hover:border-muted-foreground/40"
-                        )}
+                {!isReturn ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm">Payment Mode</Label>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs"
+                        onClick={() => {
+                          setSplitEnabled((v) => {
+                            const next = !v;
+                            if (next && splitLines.length === 0) setSplitLines([{ mode: "Cash", amount: netAmount }]);
+                            return next;
+                          });
+                        }}
                       >
-                        <Banknote className="h-5 w-5 mx-auto mb-1" />
-                        <p className="text-sm font-medium">Cash</p>
-                      </button>
-                      <button
-                        onClick={() => setPaymentMode("Credit")}
-                        className={cn(
-                          "rounded-lg border-2 p-4 text-center transition-all",
-                          paymentMode === "Credit"
-                            ? "border-info bg-info/5 text-info"
-                            : "border-border hover:border-muted-foreground/40"
-                        )}
-                      >
-                        <CreditCard className="h-5 w-5 mx-auto mb-1" />
-                        <p className="text-sm font-medium">Credit</p>
-                      </button>
+                        {splitEnabled ? "Single payment" : "Split payment"}
+                      </Button>
                     </div>
+
+                    {!splitEnabled ? (
+                      <div className="grid grid-cols-3 gap-3">
+                        {PAYMENT_MODES.map((m) => (
+                          <button
+                            key={m}
+                            onClick={() => setPaymentMode(m)}
+                            className={cn(
+                              "rounded-lg border-2 p-3 text-center transition-all",
+                              paymentMode === m
+                                ? "border-primary bg-primary/5 text-primary"
+                                : "border-border hover:border-muted-foreground/40",
+                            )}
+                          >
+                            {m === "Cash" ? <Banknote className="h-5 w-5 mx-auto mb-1" /> : <CreditCard className="h-5 w-5 mx-auto mb-1" />}
+                            <p className="text-sm font-medium">{m}</p>
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {splitLines.map((l, idx) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <Select
+                              value={l.mode}
+                              onValueChange={(v) => setSplitLines((p) => p.map((x, i) => (i === idx ? { ...x, mode: v } : x)))}
+                            >
+                              <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                            <Input
+                              type="number" min={0} step="0.01" className="h-9"
+                              value={l.amount}
+                              onChange={(e) => setSplitLines((p) => p.map((x, i) => (i === idx ? { ...x, amount: Number(e.target.value) || 0 } : x)))}
+                            />
+                            <Button
+                              variant="ghost" size="icon" className="h-9 w-9 text-destructive"
+                              onClick={() => setSplitLines((p) => p.filter((_, i) => i !== idx))}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                        <div className="flex items-center justify-between">
+                          <Button
+                            variant="outline" size="sm"
+                            onClick={() => setSplitLines((p) => [...p, { mode: "UPI", amount: Math.max(0, splitBalance) }])}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Add mode
+                          </Button>
+                          <p className={cn("text-xs", Math.abs(splitBalance) < 0.01 ? "text-success" : "text-destructive")}>
+                            Paid ₹{paidTotal.toFixed(2)} · Balance ₹{splitBalance.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {activeRxOrder?.daycareSessionId && (
+                      <p className="text-xs text-muted-foreground">
+                        Linked Day Care case — this pharmacy bill is collected separately from the Day Care bill.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="bg-success/5 border border-success/20 rounded-lg p-3 flex items-center gap-2">
                     <Banknote className="h-4 w-4 text-success" />
-                    <span className="text-sm text-foreground">OP transactions are processed as <strong>Cash</strong></span>
+                    <span className="text-sm text-foreground">Refunds are processed as <strong>Cash</strong></span>
                   </div>
                 )}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setShowPayment(false)}>Cancel</Button>
-                <Button onClick={handleCompleteOrder} disabled={isIP && !paymentMode} className="gap-2">
+                <Button onClick={handleCompleteOrder} disabled={!isReturn && !paymentComplete} className="gap-2">
                   <CheckCircle2 className="h-4 w-4" />
-                  {isReturn ? "Process Refund" : "Complete Payment"}
+                  {isReturn ? "Process Refund" : "Collect Payment & Dispense"}
                 </Button>
               </DialogFooter>
             </DialogContent>
