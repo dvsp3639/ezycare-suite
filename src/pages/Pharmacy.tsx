@@ -700,6 +700,7 @@ const Pharmacy = () => {
                   )}
                 </div>
                 <MedicineInputBar
+                  getCartQty={(id) => orderItems.find((i) => i.medicineId === id)?.quantity || 0}
                   medicines={allMedicines as any}
                   onAdd={(m, qty) => addMedicineWithQty(m as unknown as Medicine, qty)}
                 />
