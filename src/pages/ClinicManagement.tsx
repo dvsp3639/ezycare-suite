@@ -587,8 +587,14 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleCompleteConsultation = async () => {
+  const handleCompleteConsultation = () => {
+    if (!consultPatient || isSaving) return;
+    setCompleteConfirmOpen(true);
+  };
+
+  const handleConfirmComplete = async () => {
     if (!consultPatient) return;
+    setCompleteConfirmOpen(false);
     if (isSaving) return;
     setIsSaving(true);
     try {
@@ -622,6 +628,7 @@ const ClinicManagement = () => {
       setIsSaving(false);
     }
   };
+
 
   const addPrescriptionRow = () => setConsultPrescriptions((prev) => [...prev, emptyPrescriptionItem()]);
   const removePrescriptionRow = (idx: number) => setConsultPrescriptions((prev) => prev.filter((_, i) => i !== idx));
