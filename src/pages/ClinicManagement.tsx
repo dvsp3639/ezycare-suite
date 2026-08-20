@@ -238,6 +238,8 @@ const ClinicManagement = () => {
   const [rescheduleTarget, setRescheduleTarget] = useState<RescheduleTarget | null>(null);
   const [cancelTarget, setCancelTarget] = useState<QueueEntry | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [completeConfirmOpen, setCompleteConfirmOpen] = useState(false);
+
   // Consultations already opened once in this session — reopening skips the confirmation prompt
   const [openedConsults, setOpenedConsults] = useState<Set<string>>(new Set());
   const [nurseVitals, setNurseVitals] = useState<Vitals>(emptyVitals());
@@ -585,8 +587,14 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleCompleteConsultation = async () => {
+  const handleCompleteConsultation = () => {
+    if (!consultPatient || isSaving) return;
+    setCompleteConfirmOpen(true);
+  };
+
+  const handleConfirmComplete = async () => {
     if (!consultPatient) return;
+    setCompleteConfirmOpen(false);
     if (isSaving) return;
     setIsSaving(true);
     try {
@@ -620,6 +628,7 @@ const ClinicManagement = () => {
       setIsSaving(false);
     }
   };
+
 
   const addPrescriptionRow = () => setConsultPrescriptions((prev) => [...prev, emptyPrescriptionItem()]);
   const removePrescriptionRow = (idx: number) => setConsultPrescriptions((prev) => prev.filter((_, i) => i !== idx));
@@ -1662,9 +1671,30 @@ const ClinicManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ─── Complete Consultation confirmation ─── */}
+      <Dialog open={completeConfirmOpen} onOpenChange={(o) => !o && setCompleteConfirmOpen(false)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Complete this consultation?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            All consultation details, prescription, lab orders and diagnosis are saved. Are you sure you want to complete?
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCompleteConfirmOpen(false)} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmComplete} disabled={isSaving}>
+              {isSaving ? "Completing…" : "Confirm & Complete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
+
 
 const SummaryCard = ({ label, value, icon, accent }: { label: string; value: number; icon: React.ReactNode; accent: string }) => (
   <div className="bg-card rounded-xl border border-border p-4">
