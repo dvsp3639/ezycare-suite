@@ -508,13 +508,27 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">{selected.name}</p>
               <p className="text-[11px] text-muted-foreground truncate">
-                {selected.genericName || "—"}{selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+                {selected.genericName || "—"}
+                {selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+                {(() => {
+                  const exp = expiryInfo(selected.expiryDate);
+                  return exp ? ` · Exp ${exp.label}` : "";
+                })()}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={remaining > 0 ? "outline" : "destructive"} className="text-[10px]">
                 Available {remaining} {selected.unit || ""}
               </Badge>
+              {(() => {
+                const exp = expiryInfo(selected.expiryDate);
+                if (!exp || exp.status === "ok") return null;
+                return (
+                  <Badge variant={exp.status === "expired" ? "destructive" : "secondary"} className="text-[10px]">
+                    {exp.status === "expired" ? "Expired batch" : `Expiring in ${exp.days}d`}
+                  </Badge>
+                );
+              })()}
               {inCart > 0 && (
                 <Badge variant="secondary" className="text-[10px]">In cart {inCart}</Badge>
               )}
