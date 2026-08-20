@@ -53,7 +53,7 @@ const Pharmacy = () => {
     (dbPatients || []).map((p: any) => ({
       id: p.id, registrationNumber: p.registrationNumber, name: p.name,
       mobile: p.mobile, gender: p.gender || "Male",
-      age: p.dob ? Math.floor((Date.now() - new Date(p.dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000)) : 0,
+      age: p.age ?? (p.dob ? Math.floor((Date.now() - new Date(p.dob).getTime()) / (365.25 * 24 * 60 * 60 * 1000)) : null),
       lastVisit: "", totalVisits: 0, doctor: "", diagnosis: "", visitHistory: [],
     })),
   [dbPatients]);
@@ -231,13 +231,18 @@ const Pharmacy = () => {
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
   const handleDispenseRxOrder = (order: PrescriptionOrder) => {
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
-    setSelectedPatient(
-      patient ?? {
-        id: order.patientId || order.id, registrationNumber: order.registrationNumber, name: order.patientName,
-        mobile: order.mobile || "", gender: order.gender || "", age: order.age ?? null, lastVisit: "", totalVisits: 0,
-        doctor: order.doctorName, diagnosis: order.diagnosis, visitHistory: [],
-      } as ClinicPatient,
-    );
+    // Prescription order details take precedence so age / gender / doctor are never blank.
+    setSelectedPatient({
+      ...(patient ?? { lastVisit: "", totalVisits: 0, visitHistory: [] }),
+      id: patient?.id || order.patientId || order.id,
+      registrationNumber: order.registrationNumber || patient?.registrationNumber || "",
+      name: order.patientName || patient?.name || "",
+      mobile: order.mobile || patient?.mobile || "",
+      gender: order.gender || patient?.gender || "",
+      age: order.age ?? patient?.age ?? null,
+      doctor: order.doctorName || patient?.doctor || "",
+      diagnosis: order.diagnosis || patient?.diagnosis || "",
+    } as ClinicPatient);
     const items: PharmacyOrderItem[] = order.items.map((pi) => {
       const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
       const qty = pi.quantity || 1;
