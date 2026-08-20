@@ -573,8 +573,8 @@ const Pharmacy = () => {
                     <p className="text-xs text-muted-foreground">{p.registrationNumber} · {p.mobile}</p>
                   </div>
                   <div className="text-right">
-                    <Badge variant="outline" className="text-xs">{p.gender}, {p.age}y</Badge>
-                    <p className="text-xs text-muted-foreground mt-1">Dr. {p.doctor.replace("Dr. ", "")}</p>
+                    <Badge variant="outline" className="text-xs">{p.gender || "—"}{p.age ? `, ${p.age}y` : ""}</Badge>
+                    {p.doctor ? <p className="text-xs text-muted-foreground mt-1">Dr. {p.doctor.replace("Dr. ", "")}</p> : null}
                   </div>
                 </button>
               ))}
