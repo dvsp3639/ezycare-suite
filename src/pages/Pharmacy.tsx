@@ -75,7 +75,9 @@ const Pharmacy = () => {
   const [orderItems, setOrderItems] = useState<PharmacyOrderItem[]>([]);
   const [medicineSearch, setMedicineSearch] = useState("");
   const [showPayment, setShowPayment] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<"Cash" | "Credit" | "">("");
+  const [paymentMode, setPaymentMode] = useState<string>("");
+  const [splitEnabled, setSplitEnabled] = useState(false);
+  const [splitLines, setSplitLines] = useState<{ mode: string; amount: number }[]>([]);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [directCustomer, setDirectCustomer] = useState({ name: "", mobile: "" });
@@ -136,6 +138,11 @@ const Pharmacy = () => {
   );
   const discountAmount = (subtotal * globalDiscount) / 100;
   const netAmount = subtotal + gstAmount - discountAmount;
+
+  const PAYMENT_MODES = ["Cash", "UPI", "Card"] as const;
+  const paidTotal = splitLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const splitBalance = Math.round((netAmount - paidTotal) * 100) / 100;
+  const paymentComplete = splitEnabled ? Math.abs(splitBalance) < 0.01 && splitLines.length > 0 : !!paymentMode;
 
   const isReturnFlow = issueType.includes("Return");
 
@@ -371,6 +378,8 @@ const Pharmacy = () => {
       toast.error("Add at least one medicine");
       return;
     }
+    if (!isReturn && !paymentMode) setPaymentMode("Cash");
+    if (splitEnabled && splitLines.length === 0) setSplitLines([{ mode: "Cash", amount: netAmount }]);
     setShowPayment(true);
   };
 
@@ -379,11 +388,19 @@ const Pharmacy = () => {
       toast.error("Please enter customer name");
       return;
     }
-    if ((isIP || isDirectSale) && !paymentMode) {
-      toast.error("Please select a payment mode");
+    if (!isReturn && !paymentComplete) {
+      toast.error(
+        splitEnabled
+          ? `Split payment must total ₹${netAmount.toFixed(2)} (balance ₹${splitBalance.toFixed(2)})`
+          : "Please select a payment mode",
+      );
       return;
     }
-    const finalPaymentMode = isIP || isDirectSale ? paymentMode : "Cash";
+    const finalPaymentMode = isReturn
+      ? "Cash"
+      : splitEnabled
+        ? `Split (${splitLines.map((l) => `${l.mode} ₹${Number(l.amount).toFixed(0)}`).join(" + ")})`
+        : paymentMode || "Cash";
     const customerName = isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || "";
     try {
       const created = await pharmacyService.completeSale(
@@ -395,6 +412,10 @@ const Pharmacy = () => {
           age: selectedPatient?.age || null, gender: selectedPatient?.gender || "", mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
           total_amount: subtotal, discount: discountAmount, gst_amount: gstAmount, net_amount: netAmount,
           payment_mode: finalPaymentMode, status: "Completed",
+          daycare_session_id: activeRxOrder?.daycareSessionId || null,
+          payments: splitEnabled ? splitLines.map((l) => ({ mode: l.mode, amount: Number(l.amount) || 0 })) : [{ mode: finalPaymentMode, amount: netAmount }],
+          amount_paid: isReturn ? 0 : netAmount,
+          payment_status: isReturn ? "Refunded" : "Paid",
         } as any,
         orderItems.map((i) => ({
           medicine_id: i.medicineId || null, medicine_name: i.medicineName, batch_no: i.batchNo,
@@ -435,6 +456,8 @@ const Pharmacy = () => {
     setShowPayment(false);
     setOrderCompleted(false);
     setPaymentMode("");
+    setSplitEnabled(false);
+    setSplitLines([]);
     setSearchQuery("");
     setGlobalDiscount(0);
     setDirectCustomer({ name: "", mobile: "" });
