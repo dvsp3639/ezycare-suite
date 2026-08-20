@@ -71,7 +71,7 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) => {
 });
 
 const emptyPrescriptionItem = (): PrescriptionItem => ({
-  medicine: "", dosage: "", frequency: "", duration: "", instructions: "",
+  medicine: "", dosage: "", frequency: "", duration: "", instructions: "", quantity: 1, medicineId: null, availableStock: null,
 });
 
 const emptyVitals = (): Vitals => ({
@@ -570,6 +570,8 @@ const ClinicManagement = () => {
         consultPatient.id,
         rx.map((p) => ({
           medicineName: p.medicine,
+          medicineId: p.medicineId || null,
+          quantity: p.quantity && p.quantity > 0 ? p.quantity : undefined,
           dosage: p.dosage,
           frequency: p.frequency,
           duration: p.duration,
@@ -621,8 +623,51 @@ const ClinicManagement = () => {
 
   const addPrescriptionRow = () => setConsultPrescriptions((prev) => [...prev, emptyPrescriptionItem()]);
   const removePrescriptionRow = (idx: number) => setConsultPrescriptions((prev) => prev.filter((_, i) => i !== idx));
-  const updatePrescriptionRow = (idx: number, field: keyof PrescriptionItem, value: string) => {
+  const updatePrescriptionRow = (idx: number, field: keyof PrescriptionItem, value: string | number | null) => {
     setConsultPrescriptions((prev) => prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item)));
+  };
+
+  /** Sets quantity, capped by available inventory stock (no deduction happens here). */
+  const setPrescriptionQty = (idx: number, qty: number) => {
+    setConsultPrescriptions((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx) return item;
+        const stock = item.availableStock ?? null;
+        let next = Math.max(0, Math.floor(qty || 0));
+        if (stock !== null && next > stock) {
+          toast.error(`Only ${stock} unit(s) available for ${item.medicine || "this medicine"}`);
+          next = stock;
+        }
+        return { ...item, quantity: next };
+      }),
+    );
+  };
+
+  /** Picking a medicine already prescribed merges into the existing row instead of duplicating. */
+  const handleRxPick = (idx: number, m: any) => {
+    const label = m.strength ? `${m.name} ${m.strength}` : m.name;
+    setConsultPrescriptions((prev) => {
+      const dupIdx = prev.findIndex((p, i) => i !== idx && (p.medicineId ? p.medicineId === m.id : p.medicine.trim().toLowerCase() === label.trim().toLowerCase()));
+      if (dupIdx >= 0) {
+        toast.info(`${label} already prescribed — quantity updated`);
+        const stock = Number(m.stock) || 0;
+        return prev
+          .map((p, i) => (i === dupIdx ? { ...p, quantity: Math.min(stock, (p.quantity || 0) + 1) || 1, availableStock: stock, medicineId: m.id } : p))
+          .filter((_, i) => i !== idx || prev.length === 1);
+      }
+      return prev.map((p, i) =>
+        i === idx
+          ? {
+              ...p,
+              medicine: label,
+              medicineId: m.id,
+              availableStock: Number(m.stock) || 0,
+              dosage: m.strength || p.dosage,
+              quantity: Math.min(Number(m.stock) || 0, p.quantity && p.quantity > 0 ? p.quantity : 1),
+            }
+          : p,
+      );
+    });
   };
 
   const addLabOrder = () => {
