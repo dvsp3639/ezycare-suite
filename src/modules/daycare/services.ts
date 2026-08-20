@@ -127,8 +127,31 @@ export const daycareService = {
     if (error) throw error;
     if (!data) return null;
     const bill = (data as any).daycare_bills?.[0];
+    const row: any = data;
+
+    // Patient identity is owned by the patient master record — backfill missing
+    // age / gender / mobile so Day Care, Pharmacy and Diagnostics show the same details.
+    if (row.registration_number && (row.age == null || !row.gender || !row.mobile || !row.patient_id)) {
+      const { data: patient } = await supabase
+        .from("patients")
+        .select("id, age, gender, mobile, name")
+        .eq("registration_number", row.registration_number)
+        .maybeSingle();
+      if (patient) {
+        const patch: any = {};
+        if (row.patient_id == null && patient.id) patch.patient_id = patient.id;
+        if (row.age == null && patient.age != null) patch.age = patient.age;
+        if (!row.gender && patient.gender) patch.gender = patient.gender;
+        if (!row.mobile && patient.mobile) patch.mobile = patient.mobile;
+        if (Object.keys(patch).length) {
+          Object.assign(row, patch);
+          await supabase.from("daycare_sessions").update(patch).eq("id", id);
+        }
+      }
+    }
+
     return {
-      ...snakeToCamel(data),
+      ...snakeToCamel(row),
       bill: bill ? { ...snakeToCamel(bill), items: snakeToCamel(bill.daycare_bill_items) } : undefined,
     };
   },

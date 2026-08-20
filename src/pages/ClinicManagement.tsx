@@ -27,6 +27,7 @@ import { usePatients } from "@/modules/patients/hooks";
 import { useDoctorSchedules } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
 import { daycareService } from "@/modules/daycare/services";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   type DoctorSchedule,
@@ -447,7 +448,14 @@ const ClinicManagement = () => {
         toast.error(`${entry.patientName} already has an active Day Care session today`);
         return;
       }
+      // Pull identity from the patient master so Day Care shows the same details.
+      const { data: patient } = await supabase
+        .from("patients")
+        .select("id, age, gender, mobile")
+        .eq("registration_number", entry.registrationNumber)
+        .maybeSingle();
       await daycareService.createSession({
+        patient_id: patient?.id ?? null,
         patient_name: entry.patientName,
         registration_number: entry.registrationNumber,
         doctor_name: entry.doctorName,
@@ -456,9 +464,9 @@ const ClinicManagement = () => {
         session_date: format(new Date(), "yyyy-MM-dd"),
         hospital_id: hospitalId,
         admission_time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        gender: "",
-        mobile: "",
-        age: null,
+        gender: patient?.gender || "",
+        mobile: patient?.mobile || "",
+        age: patient?.age ?? null,
       } as any);
       toast.success(`${entry.patientName} sent to Day Care`);
     } catch (err: any) {
