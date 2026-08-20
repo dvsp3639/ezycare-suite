@@ -17,6 +17,7 @@ export type MedicineLike = {
   unit?: string;
   batchNo?: string;
   mrp?: number;
+  expiryDate?: string | null;
 };
 
 interface Props {
@@ -89,6 +90,17 @@ async function blobToBase64(blob: Blob): Promise<string> {
 /* ---------------- component ---------------- */
 
 const QUICK_QTYS = [5, 10, 15, 20];
+
+/** Pharmacist-only batch expiry helper (dd/mm/yyyy + status). */
+function expiryInfo(raw?: string | null) {
+  if (!raw) return null;
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return null;
+  const label = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  const days = Math.floor((d.getTime() - Date.now()) / 86400000);
+  const status: "expired" | "near" | "ok" = days < 0 ? "expired" : days <= 90 ? "near" : "ok";
+  return { label, days, status };
+}
 
 export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const { aiEnabled } = useHospitalConfig();
@@ -446,7 +458,9 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
 
         {open && suggestions.length > 0 && (
           <div className="absolute z-20 left-0 right-0 mt-1 bg-popover border border-border rounded-lg shadow-lg max-h-72 overflow-y-auto">
-            {suggestions.map((m, i) => (
+            {suggestions.map((m, i) => {
+              const exp = expiryInfo(m.expiryDate);
+              return (
               <button
                 type="button"
                 key={m.id}
@@ -464,12 +478,26 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
                   <Badge variant={m.stock > 0 ? "outline" : "destructive"} className="text-[10px]">
                     Stock {m.stock}
                   </Badge>
+                  {exp && (
+                    <p
+                      className={`text-[10px] mt-0.5 ${
+                        exp.status === "expired"
+                          ? "text-destructive font-medium"
+                          : exp.status === "near"
+                          ? "text-amber-600"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {exp.status === "expired" ? "Expired " : "Exp "}{exp.label}
+                    </p>
+                  )}
                   {typeof m.mrp === "number" && (
                     <p className="text-[11px] text-muted-foreground mt-0.5">₹{m.mrp.toFixed(2)}</p>
                   )}
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -480,13 +508,27 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">{selected.name}</p>
               <p className="text-[11px] text-muted-foreground truncate">
-                {selected.genericName || "—"}{selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+                {selected.genericName || "—"}
+                {selected.batchNo ? ` · Batch ${selected.batchNo}` : ""}
+                {(() => {
+                  const exp = expiryInfo(selected.expiryDate);
+                  return exp ? ` · Exp ${exp.label}` : "";
+                })()}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={remaining > 0 ? "outline" : "destructive"} className="text-[10px]">
                 Available {remaining} {selected.unit || ""}
               </Badge>
+              {(() => {
+                const exp = expiryInfo(selected.expiryDate);
+                if (!exp || exp.status === "ok") return null;
+                return (
+                  <Badge variant={exp.status === "expired" ? "destructive" : "secondary"} className="text-[10px]">
+                    {exp.status === "expired" ? "Expired batch" : `Expiring in ${exp.days}d`}
+                  </Badge>
+                );
+              })()}
               {inCart > 0 && (
                 <Badge variant="secondary" className="text-[10px]">In cart {inCart}</Badge>
               )}
