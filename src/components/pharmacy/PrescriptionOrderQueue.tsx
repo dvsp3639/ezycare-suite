@@ -68,6 +68,9 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-foreground truncate">
                   {o.patientName} <span className="text-muted-foreground font-normal">· {o.registrationNumber}</span>
+                  {o.source === "Day Care" && (
+                    <Badge variant="outline" className="ml-2 text-[10px] border-info/40 text-info">Day Care</Badge>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>{o.age != null ? `${o.age} yrs` : "—"} · {o.gender || "—"}</span>
