@@ -43,7 +43,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold text-sm text-foreground">Doctor Prescription Orders</h2>
+          <h2 className="font-semibold text-sm text-foreground">Prescription &amp; Day Care Orders</h2>
           <Badge variant="secondary" className="text-[10px]">{orders.length} pending</Badge>
         </div>
         <Button size="sm" variant="ghost" onClick={load} disabled={loading}>

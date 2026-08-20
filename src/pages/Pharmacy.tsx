@@ -973,7 +973,9 @@ const Pharmacy = () => {
           </p>
           <div className="inline-block bg-muted/50 rounded-lg px-6 py-3 mb-6">
             <p className="text-2xl font-bold text-primary">₹{netAmount.toFixed(2)}</p>
-            <p className="text-xs text-muted-foreground">{isIP || isDirectSale ? paymentMode : "Cash"} · {orderItems.length} items</p>
+            <p className="text-xs text-muted-foreground">
+              {isReturn ? "Cash" : splitEnabled ? `Split — ${splitLines.map((l) => l.mode).join(" + ")}` : paymentMode || "Cash"} · {orderItems.length} items
+            </p>
           </div>
           <div className="flex items-center justify-center gap-3">
             <Button variant="outline" onClick={handlePrintReceipt} className="gap-2">
