@@ -537,64 +537,50 @@ const DayCareCase = () => {
         <ArrowLeft className="h-4 w-4 mr-1" />Day Care
       </Button>
 
-      {/* Patient / doctor / status */}
-      <Card>
-        <CardContent className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl font-bold text-foreground">{session.patientName}</h1>
-              <Badge variant="outline" className="text-xs">{session.registrationNumber}</Badge>
-              <Badge className="text-xs">{session.status}</Badge>
-              <Badge variant="secondary" className="text-xs">Day Care</Badge>
-              {bill && <Badge variant="outline" className="text-xs">{bill.paymentStatus}</Badge>}
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-2">
-              {[
-                { label: "Reg. No.", value: session.registrationNumber || "—" },
-                { label: "Age", value: session.age ? `${session.age} yrs` : "—" },
-                { label: "Gender", value: session.gender || "—" },
-                { label: "Mobile", value: session.mobile || "—" },
-                { label: "Doctor", value: session.doctorName || "—" },
-                { label: "Case Status", value: session.status || "—" },
-              ].map((f) => (
-                <div key={f.label} className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{f.label}</p>
-                  <p className="text-sm font-medium text-foreground truncate">{f.value}</p>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap pt-1">
-              <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{session.admissionTime || "—"}</span>
-              {session.diagnosis && <span>Dx: {session.diagnosis}</span>}
-            </div>
-          </div>
+      {/* Patient / doctor / status — shared bar used across Day Care, Pharmacy and Diagnostics */}
+      <PatientDetailsBar
+        name={session.patientName}
+        regNo={session.registrationNumber}
+        age={session.age}
+        gender={session.gender}
+        mobile={session.mobile}
+        doctor={session.doctorName}
+        status={session.status}
+        source="Day Care"
+        extra={[
+          { label: "Admitted", value: session.admissionTime },
+          ...(session.diagnosis ? [{ label: "Diagnosis", value: session.diagnosis }] : []),
+          ...(bill ? [{ label: "Payment", value: bill.paymentStatus }] : []),
+        ]}
+        actions={
           <div className="text-right">
             <p className="text-xs text-muted-foreground">Case total</p>
             <p className="text-2xl font-bold text-foreground">₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</p>
           </div>
-        </CardContent>
-      </Card>
+        }
+      />
 
       {/* Actions */}
       {!locked && (
         <div className="flex flex-wrap gap-2">
-          {(["Treatment", "Medicine", "Lab", "Consumable"] as ItemType[]).map((t) => (
+          {(["Treatment", "Item", "Lab"] as AddMode[]).map((t) => (
             <Button key={t} size="sm" variant={addType === t ? "default" : "outline"} onClick={() => (addType === t ? setAddType(null) : openAdd(t))}>
-              <Plus className="h-4 w-4 mr-1" />{t}
+              <Plus className="h-4 w-4 mr-1" />{t === "Item" ? "Add Item" : t}
             </Button>
           ))}
         </div>
       )}
 
-      {/* Medicine composer (multi-select) */}
-      {addType === "Medicine" && !locked && (
-        <DayCareMedicinePicker
+      {/* Unified medicine + consumable composer */}
+      {addType === "Item" && !locked && (
+        <DayCareItemPicker
           sessionId={sessionId}
-          medicines={medicineOptions}
-          addedMedicineIds={addedMedicineIds as Set<string>}
+          items={stockItems}
+          addedItemIds={addedStockItemIds as Set<string>}
           onDone={async () => {
             await Promise.all([refetchItems(), refetchTxns()]);
             qc.invalidateQueries({ queryKey: ["pharmacy"] });
+            qc.invalidateQueries({ queryKey: ["inventory"] });
             qc.invalidateQueries({ queryKey: ["daycare"] });
           }}
           onClose={() => setAddType(null)}
@@ -602,7 +588,7 @@ const DayCareCase = () => {
       )}
 
       {/* Inline composer */}
-      {addType && addType !== "Medicine" && !locked && (
+      {addType && addType !== "Item" && addType !== "Medicine" && !locked && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
