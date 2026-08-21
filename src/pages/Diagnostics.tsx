@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import {
   FlaskConical, Search, ClipboardList, TestTube, FileCheck, Eye, Printer,
   AlertTriangle, CheckCircle2, Clock, Beaker, ArrowRight, IndianRupee,
-  Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit,
+  Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit, Ban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
