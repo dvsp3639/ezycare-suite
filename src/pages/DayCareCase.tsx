@@ -627,8 +627,19 @@ const DayCareCase = () => {
         />
       )}
 
+      {/* Multi-select treatment composer */}
+      {addType === "Treatment" && !locked && (
+        <DayCareTreatmentPicker
+          treatments={treatmentOptions}
+          addedNames={addedTreatmentNames}
+          busy={busy}
+          onAdd={addTreatments}
+          onClose={() => setAddType(null)}
+        />
+      )}
+
       {/* Inline composer */}
-      {addType && addType !== "Item" && addType !== "Medicine" && !locked && (
+      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && !locked && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
