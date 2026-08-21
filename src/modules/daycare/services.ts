@@ -117,6 +117,20 @@ export const daycareService = {
     if (error) throw error;
   },
 
+  /**
+   * Collects payment for one Day Care bill and locks it: the bill's items are
+   * stamped with the bill id so they can never be edited or re-billed. Any item
+   * added afterwards lands on a new supplementary bill for the same case.
+   */
+  async markBillPaid(billId: string, paymentMode: string): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_mark_bill_paid", {
+      _bill_id: billId,
+      _payment_mode: paymentMode,
+    });
+    if (error) throw error;
+    return data;
+  },
+
   // ---- Case items (unified treatment / medicine / lab / consumable list) ----
   async getSession(id: string): Promise<any | null> {
     const { data, error } = await supabase
