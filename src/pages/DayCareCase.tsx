@@ -530,6 +530,12 @@ const DayCareCase = () => {
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
+  // Split payment state derived from the bill's recorded transactions.
+  const paidByMode = useMemo(() => summarisePayments(bill?.payments as any), [bill]);
+  const amountPaid = Number(bill?.amountPaid) || 0;
+  const balanceDue = bill ? Math.max(0, Math.round((Number(bill.grandTotal) - amountPaid) * 100) / 100) : 0;
+
+
   const generateBill = async () => {
     if (!billableItems.length) return;
     setBusy(true);
