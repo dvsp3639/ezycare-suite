@@ -984,7 +984,7 @@ const DayCareCase = () => {
 
             <div className="flex flex-wrap items-end gap-2">
               {!bill && (
-                <Button onClick={generateBill} disabled={busy || items.length === 0}>
+                <Button onClick={generateBill} disabled={busy || billableItems.length === 0}>ic
                   <Receipt className="h-4 w-4 mr-1" />Generate bill
                 </Button>
               )}
