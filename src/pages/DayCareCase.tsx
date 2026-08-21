@@ -816,7 +816,7 @@ const DayCareCase = () => {
         </CardContent>
       </Card>
 
-      {/* Medicine audit trail */}
+      {/* Lab tests — ordered here, billed and paid in Diagnostics */}
       {labOrders.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
@@ -827,11 +827,8 @@ const DayCareCase = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Test</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Ordered</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment</TableHead>
-                  <TableHead>Sample ID</TableHead>
                   <TableHead className="text-right">Report</TableHead>
                 </TableRow>
               </TableHeader>
@@ -839,11 +836,8 @@ const DayCareCase = () => {
                 {(labOrders as any[]).map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="text-xs font-medium">{o.testName}</TableCell>
-                    <TableCell className="text-[11px] text-muted-foreground">{o.orderSource || "Day Care"}</TableCell>
-                    <TableCell className="text-[11px]">{istDisplayDateTime(o.orderedAt)}</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{o.status}</Badge></TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{o.paymentStatus || "Pending"}</Badge></TableCell>
-                    <TableCell className="text-[11px] text-muted-foreground">{o.sampleId || "—"}</TableCell>
                     <TableCell className="text-right">
                       {o.status === "Completed" ? (
                         <Button size="sm" variant="ghost" onClick={() => setReportOrder(o)}>
@@ -856,8 +850,11 @@ const DayCareCase = () => {
               </TableBody>
             </Table>
             <p className="text-[11px] text-muted-foreground mt-2">
-              Case ID: {sessionId} — orders appear in Diagnostics for payment, sample collection, processing and reporting.
+              Lab charges are billed and collected in Diagnostics — they are not part of the Day Care bill.
             </p>
+          </CardContent>
+        </Card>
+
           </CardContent>
         </Card>
       )}
