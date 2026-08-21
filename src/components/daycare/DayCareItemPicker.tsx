@@ -178,13 +178,19 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
                     <TableRow
                       key={i.id}
                       onClick={() => !disabled && addToCart(i)}
-                      className={disabled ? "opacity-50" : "cursor-pointer hover:bg-muted"}
+                      className={disabled ? "opacity-50" : `cursor-pointer hover:bg-muted ${cartIds.has(i.id) ? "bg-muted/60" : ""}`}
                     >
                       <TableCell className="text-sm font-medium">
                         {i.name}
+                        {cartIds.has(i.id) && (
+                          <Badge variant="secondary" className="ml-2 text-[10px]">
+                            selected × {cart.find((l) => l.id === i.id)?.qty}
+                          </Badge>
+                        )}
                         {addedItemIds.has(i.id) && <span className="ml-2 text-[11px] text-muted-foreground">already in case</span>}
                         {i.stock <= 0 && <span className="ml-2 text-[11px] text-muted-foreground">out of stock</span>}
                       </TableCell>
+
                       <TableCell>
                         <Badge variant="outline" className="text-[10px]">{i.type}</Badge>
                       </TableCell>
