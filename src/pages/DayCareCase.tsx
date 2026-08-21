@@ -1101,6 +1101,14 @@ const DayCareCase = () => {
       </Card>
 
       <DayCareBillDialog open={billOpen} onOpenChange={setBillOpen} doc={billDoc} />
+
+      <DayCarePaymentDialog
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        bill={openBill}
+        busy={busy}
+        onCollect={collectPayment}
+      />
     </div>
   );
 };
