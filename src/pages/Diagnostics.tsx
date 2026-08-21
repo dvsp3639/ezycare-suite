@@ -707,7 +707,18 @@ const Diagnostics = () => {
                           <ArrowRight className="h-3.5 w-3.5 mr-1" /> Enter Results
                         </Button>
                       )}
+                      {(order.status === "Ordered" || order.status === "Sample Collected") && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleOpenCancel(order)}
+                        >
+                          <Ban className="h-3.5 w-3.5 mr-1" /> Cancel Test
+                        </Button>
+                      )}
                     </div>
+
                   </div>
                   {/* Visual workflow stepper */}
                   <div className="flex items-center gap-1 mt-3 pt-3 border-t border-border">
