@@ -1034,6 +1034,18 @@ const PatientRegistration = () => {
           )}
 
           {opdDoctor && (
+            <div className="rounded-lg border border-border p-4">
+              <PatientProblemSelect
+                specialty={selectedDoctorSchedule?.specialization || ""}
+                value={opdProblem}
+                onChange={setOpdProblem}
+              />
+            </div>
+          )}
+
+
+
+          {opdDoctor && (
             <div className="rounded-lg border border-border p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Consultation Fee</span>
