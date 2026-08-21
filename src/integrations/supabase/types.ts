@@ -538,6 +538,7 @@ export type Database = {
       daycare_bills: {
         Row: {
           amount_paid: number
+          bill_seq: number
           collected_at: string | null
           collected_by: string | null
           collected_by_name: string | null
@@ -546,6 +547,7 @@ export type Database = {
           grand_total: number | null
           hospital_id: string
           id: string
+          is_supplementary: boolean
           payment_mode: string | null
           payment_status: string | null
           payments: Json
@@ -555,6 +557,7 @@ export type Database = {
         }
         Insert: {
           amount_paid?: number
+          bill_seq?: number
           collected_at?: string | null
           collected_by?: string | null
           collected_by_name?: string | null
@@ -563,6 +566,7 @@ export type Database = {
           grand_total?: number | null
           hospital_id: string
           id?: string
+          is_supplementary?: boolean
           payment_mode?: string | null
           payment_status?: string | null
           payments?: Json
@@ -572,6 +576,7 @@ export type Database = {
         }
         Update: {
           amount_paid?: number
+          bill_seq?: number
           collected_at?: string | null
           collected_by?: string | null
           collected_by_name?: string | null
@@ -580,6 +585,7 @@ export type Database = {
           grand_total?: number | null
           hospital_id?: string
           id?: string
+          is_supplementary?: boolean
           payment_mode?: string | null
           payment_status?: string | null
           payments?: Json
@@ -609,6 +615,7 @@ export type Database = {
           administered_at: string | null
           administered_by: string | null
           administered_by_name: string | null
+          bill_id: string | null
           created_at: string
           doctor_name: string | null
           dosage: string | null
@@ -637,6 +644,7 @@ export type Database = {
           administered_at?: string | null
           administered_by?: string | null
           administered_by_name?: string | null
+          bill_id?: string | null
           created_at?: string
           doctor_name?: string | null
           dosage?: string | null
@@ -665,6 +673,7 @@ export type Database = {
           administered_at?: string | null
           administered_by?: string | null
           administered_by_name?: string | null
+          bill_id?: string | null
           created_at?: string
           doctor_name?: string | null
           dosage?: string | null
@@ -690,6 +699,13 @@ export type Database = {
           wasted_qty?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "daycare_case_items_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "daycare_bills"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "daycare_case_items_hospital_id_fkey"
             columns: ["hospital_id"]
@@ -5066,6 +5082,10 @@ export type Database = {
           _session_id: string
           _unit_price?: number
         }
+        Returns: Json
+      }
+      daycare_mark_bill_paid: {
+        Args: { _bill_id: string; _payment_mode: string }
         Returns: Json
       }
       daycare_return_consumable: {

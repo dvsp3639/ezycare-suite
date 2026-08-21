@@ -117,6 +117,20 @@ export const daycareService = {
     if (error) throw error;
   },
 
+  /**
+   * Collects payment for one Day Care bill and locks it: the bill's items are
+   * stamped with the bill id so they can never be edited or re-billed. Any item
+   * added afterwards lands on a new supplementary bill for the same case.
+   */
+  async markBillPaid(billId: string, paymentMode: string): Promise<any> {
+    const { data, error } = await (supabase.rpc as any)("daycare_mark_bill_paid", {
+      _bill_id: billId,
+      _payment_mode: paymentMode,
+    });
+    if (error) throw error;
+    return data;
+  },
+
   // ---- Case items (unified treatment / medicine / lab / consumable list) ----
   async getSession(id: string): Promise<any | null> {
     const { data, error } = await supabase
@@ -126,7 +140,11 @@ export const daycareService = {
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
-    const bill = (data as any).daycare_bills?.[0];
+    const allBills = [...((data as any).daycare_bills || [])].sort(
+      (a: any, b: any) => (a.bill_seq || 1) - (b.bill_seq || 1),
+    );
+    // The "current" bill is the open (unpaid) one; paid bills stay locked as history.
+    const bill = allBills.find((b: any) => b.payment_status !== "Paid") || allBills[allBills.length - 1];
     const row: any = data;
 
     // Patient identity is owned by the patient master record — backfill missing
@@ -153,6 +171,7 @@ export const daycareService = {
     return {
       ...snakeToCamel(row),
       bill: bill ? { ...snakeToCamel(bill), items: snakeToCamel(bill.daycare_bill_items) } : undefined,
+      bills: allBills.map((b: any) => ({ ...snakeToCamel(b), items: snakeToCamel(b.daycare_bill_items) })),
     };
   },
 

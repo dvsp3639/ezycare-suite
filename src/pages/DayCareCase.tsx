@@ -136,6 +136,9 @@ const DayCareCase = () => {
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
   const [billOpen, setBillOpen] = useState(false);
+  // Set when staff choose to add items after a bill has already been paid.
+  const [addingExtra, setAddingExtra] = useState(false);
+  const [viewBillId, setViewBillId] = useState<string | null>(null);
 
   const labOrderById = useMemo(
     () => new Map((labOrders as any[]).map((o) => [o.id, o])),
@@ -169,12 +172,25 @@ const DayCareCase = () => {
 
 
 
-  const bill = session?.bill;
-  const locked = !!bill || session?.status === "Completed";
+  // A case can carry several bills: one open (pending) bill plus any paid bills.
+  // Generating a bill never freezes the case — only collecting payment locks that bill.
+  const bills: any[] = session?.bills?.length ? session.bills : session?.bill ? [session.bill] : [];
+  const paidBills = bills.filter((b: any) => b.paymentStatus === "Paid");
+  const openBill = bills.find((b: any) => b.paymentStatus !== "Paid") || null;
+  const bill = openBill || paidBills[paidBills.length - 1] || null;
+  const caseClosed = session?.status === "Completed";
+  // Items already stamped to a paid bill are immutable; everything else is still editable.
+  const canEdit = !caseClosed && (!!openBill || paidBills.length === 0 || addingExtra);
+  const needsExtraPrompt = !caseClosed && !openBill && paidBills.length > 0 && !addingExtra;
+
+  const viewedBill = bills.find((b: any) => b.id === viewBillId) || bill;
 
   const billDoc: DayCareBillDoc | null = useMemo(() => {
+    const bill = viewedBill;
     if (!bill || !session) return null;
-    const source = bill.items?.length ? bill.items : items.filter((i: any) => i.itemType !== "investigation");
+    const source = bill.items?.length
+      ? bill.items
+      : items.filter((i: any) => i.itemType !== "investigation" && !i.billId);
     const lines = source.map((i: any) => ({
       category: i.category || billCategory[uiItemType(i.itemType)] || "Other",
       description: i.description || i.name,
@@ -183,7 +199,7 @@ const DayCareCase = () => {
       total: Number(i.total) || 0,
     }));
     return {
-      billNo: `DC-${String(bill.id).slice(0, 8).toUpperCase()}`,
+      billNo: `DC-${String(bill.id).slice(0, 8).toUpperCase()}${Number(bill.billSeq) > 1 ? ` (Supplementary ${bill.billSeq})` : ""}`,
       billDate: istDisplayDateTime(bill.createdAt || new Date()),
       patientName: session.patientName || "",
       registrationNumber: session.registrationNumber || "",
@@ -201,7 +217,7 @@ const DayCareCase = () => {
       paymentMode: bill.paymentMode || "",
       paymentStatus: bill.paymentStatus || "Pending",
     };
-  }, [bill, session, items]);
+  }, [viewedBill, session, items]);
 
   // Only medicines that physically exist in inventory, with live stock.
   const medicineOptions: MedicineOption[] = useMemo(
@@ -524,21 +540,24 @@ const DayCareCase = () => {
 
   // Lab tests are billed by Diagnostics, so they never contribute to the Day Care bill.
   const billableItems = items.filter((i: any) => i.itemType !== "investigation");
-  const subtotal = billableItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
+  // Items already stamped to a paid bill are settled history — never re-billed or edited.
+  const pendingItems = billableItems.filter((i: any) => !i.billId);
+  const subtotal = pendingItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
   const grandTotal = Math.max(0, subtotal - discount);
+  const openBillTotal = openBill ? Number(openBill.grandTotal) || 0 : grandTotal;
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
   const generateBill = async () => {
-    if (!billableItems.length) return;
+    if (!pendingItems.length) return;
     setBusy(true);
     try {
-      await daycareService.createBill(
+      const created = await daycareService.createBill(
         {
           session_id: sessionId, hospital_id: hospitalId, subtotal, discount, tax: 0,
           grand_total: grandTotal, payment_status: "Pending",
         } as any,
-        billableItems.map((i: any) => ({
+        pendingItems.map((i: any) => ({
           hospital_id: hospitalId,
           description: i.name,
           category: billCategory[uiItemType(i.itemType)] || "Other",
@@ -547,8 +566,13 @@ const DayCareCase = () => {
           total: i.total,
         })) as any
       );
+      setAddingExtra(false);
+      setViewBillId((created as any)?.id || null);
       refreshCase();
-      toast({ title: "Bill generated", description: `₹${grandTotal.toLocaleString()}` });
+      toast({
+        title: paidBills.length ? "Supplementary bill generated" : "Bill generated",
+        description: `₹${grandTotal.toLocaleString()} — you can still add items until payment is collected`,
+      });
     } catch (e: any) {
       toast({ title: "Could not generate bill", description: e.message, variant: "destructive" });
     } finally {
@@ -557,16 +581,19 @@ const DayCareCase = () => {
   };
 
   const collectPayment = async () => {
-    if (!bill) return;
+    if (!openBill) return;
     setBusy(true);
     try {
-      await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
+      // Locks this bill and stamps its items so paid lines can never change.
+      await daycareService.markBillPaid(openBill.id, paymentMode);
       // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
       await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
-      await refetchLabs();
+      await Promise.all([refetchLabs(), refetchItems()]);
       qc.invalidateQueries({ queryKey: ["diagnostics"] });
+      setAddingExtra(false);
+      setViewBillId(openBill.id);
       refreshCase();
-      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
+      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(openBill.grandTotal).toLocaleString()}` });
     } catch (e: any) {
       toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
     } finally {
@@ -626,19 +653,35 @@ const DayCareCase = () => {
         }
       />
 
-      {/* Actions */}
-      {!locked && (
-        <div className="flex flex-wrap gap-2">
+      {/* Actions — stay available while the bill is unpaid */}
+      {canEdit && (
+        <div className="flex flex-wrap gap-2 items-center">
           {(["Treatment", "Item", "Lab"] as AddMode[]).map((t) => (
             <Button key={t} size="sm" variant={addType === t ? "default" : "outline"} onClick={() => (addType === t ? setAddType(null) : openAdd(t))}>
               <Plus className="h-4 w-4 mr-1" />{t === "Item" ? "Add Item" : t}
             </Button>
           ))}
+          {openBill && (
+            <span className="text-[11px] text-muted-foreground">
+              Pending bill updates automatically with every item added.
+            </span>
+          )}
+        </div>
+      )}
+
+      {needsExtraPrompt && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button size="sm" variant="outline" onClick={() => setAddingExtra(true)}>
+            <Plus className="h-4 w-4 mr-1" />Add Additional Item
+          </Button>
+          <span className="text-[11px] text-muted-foreground">
+            The paid bill is locked. New items will be raised on a supplementary bill for this case.
+          </span>
         </div>
       )}
 
       {/* Unified medicine + consumable composer */}
-      {addType === "Item" && !locked && (
+      {addType === "Item" && canEdit && (
         <DayCareItemPicker
           sessionId={sessionId}
           items={stockItems}
@@ -654,7 +697,7 @@ const DayCareCase = () => {
       )}
 
       {/* Multi-select treatment composer */}
-      {addType === "Treatment" && !locked && (
+      {addType === "Treatment" && canEdit && (
         <DayCareTreatmentPicker
           treatments={treatmentOptions}
           addedNames={addedTreatmentNames}
@@ -665,7 +708,7 @@ const DayCareCase = () => {
       )}
 
       {/* Inline composer */}
-      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && !locked && (
+      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && canEdit && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -777,6 +820,7 @@ const DayCareCase = () => {
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
+                    {i.billId && <Badge variant="outline" className="ml-2 text-[10px]">Paid</Badge>}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
@@ -790,7 +834,7 @@ const DayCareCase = () => {
                   <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
                   <TableCell className="text-right font-medium">₹{Number(i.total).toLocaleString()}</TableCell>
                   <TableCell className="text-right">
-                    {i.itemType === "medicine" && session.status !== "Completed" && (
+                    {i.itemType === "medicine" && !caseClosed && !i.billId && (
                       <>
                         <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "return", item: i })}>
                           <RotateCcw className="h-3.5 w-3.5 mr-1" />Return
@@ -800,7 +844,7 @@ const DayCareCase = () => {
                         </Button>
                       </>
                     )}
-                    {!locked && i.itemType !== "medicine" && (
+                    {canEdit && !i.billId && i.itemType !== "medicine" && (
                       <Button size="icon" variant="ghost" onClick={() => removeItem(i)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
@@ -964,25 +1008,32 @@ const DayCareCase = () => {
         <CardContent className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
             <div className="space-y-1 text-sm">
-              <div className="flex gap-6"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">₹{(bill ? Number(bill.subtotal) : subtotal).toLocaleString()}</span></div>
+              <div className="flex gap-6"><span className="text-muted-foreground">{openBill || !paidBills.length ? "Subtotal" : "Unbilled subtotal"}</span><span className="font-medium">₹{(openBill ? Number(openBill.subtotal) : subtotal).toLocaleString()}</span></div>
               <div className="flex gap-6 items-center">
                 <span className="text-muted-foreground">Discount</span>
-                {bill ? <span>₹{Number(bill.discount).toLocaleString()}</span> : (
+                {openBill ? <span>₹{Number(openBill.discount).toLocaleString()}</span> : (
                   <Input type="number" min={0} className="w-24 h-8" value={discount} onChange={(e) => setDiscount(Math.max(0, +e.target.value || 0))} />
                 )}
               </div>
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
-                <span>Grand total</span><span>₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</span>
+                <span>{openBill ? "Pending bill" : "Grand total"}</span><span>₹{openBillTotal.toLocaleString()}</span>
               </div>
+              {paidBills.length > 0 && (
+                <div className="flex gap-6 text-xs text-muted-foreground">
+                  <span>Already paid</span>
+                  <span>₹{paidBills.reduce((s: number, b: any) => s + (Number(b.grandTotal) || 0), 0).toLocaleString()}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-end gap-2">
-              {!bill && (
-                <Button onClick={generateBill} disabled={busy || billableItems.length === 0}>
-                  <Receipt className="h-4 w-4 mr-1" />Generate bill
+              {!openBill && !caseClosed && (
+                <Button onClick={generateBill} disabled={busy || pendingItems.length === 0}>
+                  <Receipt className="h-4 w-4 mr-1" />
+                  {paidBills.length ? "Generate supplementary bill" : "Generate bill"}
                 </Button>
               )}
-              {bill && bill.paymentStatus !== "Paid" && (
+              {openBill && (
                 <>
                   <div>
                     <Label className="text-xs">Payment mode</Label>
@@ -998,21 +1049,39 @@ const DayCareCase = () => {
                   </Button>
                 </>
               )}
-              {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
+              {!openBill && paidBills.length > 0 && pendingItems.length === 0 && !caseClosed && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
                 </Button>
               )}
-              {bill && (
-                <Button variant="outline" onClick={() => setBillOpen(true)}>
-                  <FileText className="h-4 w-4 mr-1" />View bill
-                </Button>
-              )}
-              {session.status === "Completed" && (
+              {caseClosed && (
                 <Badge className="text-xs bg-success/10 text-success border-success/30">Case completed</Badge>
               )}
             </div>
           </div>
+
+          {/* Every bill raised for this case — paid bills stay untouched */}
+          {bills.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+              {bills.map((b: any) => (
+                <Button
+                  key={b.id}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { setViewBillId(b.id); setBillOpen(true); }}
+                >
+                  <FileText className="h-4 w-4 mr-1" />
+                  {Number(b.billSeq) > 1 ? `Supplementary ${b.billSeq}` : "Bill"} · ₹{Number(b.grandTotal).toLocaleString()}
+                  <Badge
+                    variant="outline"
+                    className={`ml-2 text-[10px] ${b.paymentStatus === "Paid" ? "bg-success/10 text-success border-success/30" : ""}`}
+                  >
+                    {b.paymentStatus}
+                  </Badge>
+                </Button>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
