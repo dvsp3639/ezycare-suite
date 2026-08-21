@@ -136,6 +136,9 @@ const DayCareCase = () => {
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
   const [billOpen, setBillOpen] = useState(false);
+  // Set when staff choose to add items after a bill has already been paid.
+  const [addingExtra, setAddingExtra] = useState(false);
+  const [viewBillId, setViewBillId] = useState<string | null>(null);
 
   const labOrderById = useMemo(
     () => new Map((labOrders as any[]).map((o) => [o.id, o])),
