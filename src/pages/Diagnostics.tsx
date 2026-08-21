@@ -207,6 +207,41 @@ const Diagnostics = () => {
 
   const filteredPending = filterOrders(pendingOrders);
   const filteredCompleted = filterOrders(completedOrders);
+  const filteredCancelled = filterOrders(cancelledOrders);
+
+  // Cancellation
+  const [cancelOrder, setCancelOrder] = useState<DisplayLabOrder | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [refundStatus, setRefundStatus] = useState("Refund Pending");
+  const cancelMutation = useCancelLabOrder();
+
+  const handleOpenCancel = (order: DisplayLabOrder) => {
+    setCancelReason("");
+    setRefundStatus("Refund Pending");
+    setCancelOrder(order);
+  };
+
+  const handleConfirmCancel = () => {
+    if (!cancelOrder || !cancelReason.trim()) return;
+    const paid = cancelOrder.paymentStatus === "Paid" || cancelOrder.paymentStatus === "Credit";
+    cancelMutation.mutate(
+      {
+        id: cancelOrder.id,
+        reason: cancelReason.trim(),
+        cancelledBy: signedByName || "Lab Staff",
+        refundStatus: paid ? refundStatus : null,
+      },
+      {
+        onSuccess: () => {
+          toast.success(`${cancelOrder.testName} cancelled for ${cancelOrder.patientName}`);
+          setCancelOrder(null);
+          refetchOrders();
+        },
+        onError: (e: any) => toast.error(e?.message || "Could not cancel this test"),
+      }
+    );
+  };
+
 
   const orderedCount = allLabOrders.filter((o) => o.status === "Ordered").length;
   const sampleCollectedCount = allLabOrders.filter((o) => o.status === "Sample Collected").length;
