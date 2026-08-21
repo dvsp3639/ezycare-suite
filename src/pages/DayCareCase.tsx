@@ -133,6 +133,7 @@ const DayCareCase = () => {
   const [qty, setQty] = useState(1);
   const [discount, setDiscount] = useState(0);
   const [paymentMode, setPaymentMode] = useState("Cash");
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
