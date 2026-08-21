@@ -183,9 +183,14 @@ const DayCareCase = () => {
   const canEdit = !caseClosed && (!!openBill || paidBills.length === 0 || addingExtra);
   const needsExtraPrompt = !caseClosed && !openBill && paidBills.length > 0 && !addingExtra;
 
+  const viewedBill = bills.find((b: any) => b.id === viewBillId) || bill;
+
   const billDoc: DayCareBillDoc | null = useMemo(() => {
+    const bill = viewedBill;
     if (!bill || !session) return null;
-    const source = bill.items?.length ? bill.items : items.filter((i: any) => i.itemType !== "investigation");
+    const source = bill.items?.length
+      ? bill.items
+      : items.filter((i: any) => i.itemType !== "investigation" && !i.billId);
     const lines = source.map((i: any) => ({
       category: i.category || billCategory[uiItemType(i.itemType)] || "Other",
       description: i.description || i.name,
