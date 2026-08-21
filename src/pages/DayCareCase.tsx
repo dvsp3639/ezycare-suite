@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
 import { DayCareItemPicker, type StockItemOption } from "@/components/daycare/DayCareItemPicker";
+import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare/DayCareTreatmentPicker";
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
