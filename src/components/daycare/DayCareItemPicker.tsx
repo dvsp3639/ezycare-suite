@@ -138,16 +138,25 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
         <CardTitle className="text-sm">Add Item — medicines &amp; consumables</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Input
-          autoFocus
-          placeholder="Search master inventory (medicine or consumable)…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="flex items-center gap-2">
+          <Input
+            autoFocus
+            placeholder="Search master inventory (medicine or consumable)…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear</Button>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Keep searching and tap items to add several at once — quantities and prices can be edited below before Confirm.
+        </p>
 
         {search.trim().length > 0 && search.trim().length < MIN_CHARS && (
           <p className="text-xs text-muted-foreground">Type {MIN_CHARS - search.trim().length} more character(s) to search.</p>
         )}
+
 
         {search.trim().length >= MIN_CHARS && (
           <div className="max-h-64 overflow-y-auto rounded-md border border-border">
