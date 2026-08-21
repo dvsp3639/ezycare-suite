@@ -101,6 +101,8 @@ const PatientRegistration = () => {
   const [opdDate, setOpdDate] = useState(istDateStr());
   const [opdDoctor, setOpdDoctor] = useState("");
   const [opdTimeSlot, setOpdTimeSlot] = useState("");
+  const [opdProblem, setOpdProblem] = useState("");
+
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [doctorFees, setDoctorFees] = useState<Record<string, number>>({});
