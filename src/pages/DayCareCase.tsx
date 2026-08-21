@@ -27,6 +27,7 @@ import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
+import { DayCarePaymentDialog, summarisePayments } from "@/components/daycare/DayCarePaymentDialog";
 import type { DayCareBillDoc } from "@/lib/daycareBill";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
@@ -1001,7 +1002,7 @@ const DayCareCase = () => {
                 </Button>
               )}
 
-              {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
+              {bill && balanceDue <= 0 && session.status !== "Completed" && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
                 </Button>
@@ -1018,6 +1019,13 @@ const DayCareCase = () => {
           </div>
         </CardContent>
       </Card>
+
+      <DayCarePaymentDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        bill={bill ? { id: bill.id, grandTotal: Number(bill.grandTotal) || 0, amountPaid, payments: (bill.payments as any) || [] } : null}
+        onDone={onPaymentDone}
+      />
 
       <DayCareBillDialog open={billOpen} onOpenChange={setBillOpen} doc={billDoc} />
     </div>
