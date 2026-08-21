@@ -772,26 +772,11 @@ const DayCareCase = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((i: any) => (
+              {billableItems.map((i: any) => (
                 <TableRow key={i.id}>
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
-                    {i.itemType === "investigation" && (() => {
-                      const order = i.labOrderId ? labOrderById.get(i.labOrderId) : null;
-                      if (!order) return null;
-                      return (
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge variant="outline" className="text-[10px]">{order.status}</Badge>
-                          <Badge variant="outline" className="text-[10px]">{order.paymentStatus || "Pending"}</Badge>
-                          {order.status === "Completed" && (
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setReportOrder(order)}>
-                              <FileText className="h-3 w-3 mr-1" />Open report
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })()}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
