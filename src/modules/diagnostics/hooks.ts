@@ -101,6 +101,16 @@ export function useUpdateLabOrderStatus() {
   });
 }
 
+export function useCancelLabOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { id: string; reason: string; cancelledBy: string; refundStatus?: string | null }) =>
+      diagnosticsService.cancelLabOrder(params),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["diagnostics"] }),
+  });
+}
+
+
 export function useUpdateLabOrderPayment() {
   const qc = useQueryClient();
   return useMutation({
