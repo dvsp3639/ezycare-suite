@@ -529,7 +529,7 @@ const DayCareCase = () => {
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
   const generateBill = async () => {
-    if (!items.length) return;
+    if (!billableItems.length) return;
     setBusy(true);
     try {
       await daycareService.createBill(
@@ -537,7 +537,7 @@ const DayCareCase = () => {
           session_id: sessionId, hospital_id: hospitalId, subtotal, discount, tax: 0,
           grand_total: grandTotal, payment_status: "Pending",
         } as any,
-        items.map((i: any) => ({
+        billableItems.map((i: any) => ({
           hospital_id: hospitalId,
           description: i.name,
           category: billCategory[uiItemType(i.itemType)] || "Other",
