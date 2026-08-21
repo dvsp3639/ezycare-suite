@@ -69,11 +69,6 @@ export interface DayCareBill {
   grand_total: number;
   payment_status: "Pending" | "Partial" | "Paid";
   payment_mode: string | null;
-  payments?: { mode: string; amount: number; reference?: string; at?: string; by_name?: string }[];
-  amount_paid?: number;
-  collected_by?: string | null;
-  collected_by_name?: string | null;
-  collected_at?: string | null;
   created_at: string;
   items?: DayCareBillItem[];
 }

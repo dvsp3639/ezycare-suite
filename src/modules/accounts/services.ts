@@ -90,7 +90,7 @@ export const accountsService = {
         .lte("discharge_date", `${to}T23:59:59`),
       supabase
         .from("daycare_bills")
-        .select("id, created_at, grand_total, amount_paid, tax, payment_mode, payment_status, collected_by_name, session_id, daycare_sessions(patient_name, registration_number, doctor_name)")
+        .select("id, created_at, grand_total, tax, payment_mode, payment_status, session_id, daycare_sessions(patient_name, registration_number, doctor_name)")
         .gte("created_at", `${from}T00:00:00`)
         .lte("created_at", `${to}T23:59:59`),
     ]);
@@ -174,21 +174,17 @@ export const accountsService = {
 
     (daycare.data || []).forEach((b: any) => {
       const s = b.daycare_sessions || {};
-      // Revenue is recognised on money actually collected (split payments included).
-      const collected = Number(b.amount_paid) || 0;
-      if (collected <= 0) return;
       txns.push({
         id: `dc-${b.id}`,
         date: String(b.created_at).slice(0, 10),
         source: "Day Care",
         reference: s.registration_number || "—",
         patient: s.patient_name || "—",
-        amount: collected,
+        amount: Number(b.grand_total) || 0,
         gst: Number(b.tax) || 0,
         paymentMode: b.payment_mode || "Cash",
         paymentStatus: b.payment_status || "Pending",
         doctor: s.doctor_name,
-        department: b.collected_by_name ? `Collected by ${b.collected_by_name}` : undefined,
       });
     });
 

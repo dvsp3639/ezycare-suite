@@ -117,42 +117,6 @@ export const daycareService = {
     if (error) throw error;
   },
 
-  /**
-   * Records a split payment (Cash / UPI / Card / Other) against a Day Care bill.
-   * The RPC is atomic: it blocks overpayment, ignores duplicate submissions with the
-   * same client txn id and stamps the collecting user on every entry.
-   */
-  async collectPayment(params: {
-    billId: string;
-    payments: { mode: string; amount: number; reference?: string }[];
-    clientTxnId: string;
-  }): Promise<{ amount_paid: number; balance: number; payment_status: string; duplicate?: boolean }> {
-    const { data, error } = await (supabase.rpc as any)("daycare_collect_payment", {
-      _bill_id: params.billId,
-      _payments: params.payments.filter((p) => Number(p.amount) > 0),
-      _client_txn_id: params.clientTxnId,
-    });
-    if (error) throw error;
-    return data as any;
-  },
-
-  /** Day Care bills with their payment entries, for the receptionist handover summary. */
-  async getCollections(from: string, to: string): Promise<any[]> {
-    const { data, error } = await supabase
-      .from("daycare_bills")
-      .select("*, daycare_sessions(patient_name, registration_number, doctor_name)")
-      .gte("created_at", `${from}T00:00:00`)
-      .lte("created_at", `${to}T23:59:59.999`)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data || []).map((b: any) => ({
-      ...snakeToCamel(b),
-      payments: (b.payments || []) as any[],
-      session: b.daycare_sessions ? snakeToCamel(b.daycare_sessions) : null,
-    }));
-  },
-
-
   // ---- Case items (unified treatment / medicine / lab / consumable list) ----
   async getSession(id: string): Promise<any | null> {
     const { data, error } = await supabase

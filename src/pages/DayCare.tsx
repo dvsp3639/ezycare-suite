@@ -24,7 +24,6 @@ import {
 import { useDayCareSessions, useDayCareTreatments } from "@/modules/daycare/hooks";
 import { daycareService } from "@/modules/daycare/services";
 import { useAuth } from "@/contexts/AuthContext";
-import { DayCareCollectionsTab } from "@/components/daycare/DayCareCollectionsTab";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart as RePieChart, Pie, Cell, LineChart, Line, Legend } from "recharts";
 
 const statusColor = (s: DayCarePatient["status"]) => {
@@ -297,14 +296,8 @@ const DayCare = () => {
         <TabsList>
           <TabsTrigger value="patients"><Users className="h-4 w-4 mr-1" />Patients</TabsTrigger>
           <TabsTrigger value="billing"><Receipt className="h-4 w-4 mr-1" />Billing</TabsTrigger>
-          <TabsTrigger value="collections"><IndianRupee className="h-4 w-4 mr-1" />Collections</TabsTrigger>
           <TabsTrigger value="analytics"><BarChart3 className="h-4 w-4 mr-1" />Analytics</TabsTrigger>
         </TabsList>
-
-        {/* ========== COLLECTIONS TAB ========== */}
-        <TabsContent value="collections" className="space-y-4">
-          <DayCareCollectionsTab />
-        </TabsContent>
 
         {/* ========== PATIENTS TAB ========== */}
         <TabsContent value="patients" className="space-y-4">
