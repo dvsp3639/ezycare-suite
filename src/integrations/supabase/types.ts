@@ -2142,6 +2142,9 @@ export type Database = {
       lab_orders: {
         Row: {
           appointment_id: string | null
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           category: string
           clinical_notes: string | null
           collected_by: string
@@ -2164,6 +2167,7 @@ export type Database = {
           payment_status: string | null
           price: number
           priority: string
+          refund_status: string | null
           report_file_name: string | null
           report_file_url: string | null
           report_id: string | null
@@ -2176,6 +2180,9 @@ export type Database = {
         }
         Insert: {
           appointment_id?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category?: string
           clinical_notes?: string | null
           collected_by?: string
@@ -2198,6 +2205,7 @@ export type Database = {
           payment_status?: string | null
           price?: number
           priority?: string
+          refund_status?: string | null
           report_file_name?: string | null
           report_file_url?: string | null
           report_id?: string | null
@@ -2210,6 +2218,9 @@ export type Database = {
         }
         Update: {
           appointment_id?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           category?: string
           clinical_notes?: string | null
           collected_by?: string
@@ -2232,6 +2243,7 @@ export type Database = {
           payment_status?: string | null
           price?: number
           priority?: string
+          refund_status?: string | null
           report_file_name?: string | null
           report_file_url?: string | null
           report_id?: string | null
