@@ -55,7 +55,12 @@ interface DisplayLabOrder {
   testName: string;
   category: string;
   priority: "Routine" | "Urgent";
-  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed";
+  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed" | "Cancelled";
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
+  refundStatus?: string | null;
+
   price: number;
   paymentStatus?: string;
   paymentMode?: string | null;
