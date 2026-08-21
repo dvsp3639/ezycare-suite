@@ -25,6 +25,8 @@ export interface OpdReceiptData {
   opdType: string;
   paymentMode: string;
   fee: string;
+  /** Patient-reported problem (chief complaint) — not a diagnosis. */
+  problem?: string;
 }
 
 const e = escapeHtml;
