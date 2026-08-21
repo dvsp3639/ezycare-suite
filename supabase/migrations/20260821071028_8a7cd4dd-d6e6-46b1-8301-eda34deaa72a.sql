@@ -1,0 +1,11 @@
+REVOKE ALL ON FUNCTION public.ensure_vendor(uuid, text, text, text, text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.recalc_purchase_bill_payable(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.purchase_bill_set_due_date() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_vendor_payment(uuid, uuid, jsonb, text, date, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.create_purchase_return(uuid, jsonb, text, date) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.allocate_vendor_advance(uuid, uuid, numeric) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_vendor_payment(uuid, uuid, jsonb, text, date, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.create_purchase_return(uuid, jsonb, text, date) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.allocate_vendor_advance(uuid, uuid, numeric) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.ensure_vendor(uuid, text, text, text, text, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.recalc_purchase_bill_payable(uuid) TO service_role;
