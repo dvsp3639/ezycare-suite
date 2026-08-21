@@ -844,7 +844,7 @@ const DayCareCase = () => {
                         </Button>
                       </>
                     )}
-                    {!locked && i.itemType !== "medicine" && (
+                    {canEdit && !i.billId && i.itemType !== "medicine" && (
                       <Button size="icon" variant="ghost" onClick={() => removeItem(i)}>
                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                       </Button>
