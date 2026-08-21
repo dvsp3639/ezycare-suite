@@ -933,6 +933,18 @@ const Inventory = () => {
           <PurchaseInvoiceRepository openBillId={openBillId} onOpenedBillId={() => setOpenBillId(null)} />
         </TabsContent>
 
+        {/* ════════ SUPPLIERS TAB ════════ */}
+        <TabsContent value="suppliers">
+          <SuppliersTab />
+        </TabsContent>
+
+        {/* ════════ PAYABLES TAB ════════ */}
+        <TabsContent value="payables">
+          <PayablesTab />
+        </TabsContent>
+
+
+
         {/* ════════ DIAGNOSTICS TAB ════════ */}
         <TabsContent value="diagnostics">
            <div className="flex items-center justify-between mb-4">
