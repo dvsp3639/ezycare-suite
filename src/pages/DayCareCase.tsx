@@ -681,7 +681,7 @@ const DayCareCase = () => {
       )}
 
       {/* Unified medicine + consumable composer */}
-      {addType === "Item" && !locked && (
+      {addType === "Item" && canEdit && (
         <DayCareItemPicker
           sessionId={sessionId}
           items={stockItems}
@@ -697,7 +697,7 @@ const DayCareCase = () => {
       )}
 
       {/* Multi-select treatment composer */}
-      {addType === "Treatment" && !locked && (
+      {addType === "Treatment" && canEdit && (
         <DayCareTreatmentPicker
           treatments={treatmentOptions}
           addedNames={addedTreatmentNames}
@@ -708,7 +708,7 @@ const DayCareCase = () => {
       )}
 
       {/* Inline composer */}
-      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && !locked && (
+      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && canEdit && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
