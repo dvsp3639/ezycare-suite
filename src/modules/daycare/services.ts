@@ -171,6 +171,7 @@ export const daycareService = {
     return {
       ...snakeToCamel(row),
       bill: bill ? { ...snakeToCamel(bill), items: snakeToCamel(bill.daycare_bill_items) } : undefined,
+      bills: allBills.map((b: any) => ({ ...snakeToCamel(b), items: snakeToCamel(b.daycare_bill_items) })),
     };
   },
 
