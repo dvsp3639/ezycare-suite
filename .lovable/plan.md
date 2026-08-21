@@ -1,97 +1,53 @@
-# Super Admin: Subscriptions, AI Controls & Support Tickets
+# Vendor Credit / Accounts Payable — Step 1 Audit + Build Plan
 
-Three enterprise features added to `/super-admin`, plus a hospital-side Support inbox for admins.
+## A. What already exists (audit)
 
-## 1. Hospital Subscription Management
+**Inventory master (single source of truth)**
+- `inventory_items` (stock, batch_no, expiry_date, unit_price, selling_price, gst_percent, item_class Medicine/Consumable) + `medicines` for pharmacy.
+- Stock movement already handled by existing RPCs (pharmacy sale, day care issue/return, transfers). No new inventory needed.
 
-New table `hospital_subscriptions` (one-to-one with hospital):
-- `plan` (enum: `trial`, `basic`, `professional`, `enterprise`)
-- `status` (enum: `active`, `past_due`, `suspended`, `cancelled`, `trialing`)
-- `billing_cycle` (`monthly` / `yearly`)
-- `amount`, `currency` (INR default)
-- `started_at`, `current_period_end`, `trial_ends_at`, `cancelled_at`
-- `max_users`, `max_patients_per_month`, `features` (jsonb)
-- `notes` (super admin only)
+**Purchase entry**
+- `purchase_bills` (vendor as free text, invoice_no, bill_date, subtotal, gst_amount, discount, total_amount, net_payable, payment_mode, payment_status, approval/verify/import audit columns, source_files, manual_corrections, warnings).
+- `purchase_bill_items` (medicine_id, batch_no, expiry_date, quantity, free_quantity, purchase_rate, mrp, gst, amount).
+- `import_purchase_invoice(_supplier,_invoice,_items,_audit)` RPC — atomic: creates bill + items and increases stock exactly once. Used by the AI Purchase Invoice wizard (`UniversalScanner`) and shown in `PurchaseInvoiceRepository`.
 
-Super Admin UI (new "Subscriptions" tab):
-- Table of all hospitals with plan, status badge, renewal date, MRR
-- Edit dialog: change plan, extend period, suspend/reactivate, add notes
-- Summary cards: total MRR, active/trial/suspended counts, upcoming renewals (30d)
-- When status = `suspended` or `cancelled` → block hospital login server-side via `is_active` sync on `hospitals`
+**Supplier**
+- `vendors` table exists (name, contact, email, gst_no, categories, rating, avg_delivery_days, last_order_date) with `inventoryService.getVendors/createVendor/updateVendor`. Currently no UI screen and not linked to `purchase_bills` (vendor stored as text).
 
-Hospital side: read-only banner on Dashboard when trial ending in ≤7 days or `past_due`.
+**Payments / Accounts**
+- There is **no** `payment_transactions` ledger table — the "centralized payment engine" is currently per-module (pharmacy_orders, daycare_bills, lab_orders, appointments each hold payment_mode/status).
+- `accountsService.getExpenses` already pulls `purchase_bills` as "Purchase" expenses; `getRevenue` aggregates patient revenue. Accounts page renders P&L from these.
 
-## 2. AI Feature Toggle + Intelligence Monitoring
+## B. What is reused (no duplicates)
+- `vendors` table → extended into Supplier Master (no new supplier table).
+- `purchase_bills` / `purchase_bill_items` / `import_purchase_invoice` → extended for credit terms & payable (no new purchase system).
+- `inventory_items` stock engine → untouched; returns reuse the same update path.
+- `accountsService` → payable figures added as a separate read, no re-calculation of existing revenue.
 
-### Toggle
-Add `ai_enabled boolean default true` to `hospitals` table.
-- Super Admin: switch in Subscriptions row + dedicated "AI Controls" tab.
-- Client: new hook `useAIEnabled()` reads it once at login; feature flags:
-  - Universal AI Search, AI Scanner (Pharmacy/Inventory/Diagnostics), Voice input, Prescription scanner, Purchase invoice extraction.
-- When off: hide AI buttons across the app, show "AI disabled by administrator — use manual entry" tooltip. Edge functions (`medicine-scan-ai`, `prescription-scan-ai`, `universal-ai-search`, `voice-transcribe`) reject calls with 403 after checking hospital flag.
+## C. Minimum changes required
 
-### Intelligence Monitoring
-New table `ai_usage_events`:
-- `hospital_id`, `user_id`, `feature` (enum: prescription_scan, invoice_scan, universal_search, voice_transcribe, medicine_scan)
-- `model`, `tokens_in`, `tokens_out`, `latency_ms`
-- `status` (`success`/`error`/`low_confidence`)
-- `confidence_score` numeric, `was_corrected` boolean, `correction_delta` jsonb
-- `created_at`
-
-All 4 edge functions log one row per invocation (fire-and-forget insert). Existing correction tables (`prescription_corrections`, `scanner_corrections`) already track manual overrides — we backfill by joining on time proximity.
-
-Super Admin "AI Monitoring" tab per hospital:
-- KPI cards: total calls (7d/30d), success rate, avg confidence, correction rate, avg latency, credits est.
-- Charts (recharts): calls/day stacked by feature, accuracy trend, top corrected medicine names.
-- Feature breakdown table.
-- Export CSV.
-
-## 3. Customer Support Tickets
-
-New tables:
-- `support_tickets`: `id`, `hospital_id`, `created_by`, `subject`, `category` (enum: bug, feature, billing, ai, training, other), `priority` (low/medium/high/urgent), `status` (open, in_progress, waiting_customer, resolved, closed), `assigned_to` (super admin uuid), `first_response_at`, `resolved_at`, `sla_due_at`, timestamps.
-- `support_ticket_messages`: `ticket_id`, `sender_id`, `sender_role` (hospital / super_admin), `body` text, `attachments` jsonb (storage paths), `internal_note` boolean (super admin only), `created_at`.
-- Storage bucket `support-attachments` (private, RLS by ticket → hospital scope).
-
-RLS:
-- Hospital admins: see/create tickets for their own hospital, reply to their own tickets, cannot see `internal_note = true` messages.
-- Super admin: full access, can set status/priority/assignee, post internal notes.
-
-### Hospital side ("Support" module in sidebar for admin role)
-- Ticket list (status filter, search)
-- New ticket form (subject, category, priority, description, attach files)
-- Ticket thread view: chronological messages, reply box, status pill, "Reopen" if resolved
-- Notification badge on sidebar for unread replies
-
-### Super Admin side (new "Support" tab)
-- Ticket queue with filters (status, priority, hospital, assignee, SLA)
-- Ticket detail: reply, internal note toggle, change status/priority/assignee, hospital context sidebar (plan, AI status, recent activity)
-- SLA rules: urgent 2h, high 8h, medium 24h, low 72h — computed on create
-- Dashboard KPIs: open count, breached SLA, avg first response, CSAT (optional post-close 1-5 rating in a follow-up)
-
-## Files
-
-**Migrations (one file)**
-- `hospital_subscriptions` + `hospitals.ai_enabled` + `ai_usage_events` + `support_tickets` + `support_ticket_messages` + storage bucket + RLS + GRANTs + `has_role('super_admin')` policies.
-
-**Edge functions**
-- Update `medicine-scan-ai`, `prescription-scan-ai`, `universal-ai-search`, `voice-transcribe`: check `hospitals.ai_enabled`, log `ai_usage_events`.
-- Extend `admin-api`: subscriptions CRUD, ai monitoring aggregate endpoint, tickets CRUD.
+**Database (additive only)**
+1. `vendors`: add `contact_person`, `mobile`, `address`, `payment_terms`, `credit_days` (default 30), `status` ('Active'/'Inactive').
+2. `purchase_bills`: add `vendor_id` (FK vendors, nullable), `received_date`, `po_number`, `payment_terms`, `credit_days`, `due_date`, `paid_amount` (default 0), `outstanding_amount`, keep existing `payment_status` but standardise values UNPAID / PARTIALLY PAID / PAID / OVERDUE.
+3. New `vendor_payments` — one row per payment split (bill_id nullable for advances, vendor_id, amount, mode, ref_no, paid_on, created_by, notes). This is the payable-side ledger; patient-side flows are untouched.
+4. New `purchase_returns` + `purchase_return_items` — item, batch, qty, reason, value; reduces stock and creates a supplier credit. Original invoice never modified.
+5. RPCs (SECURITY DEFINER, atomic):
+   - `record_vendor_payment(_vendor_id,_bill_id,_splits jsonb,_notes)` — inserts splits, recalculates paid/outstanding/status on the bill.
+   - `create_purchase_return(_bill_id,_items jsonb,_reason)` — decreases stock, creates return + credit, adjusts payable.
+   - `allocate_vendor_advance(_vendor_id,_bill_id,_amount)`.
+   - Trigger to set `due_date = bill_date + credit_days` and keep status/OVERDUE consistent.
+6. Audit: `vendor_ledger_audit` rows written by each RPC (user, time, action, reference, amount). No hard deletes — reversals only.
 
 **Frontend**
-- `src/pages/SuperAdminConsole.tsx`: add tabs Subscriptions, AI Monitoring, Support (extract subcomponents into `src/components/superadmin/`).
-- `src/components/superadmin/SubscriptionsTab.tsx`
-- `src/components/superadmin/AIMonitoringTab.tsx` (uses recharts)
-- `src/components/superadmin/SupportTab.tsx` + `SupportTicketDetail.tsx`
-- `src/pages/Support.tsx` (hospital admin)
-- `src/hooks/useAIEnabled.ts` + wire into `UniversalSearch`, `MedicineInputBar`, `PurchaseInvoiceRepository`, prescription scanner, voice input to hide/disable when false.
-- `src/data/modules.ts` + `AppSidebar.tsx`: add "Support" entry for admins.
+- `src/modules/payables/` — types, services, hooks (mirrors existing module structure).
+- Inventory page: new **Suppliers** tab (CRUD + search + activate/deactivate) and **Payables** tab (supplier ledger, filters by date/supplier/status, summary cards: Total Purchases / Paid / Outstanding / Overdue / Advances / Returns).
+- `VendorPaymentDialog` — split payment rows (Cash/UPI/Card/Bank/Other), full/partial, validates total ≤ outstanding.
+- `PurchaseReturnDialog` — pick bill items, qty ≤ purchased, reason.
+- `PurchaseInvoiceRepository`: add Due Date / Paid / Outstanding / Status columns and Pay / Return actions (existing view untouched otherwise).
+- Purchase invoice wizard: add Supplier picker (from vendors), Received Date, PO No., Payment Terms, Credit Days.
+- Accounts page: a **Payables** section showing purchases, supplier payments, outstanding, overdue, advances, returns — read from the new service, patient revenue untouched.
 
-## Rollout order
-1. Migration (schema + RLS + bucket).
-2. admin-api endpoints.
-3. Super Admin UI tabs.
-4. AI toggle enforcement (client + edge functions) & usage logging.
-5. Hospital Support page + notifications.
+**Rollout order**: Stage 2 (supplier master) → 3/4 (invoice + credit terms, verify stock increments once) → 5 (payments) → 6 (ledger) → 7 (returns) → 8 (advances) → 9 (accounts) → 10 (audit) → 11 regression pass over pharmacy sale, prescription order, day care medicine/consumable, lab payment, OP/IP billing, inventory movement.
 
-Scope note: no payment gateway integration in this pass — subscription state is managed manually by super admin. Stripe/Razorpay hookup can be a later phase.
+## D. Architecture note to confirm
+The prompt assumes a centralized payment engine exists. It does not yet — payments live per module. Plan: keep vendor payments in a dedicated `vendor_payments` ledger built to the same shape, so a future unified ledger can absorb it without rework. Payables stay strictly separate from patient revenue.
