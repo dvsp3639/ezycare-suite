@@ -1051,21 +1051,12 @@ const DayCareCase = () => {
                 </Button>
               )}
               {openBill && (
-                <>
-                  <div>
-                    <Label className="text-xs">Payment mode</Label>
-                    <Select value={paymentMode} onValueChange={setPaymentMode}>
-                      <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {["Cash", "Card", "UPI", "Insurance"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={collectPayment} disabled={busy}>
-                    <IndianRupee className="h-4 w-4 mr-1" />Collect payment
-                  </Button>
-                </>
+                <Button onClick={() => setPaymentOpen(true)} disabled={busy}>
+                  <IndianRupee className="h-4 w-4 mr-1" />
+                  {Number(openBill.amountPaid) > 0 ? "Collect balance" : "Collect payment"}
+                </Button>
               )}
+
               {!openBill && paidBills.length > 0 && pendingItems.length === 0 && !caseClosed && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
