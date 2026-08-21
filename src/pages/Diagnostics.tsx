@@ -116,6 +116,11 @@ function mapDbOrder(o: any): DisplayLabOrder {
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
     sampleCollectedAtRaw: o.sampleCollectedAt || null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
+    cancelledAt: o.cancelledAt || null,
+    cancelledBy: o.cancelledBy || null,
+    cancellationReason: o.cancellationReason || null,
+    refundStatus: o.refundStatus || null,
+
     results: (o.results || []).map((r: any) => ({
       parameter: r.parameter,
       value: r.value || "",
