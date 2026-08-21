@@ -808,8 +808,8 @@ const DayCareCase = () => {
                   </TableCell>
                 </TableRow>
               ))}
-              {items.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No items yet — add treatment, medicine, lab or consumable in any order.</TableCell></TableRow>
+              {billableItems.length === 0 && (
+                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No billable items yet — add treatment, medicine or consumable in any order. Lab tests are billed in Diagnostics.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
