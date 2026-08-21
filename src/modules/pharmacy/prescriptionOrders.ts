@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type PrescriptionOrderStatus = "Pending" | "Dispensed" | "Completed" | "Cancelled";
+export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
 export interface PrescriptionOrderItem {
   id: string;
@@ -11,6 +12,11 @@ export interface PrescriptionOrderItem {
   duration: string;
   instructions: string;
   quantity: number;
+  /** Per-line status — a single out-of-stock medicine can be cancelled without touching the rest. */
+  status: PrescriptionOrderItemStatus;
+  cancelReason: string;
+  cancelledAt: string | null;
+  cancelledByName: string;
 }
 
 export interface PrescriptionOrder {
