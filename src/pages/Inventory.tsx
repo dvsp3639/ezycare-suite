@@ -18,7 +18,7 @@ import {
   AlertTriangle, CheckCircle2, QrCode, Scan, TrendingUp, TrendingDown,
   Building2, IndianRupee, Clock, XCircle, Landmark, Wrench, CalendarCheck, BedDouble, Star,
 } from "lucide-react";
-import { Receipt, Stethoscope } from "lucide-react";
+import { Receipt, Stethoscope, Wallet } from "lucide-react";
 import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { SuppliersTab } from "@/components/inventory/SuppliersTab";
