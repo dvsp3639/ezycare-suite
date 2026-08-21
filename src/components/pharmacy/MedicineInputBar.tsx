@@ -89,7 +89,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 /* ---------------- component ---------------- */
 
-const QUICK_QTYS = [5, 10, 15, 20];
+const QUICK_QTYS = [5, 10, 15, 20] as const;
 
 /** Pharmacist-only batch expiry helper (dd/mm/yyyy + status). */
 function expiryInfo(raw?: string | null) {
@@ -541,15 +541,31 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
                 key={q}
                 type="button"
                 size="sm"
-                variant={Number(qty) === q ? "default" : "outline"}
+                variant="outline"
                 className="h-8 px-3"
                 disabled={q > remaining}
-                onClick={() => setQty(String(q))}
+                onClick={() => confirmAdd(q)}
+                title={`Add ${q} ${selected.unit || "unit(s)"}`}
               >
                 {q}
               </Button>
             ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-8 px-3"
+              onClick={() => {
+                const input = document.getElementById("medicine-custom-qty") as HTMLInputElement | null;
+                input?.focus();
+                input?.select();
+              }}
+              title="Enter a custom quantity"
+            >
+              Custom
+            </Button>
             <Input
+              id="medicine-custom-qty"
               type="number"
               min={1}
               max={remaining || 1}
@@ -557,7 +573,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
               onChange={(e) => setQty(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirmAdd(Number(qty)); } }}
               className="h-8 w-24"
-              aria-label="Quantity"
+              aria-label="Custom quantity"
               placeholder="Qty"
             />
             <Button type="button" size="sm" className="h-8" disabled={remaining <= 0} onClick={() => confirmAdd(Number(qty))}>
@@ -579,7 +595,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
         <span>
           {recording ? "Listening… speak names with quantity (e.g. \"Dolo 650 two, Augmentin one\")"
             : scanBusy ? "Reading image…"
-            : "Type to search, select a medicine, then pick a quantity (5/10/15/20 or custom)."}
+            : "Type to search, select a medicine, then click 5/10/15/20 to add instantly or type a custom quantity."}
         </span>
         {lastAdded.length > 0 && (
           <div className="flex flex-wrap gap-1 justify-end">
