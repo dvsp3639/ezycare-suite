@@ -217,7 +217,7 @@ const DayCareCase = () => {
       paymentMode: bill.paymentMode || "",
       paymentStatus: bill.paymentStatus || "Pending",
     };
-  }, [bill, session, items]);
+  }, [viewedBill, session, items]);
 
   // Only medicines that physically exist in inventory, with live stock.
   const medicineOptions: MedicineOption[] = useMemo(
