@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export type PrescriptionOrderStatus = "Pending" | "Dispensed" | "Completed" | "Cancelled";
+export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
 export interface PrescriptionOrderItem {
   id: string;
@@ -11,6 +12,11 @@ export interface PrescriptionOrderItem {
   duration: string;
   instructions: string;
   quantity: number;
+  /** Per-line status — a single out-of-stock medicine can be cancelled without touching the rest. */
+  status: PrescriptionOrderItemStatus;
+  cancelReason: string;
+  cancelledAt: string | null;
+  cancelledByName: string;
 }
 
 export interface PrescriptionOrder {
@@ -82,6 +88,10 @@ function mapOrder(row: any): PrescriptionOrder {
       duration: i.duration || "",
       instructions: i.instructions || "",
       quantity: Number(i.quantity) || 1,
+      status: (i.status || "Pending") as PrescriptionOrderItemStatus,
+      cancelReason: i.cancel_reason || "",
+      cancelledAt: i.cancelled_at || null,
+      cancelledByName: i.cancelled_by_name || "",
     })),
   };
 }
@@ -155,5 +165,19 @@ export const prescriptionOrderService = {
     });
     if (error) throw error;
     return data as { order_id: string; status: string; changed: boolean };
+  },
+
+  /**
+   * Cancels a single prescribed medicine (e.g. out of stock). Reason is mandatory;
+   * the RPC stamps who cancelled it and when. No stock is deducted and no charge is
+   * created. The order itself is only cancelled when every line is cancelled.
+   */
+  async cancelItem(itemId: string, reason: string) {
+    const { data, error } = await (supabase as any).rpc("cancel_prescription_order_item", {
+      _item_id: itemId,
+      _reason: reason,
+    });
+    if (error) throw error;
+    return data as { order_id: string; remaining_items: number; order_status: string };
   },
 };

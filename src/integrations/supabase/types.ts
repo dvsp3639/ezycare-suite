@@ -3233,6 +3233,10 @@ export type Database = {
       }
       prescription_order_items: {
         Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cancelled_by_name: string | null
           created_at: string
           dosage: string | null
           duration: string | null
@@ -3244,8 +3248,13 @@ export type Database = {
           medicine_name: string
           order_id: string
           quantity: number
+          status: string
         }
         Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           created_at?: string
           dosage?: string | null
           duration?: string | null
@@ -3257,8 +3266,13 @@ export type Database = {
           medicine_name: string
           order_id: string
           quantity?: number
+          status?: string
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           created_at?: string
           dosage?: string | null
           duration?: string | null
@@ -3270,6 +3284,7 @@ export type Database = {
           medicine_name?: string
           order_id?: string
           quantity?: number
+          status?: string
         }
         Relationships: [
           {
@@ -5033,6 +5048,10 @@ export type Database = {
             }
             Returns: Json
           }
+      cancel_prescription_order_item: {
+        Args: { _item_id: string; _reason: string }
+        Returns: Json
+      }
       complete_prescription_order: {
         Args: { _order_id: string; _pharmacy_order_id?: string }
         Returns: Json

@@ -4,7 +4,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ClipboardList, RefreshCw, Stethoscope, PackageCheck, AlertTriangle } from "lucide-react";
+import { ClipboardList, RefreshCw, Stethoscope, PackageCheck, AlertTriangle, Ban } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { istDisplayDateTime } from "@/lib/datetime";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import {
@@ -24,6 +31,11 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
   const [orders, setOrders] = useState<PrescriptionOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<PrescriptionOrder | null>(null);
+  const { toast } = useToast();
+  // Out-of-stock cancellation is per medicine line — never the whole patient order.
+  const [cancelTarget, setCancelTarget] = useState<{ orderId: string; itemId: string; name: string } | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,6 +49,38 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
   }, []);
 
   useEffect(() => { load(); }, [load, refreshToken]);
+
+  // Keep the open preview in sync with the freshly loaded list.
+  useEffect(() => {
+    setPreview((p) => (p ? orders.find((o) => o.id === p.id) ?? null : p));
+  }, [orders]);
+
+  const confirmCancelItem = async () => {
+    if (!cancelTarget) return;
+    const reason = cancelReason.trim();
+    if (!reason) {
+      toast({ title: "Reason required", description: "Enter why this medicine is being cancelled.", variant: "destructive" });
+      return;
+    }
+    setCancelling(true);
+    try {
+      const res = await prescriptionOrderService.cancelItem(cancelTarget.itemId, reason);
+      toast({
+        title: "Medicine cancelled",
+        description:
+          res.remaining_items === 0
+            ? `${cancelTarget.name} cancelled — no medicines left, order marked Cancelled.`
+            : `${cancelTarget.name} cancelled. Remaining medicines are unaffected.`,
+      });
+      setCancelTarget(null);
+      setCancelReason("");
+      await load();
+    } catch (e: any) {
+      toast({ title: "Cancellation failed", description: e.message, variant: "destructive" });
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   return (
     <div className="bg-card rounded-xl border border-border p-5 mb-6">
@@ -77,7 +121,10 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   <span>· {o.mobile || "—"}</span>
                   <span className="flex items-center gap-1">· <Stethoscope className="h-3 w-3" /> {o.doctorName || "—"}</span>
                   <span>· {o.prescribedAt ? format(new Date(o.prescribedAt), "dd/MM/yyyy HH:mm") : "—"}</span>
-                  <span>· {o.items.length} medicine(s)</span>
+                  <span>· {o.items.filter((i) => i.status !== "Cancelled").length} medicine(s)</span>
+                  {o.items.some((i) => i.status === "Cancelled") && (
+                    <span className="text-destructive">· {o.items.filter((i) => i.status === "Cancelled").length} cancelled</span>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -124,25 +171,56 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                     <TableHead>Duration</TableHead>
                     <TableHead className="text-right">Qty</TableHead>
                     <TableHead className="text-right">Stock</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {preview.items.map((i) => {
                     const inv = stockByName(i.medicineName);
-                    const short = !inv || inv.stock < i.quantity;
+                    const stock = inv?.stock ?? 0;
+                    const outOfStock = stock <= 0;
+                    const short = !outOfStock && stock < i.quantity;
+                    const cancelled = i.status === "Cancelled";
                     return (
-                      <TableRow key={i.id}>
+                      <TableRow key={i.id} className={cn(cancelled && "opacity-60")}>
                         <TableCell className="text-xs font-medium">
-                          {i.medicineName}
+                          <span className={cn(cancelled && "line-through")}>{i.medicineName}</span>
                           {i.instructions ? <span className="block text-[10px] text-muted-foreground">{i.instructions}</span> : null}
+                          {cancelled && (
+                            <span className="block text-[10px] text-destructive">
+                              Cancelled — {i.cancelReason || "no reason"}
+                              {i.cancelledByName ? ` · by ${i.cancelledByName}` : ""}
+                              {i.cancelledAt ? ` · ${istDisplayDateTime(i.cancelledAt)}` : ""}
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell className="text-xs">{i.dosage || "—"}</TableCell>
                         <TableCell className="text-xs">{i.frequency || "—"}</TableCell>
                         <TableCell className="text-xs">{i.duration || "—"}</TableCell>
                         <TableCell className="text-xs text-right">{i.quantity}</TableCell>
-                        <TableCell className={cn("text-xs text-right", short && "text-destructive font-medium")}>
-                          {inv ? inv.stock : "Not in stock"}
-                          {short && <AlertTriangle className="h-3 w-3 inline ml-1" />}
+                        <TableCell className={cn("text-xs text-right", (short || outOfStock) && "text-destructive font-medium")}>
+                          {outOfStock ? (
+                            <Badge variant="destructive" className="text-[10px]">Out of Stock</Badge>
+                          ) : (
+                            <>
+                              {stock}
+                              {short && <AlertTriangle className="h-3 w-3 inline ml-1" />}
+                            </>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {cancelled ? (
+                            <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40">Cancelled</Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => { setCancelTarget({ orderId: preview.id, itemId: i.id, name: i.medicineName }); setCancelReason(outOfStock ? "Out of stock" : ""); }}
+                            >
+                              <Ban className="h-3.5 w-3.5 mr-1" />Cancel item
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -153,12 +231,45 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreview(null)}>Close</Button>
-            <Button onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}>
+            <Button
+              disabled={!preview || preview.items.every((i) => i.status === "Cancelled")}
+              onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}
+            >
               <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!cancelTarget} onOpenChange={(v) => { if (!v && !cancelling) { setCancelTarget(null); setCancelReason(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel “{cancelTarget?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Only this medicine is cancelled — the rest of the patient's order stays active. No stock is deducted and
+              no charge is created for it. Your name and the date &amp; time are recorded.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-foreground">Cancellation reason *</label>
+            <Textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="e.g. Out of stock — advise doctor for alternative"
+              rows={3}
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>Keep item</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancelling || !cancelReason.trim()}
+              onClick={(e) => { e.preventDefault(); confirmCancelItem(); }}
+            >
+              Cancel item
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
