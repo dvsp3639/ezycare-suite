@@ -140,7 +140,11 @@ export const daycareService = {
       .maybeSingle();
     if (error) throw error;
     if (!data) return null;
-    const bill = (data as any).daycare_bills?.[0];
+    const allBills = [...((data as any).daycare_bills || [])].sort(
+      (a: any, b: any) => (a.bill_seq || 1) - (b.bill_seq || 1),
+    );
+    // The "current" bill is the open (unpaid) one; paid bills stay locked as history.
+    const bill = allBills.find((b: any) => b.payment_status !== "Paid") || allBills[allBills.length - 1];
     const row: any = data;
 
     // Patient identity is owned by the patient master record — backfill missing
