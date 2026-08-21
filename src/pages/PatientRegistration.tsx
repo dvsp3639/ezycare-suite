@@ -18,7 +18,9 @@ import { clinicService } from "@/modules/clinic/services";
 import { snakeToCamel } from "@/lib/caseConverter";
 import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
+import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
 import PatientProblemSelect from "@/components/patients/PatientProblemSelect";
+
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { renderOpdReceiptBody, opdReceiptStyles, type OpdReceiptTemplate } from "@/lib/printTemplates";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
