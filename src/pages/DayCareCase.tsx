@@ -854,9 +854,6 @@ const DayCareCase = () => {
             </p>
           </CardContent>
         </Card>
-
-          </CardContent>
-        </Card>
       )}
 
       <LabReportViewerDialog order={reportOrder} onClose={() => setReportOrder(null)} />
