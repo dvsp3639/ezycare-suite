@@ -72,6 +72,9 @@ export function PatientHistoryPanel({ registrationNumber, currentAppointmentId }
               </Button>
             </div>
 
+            {v.chiefComplaint && (
+              <p className="text-sm"><span className="text-muted-foreground text-xs">Patient problem: </span>{v.chiefComplaint}</p>
+            )}
             {v.diagnosis && (
               <p className="text-sm"><span className="text-muted-foreground text-xs">Diagnosis: </span>{v.diagnosis}</p>
             )}
@@ -157,6 +160,7 @@ function VisitDetail({ v }: { v: any }) {
 
       <section className="space-y-1">
         <h4 className="text-sm font-semibold flex items-center gap-1"><FileText className="h-3.5 w-3.5" /> Clinical</h4>
+        <Row label="Patient problem" value={v.chiefComplaint} />
         <Row label="Diagnosis" value={v.diagnosis} />
         <Row label="Doctor notes" value={v.doctorNotes} />
       </section>

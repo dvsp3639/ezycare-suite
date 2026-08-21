@@ -80,6 +80,7 @@ function mapDbAppointment(a: any): QueueEntry {
     opdType: a.opdType || "Normal",
     status: a.status || "Waiting",
     checkInTime: a.checkInTime || "",
+    chiefComplaint: a.chiefComplaint || undefined,
     diagnosis: a.diagnosis || undefined,
     doctorNotes: a.doctorNotes || undefined,
     followUpDate: a.followUpDate || undefined,
