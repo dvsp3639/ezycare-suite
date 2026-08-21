@@ -582,26 +582,41 @@ const DayCareCase = () => {
     }
   };
 
-  const collectPayment = async () => {
+  const collectPayment = async (lines: SplitLine[]) => {
     if (!openBill) return;
     setBusy(true);
     try {
-      // Locks this bill and stamps its items so paid lines can never change.
-      await daycareService.markBillPaid(openBill.id, paymentMode);
-      // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
-      await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
+      // Split / part payments are recorded on the bill; items lock only when fully paid.
+      const res = await daycareService.collectPayment(
+        openBill.id,
+        lines,
+        `${openBill.id}-${Date.now()}`,
+      );
+      const modeLabel = lines.map((l) => l.mode).join(" + ");
+      if (res.payment_status === "Paid") {
+        // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
+        await daycareService.markSessionLabOrdersPaid(sessionId, modeLabel);
+        setAddingExtra(false);
+        setViewBillId(openBill.id);
+      }
       await Promise.all([refetchLabs(), refetchItems()]);
       qc.invalidateQueries({ queryKey: ["diagnostics"] });
-      setAddingExtra(false);
-      setViewBillId(openBill.id);
       refreshCase();
-      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(openBill.grandTotal).toLocaleString()}` });
+      setPaymentOpen(false);
+      toast({
+        title: res.payment_status === "Paid" ? "Payment collected" : "Part payment recorded",
+        description:
+          res.payment_status === "Paid"
+            ? `${modeLabel} — ₹${Number(res.amount_paid).toLocaleString()}`
+            : `${modeLabel} — ₹${Number(res.amount_paid).toLocaleString()} paid · ₹${Number(res.balance).toLocaleString()} due`,
+      });
     } catch (e: any) {
       toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
     } finally {
       setBusy(false);
     }
   };
+
 
   const completeCase = async () => {
     setBusy(true);
