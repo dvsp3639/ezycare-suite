@@ -89,7 +89,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 /* ---------------- component ---------------- */
 
-const QUICK_QTYS = [5, 10, 15, 20];
+const QUICK_QTYS = [5, 10, 15, 20] as const;
 
 /** Pharmacist-only batch expiry helper (dd/mm/yyyy + status). */
 function expiryInfo(raw?: string | null) {
