@@ -30,9 +30,10 @@ import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import {
   useLabTestCatalog, useLabOrders,
-  useUpdateLabOrderStatus, useUpdateLabOrderPayment, useSaveLabResults,
+  useUpdateLabOrderStatus, useUpdateLabOrderPayment, useSaveLabResults, useCancelLabOrder,
   useCreateTestCatalogItem, useUpdateTestCatalogItem, useDeleteTestCatalogItem,
 } from "@/modules/diagnostics/hooks";
+
 import type { LabTestCatalogItem } from "@/modules/diagnostics/types";
 import { WalkInLabOrderDialog } from "@/components/diagnostics/WalkInLabOrderDialog";
 import { DayCareCaseSearchDialog } from "@/components/diagnostics/DayCareCaseSearchDialog";
