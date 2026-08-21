@@ -174,7 +174,8 @@ const DayCareCase = () => {
 
   const billDoc: DayCareBillDoc | null = useMemo(() => {
     if (!bill || !session) return null;
-    const lines = (bill.items?.length ? bill.items : items).map((i: any) => ({
+    const source = bill.items?.length ? bill.items : items.filter((i: any) => i.itemType !== "investigation");
+    const lines = source.map((i: any) => ({
       category: i.category || billCategory[uiItemType(i.itemType)] || "Other",
       description: i.description || i.name,
       qty: Number(i.qty) || 0,
@@ -521,13 +522,15 @@ const DayCareCase = () => {
     }
   };
 
-  const subtotal = items.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
+  // Lab tests are billed by Diagnostics, so they never contribute to the Day Care bill.
+  const billableItems = items.filter((i: any) => i.itemType !== "investigation");
+  const subtotal = billableItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
   const grandTotal = Math.max(0, subtotal - discount);
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
   const generateBill = async () => {
-    if (!items.length) return;
+    if (!billableItems.length) return;
     setBusy(true);
     try {
       await daycareService.createBill(
@@ -535,7 +538,7 @@ const DayCareCase = () => {
           session_id: sessionId, hospital_id: hospitalId, subtotal, discount, tax: 0,
           grand_total: grandTotal, payment_status: "Pending",
         } as any,
-        items.map((i: any) => ({
+        billableItems.map((i: any) => ({
           hospital_id: hospitalId,
           description: i.name,
           category: billCategory[uiItemType(i.itemType)] || "Other",
@@ -769,26 +772,11 @@ const DayCareCase = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((i: any) => (
+              {billableItems.map((i: any) => (
                 <TableRow key={i.id}>
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
-                    {i.itemType === "investigation" && (() => {
-                      const order = i.labOrderId ? labOrderById.get(i.labOrderId) : null;
-                      if (!order) return null;
-                      return (
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge variant="outline" className="text-[10px]">{order.status}</Badge>
-                          <Badge variant="outline" className="text-[10px]">{order.paymentStatus || "Pending"}</Badge>
-                          {order.status === "Completed" && (
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[11px]" onClick={() => setReportOrder(order)}>
-                              <FileText className="h-3 w-3 mr-1" />Open report
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })()}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
@@ -820,15 +808,15 @@ const DayCareCase = () => {
                   </TableCell>
                 </TableRow>
               ))}
-              {items.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No items yet — add treatment, medicine, lab or consumable in any order.</TableCell></TableRow>
+              {billableItems.length === 0 && (
+                <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-6">No billable items yet — add treatment, medicine or consumable in any order. Lab tests are billed in Diagnostics.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
 
-      {/* Medicine audit trail */}
+      {/* Lab tests — ordered here, billed and paid in Diagnostics */}
       {labOrders.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
@@ -839,11 +827,8 @@ const DayCareCase = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead>Test</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Ordered</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment</TableHead>
-                  <TableHead>Sample ID</TableHead>
                   <TableHead className="text-right">Report</TableHead>
                 </TableRow>
               </TableHeader>
@@ -851,11 +836,8 @@ const DayCareCase = () => {
                 {(labOrders as any[]).map((o) => (
                   <TableRow key={o.id}>
                     <TableCell className="text-xs font-medium">{o.testName}</TableCell>
-                    <TableCell className="text-[11px] text-muted-foreground">{o.orderSource || "Day Care"}</TableCell>
-                    <TableCell className="text-[11px]">{istDisplayDateTime(o.orderedAt)}</TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{o.status}</Badge></TableCell>
                     <TableCell><Badge variant="outline" className="text-[10px]">{o.paymentStatus || "Pending"}</Badge></TableCell>
-                    <TableCell className="text-[11px] text-muted-foreground">{o.sampleId || "—"}</TableCell>
                     <TableCell className="text-right">
                       {o.status === "Completed" ? (
                         <Button size="sm" variant="ghost" onClick={() => setReportOrder(o)}>
@@ -868,7 +850,7 @@ const DayCareCase = () => {
               </TableBody>
             </Table>
             <p className="text-[11px] text-muted-foreground mt-2">
-              Case ID: {sessionId} — orders appear in Diagnostics for payment, sample collection, processing and reporting.
+              Lab charges are billed and collected in Diagnostics — they are not part of the Day Care bill.
             </p>
           </CardContent>
         </Card>
@@ -996,7 +978,7 @@ const DayCareCase = () => {
 
             <div className="flex flex-wrap items-end gap-2">
               {!bill && (
-                <Button onClick={generateBill} disabled={busy || items.length === 0}>
+                <Button onClick={generateBill} disabled={busy || billableItems.length === 0}>
                   <Receipt className="h-4 w-4 mr-1" />Generate bill
                 </Button>
               )}
