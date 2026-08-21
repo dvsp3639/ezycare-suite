@@ -27,6 +27,7 @@ import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
+import { DayCarePaymentDialog, type SplitLine } from "@/components/daycare/DayCarePaymentDialog";
 import type { DayCareBillDoc } from "@/lib/daycareBill";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
