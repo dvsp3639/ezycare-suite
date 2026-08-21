@@ -948,12 +948,27 @@ const DayCareCase = () => {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(o.items || []).map((it: any) => (
-                      <TableRow key={it.id}>
-                        <TableCell className="text-xs font-medium">{it.medicineName}</TableCell>
-                        <TableCell className="text-xs text-right">{Number(it.quantity)}</TableCell>
-                      </TableRow>
-                    ))}
+                    {(o.items || []).map((it: any) => {
+                      const cancelled = it.status === "Cancelled";
+                      return (
+                        <TableRow key={it.id} className={cancelled ? "opacity-70" : undefined}>
+                          <TableCell className="text-xs font-medium">
+                            <span className={cancelled ? "line-through" : undefined}>{it.medicineName}</span>
+                            {cancelled && (
+                              <>
+                                <Badge variant="outline" className="ml-2 text-[10px] text-destructive border-destructive/40">Cancelled</Badge>
+                                <span className="block text-[10px] text-muted-foreground">
+                                  {it.cancelReason || "No reason"}
+                                  {it.cancelledByName ? ` · by ${it.cancelledByName}` : ""}
+                                  {it.cancelledAt ? ` · ${istDisplayDateTime(it.cancelledAt)}` : ""}
+                                </span>
+                              </>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs text-right">{Number(it.quantity)}</TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>

@@ -250,7 +250,8 @@ const Pharmacy = () => {
       doctor: order.doctorName || patient?.doctor || "",
       diagnosis: order.diagnosis || patient?.diagnosis || "",
     } as ClinicPatient);
-    const items: PharmacyOrderItem[] = order.items.map((pi) => {
+    // Cancelled (e.g. out-of-stock) lines are never dispensed, billed or deducted.
+    const items: PharmacyOrderItem[] = order.items.filter((pi) => pi.status !== "Cancelled").map((pi) => {
       const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
       const qty = pi.quantity || 1;
       return {
