@@ -381,53 +381,7 @@ const DayCareCase = () => {
 
     setBusy(true);
     try {
-      const lineTotal = qty * selected.price + gstAmount;
-      await daycareService.addCaseItem({
-        session_id: sessionId,
-        hospital_id: hospitalId,
-        item_type: dbItemType[addType],
-        name: selected.name,
-        ref_id: selected.id || null,
-        qty,
-        unit_price: selected.price,
-        total: lineTotal,
-        status: "Completed",
-      });
-
-      // Pull in configured consumables for this treatment
-      if (addType === "Treatment" && selected.consumables?.length) {
-        for (const c of selected.consumables) {
-          const cQty = (Number(c.qty) || 1) * qty;
-          const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
-          if (c.inventoryItemId) {
-            // Linked to inventory → deduct stock through the shared engine.
-            try {
-              await daycareService.issueConsumable({
-                sessionId,
-                inventoryItemId: c.inventoryItemId,
-                qty: cQty,
-                unitPrice: cPrice,
-                name: c.itemName,
-              });
-              continue;
-            } catch (err: any) {
-              toast({ title: `Stock not deducted for ${c.itemName}`, description: err.message, variant: "destructive" });
-            }
-          }
-          await daycareService.addCaseItem({
-            session_id: sessionId,
-            hospital_id: hospitalId,
-            item_type: dbItemType.Consumable,
-            name: c.itemName,
-            ref_id: c.inventoryItemId || null,
-            qty: cQty,
-            unit_price: cPrice,
-            total: cQty * cPrice,
-            status: "Completed",
-          });
-        }
-      }
-
+      await persistTreatment(selected, qty);
       await refetchItems();
       qc.invalidateQueries({ queryKey: ["inventory"] });
       setAddType(null);
@@ -440,6 +394,82 @@ const DayCareCase = () => {
       setBusy(false);
     }
   };
+
+  /** Persist a single treatment line + its configured consumables. */
+  const persistTreatment = async (
+    t: { id?: string; name: string; price: number; gstPercent?: number; consumables?: any[] },
+    q: number,
+  ) => {
+    const gst = ((Number(t.gstPercent) || 0) * q * t.price) / 100;
+    await daycareService.addCaseItem({
+      session_id: sessionId,
+      hospital_id: hospitalId,
+      item_type: dbItemType.Treatment,
+      name: t.name,
+      ref_id: t.id || null,
+      qty: q,
+      unit_price: t.price,
+      total: q * t.price + gst,
+      status: "Completed",
+    });
+
+    // Pull in configured consumables for this treatment
+    for (const c of t.consumables || []) {
+      const cQty = (Number(c.qty) || 1) * q;
+      const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
+      if (c.inventoryItemId) {
+        // Linked to inventory → deduct stock through the shared engine.
+        try {
+          await daycareService.issueConsumable({
+            sessionId,
+            inventoryItemId: c.inventoryItemId,
+            qty: cQty,
+            unitPrice: cPrice,
+            name: c.itemName,
+          });
+          continue;
+        } catch (err: any) {
+          toast({ title: `Stock not deducted for ${c.itemName}`, description: err.message, variant: "destructive" });
+        }
+      }
+      await daycareService.addCaseItem({
+        session_id: sessionId,
+        hospital_id: hospitalId,
+        item_type: dbItemType.Consumable,
+        name: c.itemName,
+        ref_id: c.inventoryItemId || null,
+        qty: cQty,
+        unit_price: cPrice,
+        total: cQty * cPrice,
+        status: "Completed",
+      });
+    }
+  };
+
+  /** Multi-select treatment add — one action, many treatments. */
+  const addTreatments = async (lines: TreatmentLine[]) => {
+    setBusy(true);
+    const failed: string[] = [];
+    for (const l of lines) {
+      try {
+        await persistTreatment(l, l.qty);
+      } catch (e: any) {
+        failed.push(`${l.name} (${e.message})`);
+      }
+    }
+    await refetchItems();
+    qc.invalidateQueries({ queryKey: ["inventory"] });
+    qc.invalidateQueries({ queryKey: ["daycare"] });
+    setBusy(false);
+    if (failed.length) {
+      toast({ title: "Some treatments failed", description: failed.join(", "), variant: "destructive" });
+    } else {
+      toast({ title: "Treatments added", description: `${lines.length} treatment(s) added to the case` });
+      setAddType(null);
+    }
+  };
+
+
 
   const removeItem = async (item: any) => {
     try {
