@@ -32,6 +32,7 @@ import {
   IndianRupee, ArrowUpRight, ArrowDownRight, Trash2, Printer, Activity,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccountsPayablesSection } from "@/components/payables/AccountsPayablesSection";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, parseISO } from "date-fns";
 
 const COLORS = [
