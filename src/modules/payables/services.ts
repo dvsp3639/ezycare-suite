@@ -24,6 +24,17 @@ function mapSupplier(r: any): Supplier {
   };
 }
 
+const KNOWN_STATUSES = ["UNPAID", "PARTIALLY PAID", "PAID", "OVERDUE"];
+
+/** Legacy bills created before payables tracking carry Paid/Pending/Partial — derive a payable status. */
+function normaliseStatus(raw: string | null, outstanding: number, dueDate: string | null): string {
+  if (raw && KNOWN_STATUSES.includes(raw)) return raw;
+  const today = new Date().toISOString().slice(0, 10);
+  if (outstanding <= 0.009) return "PAID";
+  if (dueDate && dueDate < today) return "OVERDUE";
+  return "UNPAID";
+}
+
 function mapInvoice(r: any): PayableInvoice {
   return {
     id: r.id,
@@ -41,7 +52,7 @@ function mapInvoice(r: any): PayableInvoice {
     paidAmount: num(r.paid_amount),
     creditAmount: num(r.credit_amount),
     outstandingAmount: num(r.outstanding_amount),
-    paymentStatus: r.payment_status || "UNPAID",
+    paymentStatus: normaliseStatus(r.payment_status, num(r.outstanding_amount), r.due_date),
   };
 }
 
