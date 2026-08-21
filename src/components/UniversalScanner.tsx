@@ -70,6 +70,10 @@ type InvoiceMeta = {
   roundOff: number;
   totalAmount: number;
   netPayable: number;
+  receivedDate?: string;
+  poNumber?: string;
+  paymentTerms?: string;
+  creditDays?: number;
 };
 
 type SourceFile = {
@@ -233,7 +237,7 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
   const [sourceFiles, setSourceFiles] = useState<SourceFile[]>([]);
   const [supplier, setSupplier] = useState<SupplierExtract>({ name: "", gst: "", address: "", contact: "" });
   const [invoiceMeta, setInvoiceMeta] = useState<InvoiceMeta>({
-    invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0,
+    invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0, paymentTerms: "Credit", creditDays: 30,
   });
   const [lines, setLines] = useState<InvoiceLine[]>([]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
@@ -267,7 +271,7 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
     setWarnings([]); setAcknowledgedWarnings(false); setApproverName("");
     setSuccessInfo(null); setImportDebugSteps([]); setImportError("");
     setSupplier({ name: "", gst: "", address: "", contact: "" });
-    setInvoiceMeta({ invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0 });
+    setInvoiceMeta({ invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0, paymentTerms: "Credit", creditDays: 30 });
     sessionDocTypeRef.current = null;
   }, []);
 
@@ -2068,6 +2072,12 @@ function InvoiceWizard(props: {
               <Fld label="Round Off" type="number" value={invoice.roundOff} onChange={(v) => updateInvoice({ roundOff: Number(v) || 0 })} />
               <Fld label="Total" type="number" value={invoice.totalAmount} onChange={(v) => updateInvoice({ totalAmount: Number(v) || 0 })} />
               <Fld label="Net Payable" type="number" value={invoice.netPayable} onChange={(v) => updateInvoice({ netPayable: Number(v) || 0 })} />
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 pt-3 border-t">
+              <Fld label="Received Date" type="date" value={invoice.receivedDate || ""} onChange={(v) => updateInvoice({ receivedDate: v })} />
+              <Fld label="PO Number" value={invoice.poNumber || ""} onChange={(v) => updateInvoice({ poNumber: v })} />
+              <Fld label="Payment Terms" value={invoice.paymentTerms || "Credit"} onChange={(v) => updateInvoice({ paymentTerms: v })} />
+              <Fld label="Credit Days" type="number" value={invoice.creditDays ?? 30} onChange={(v) => updateInvoice({ creditDays: Number(v) || 0 })} />
             </div>
           </Section>
 

@@ -18,9 +18,11 @@ import {
   AlertTriangle, CheckCircle2, QrCode, Scan, TrendingUp, TrendingDown,
   Building2, IndianRupee, Clock, XCircle, Landmark, Wrench, CalendarCheck, BedDouble, Star,
 } from "lucide-react";
-import { Receipt, Stethoscope } from "lucide-react";
+import { Receipt, Stethoscope, Wallet } from "lucide-react";
 import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
+import { SuppliersTab } from "@/components/inventory/SuppliersTab";
+import { PayablesTab } from "@/components/inventory/PayablesTab";
 import { UniversalScanner } from "@/components/UniversalScanner";
 import { persistScannerOpen, readScannerOpen } from "@/lib/mobileScanHelpers";
 import { cn } from "@/lib/utils";
@@ -730,6 +732,8 @@ const Inventory = () => {
           <TabsTrigger value="stock"><Package className="h-4 w-4 mr-1" /> Stock</TabsTrigger>
           <TabsTrigger value="pharma"><IndianRupee className="h-4 w-4 mr-1" /> Pharma</TabsTrigger>
           <TabsTrigger value="purchases"><Receipt className="h-4 w-4 mr-1" /> Purchase Invoices</TabsTrigger>
+          <TabsTrigger value="suppliers"><Building2 className="h-4 w-4 mr-1" /> Suppliers</TabsTrigger>
+          <TabsTrigger value="payables"><Wallet className="h-4 w-4 mr-1" /> Payables</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
           <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
           <TabsTrigger value="transfers"><ArrowLeftRight className="h-4 w-4 mr-1" /> Transfers</TabsTrigger>
@@ -930,6 +934,18 @@ const Inventory = () => {
         <TabsContent value="purchases">
           <PurchaseInvoiceRepository openBillId={openBillId} onOpenedBillId={() => setOpenBillId(null)} />
         </TabsContent>
+
+        {/* ════════ SUPPLIERS TAB ════════ */}
+        <TabsContent value="suppliers">
+          <SuppliersTab />
+        </TabsContent>
+
+        {/* ════════ PAYABLES TAB ════════ */}
+        <TabsContent value="payables">
+          <PayablesTab />
+        </TabsContent>
+
+
 
         {/* ════════ DIAGNOSTICS TAB ════════ */}
         <TabsContent value="diagnostics">

@@ -32,6 +32,7 @@ import {
   IndianRupee, ArrowUpRight, ArrowDownRight, Trash2, Printer, Activity,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AccountsPayablesSection } from "@/components/payables/AccountsPayablesSection";
 import { format, subDays, startOfMonth, endOfMonth, startOfYear, endOfYear, parseISO } from "date-fns";
 
 const COLORS = [
@@ -212,6 +213,7 @@ const Accounts = () => {
           <TabsTrigger value="revenue">Revenue</TabsTrigger>
           <TabsTrigger value="expenses">Expenses</TabsTrigger>
           <TabsTrigger value="purchases">Purchases</TabsTrigger>
+          <TabsTrigger value="payables">Payables</TabsTrigger>
           <TabsTrigger value="pl">P&L</TabsTrigger>
           <TabsTrigger value="gst">GST</TabsTrigger>
         </TabsList>
@@ -505,6 +507,13 @@ const Accounts = () => {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* ─── Vendor payables (supplier side only — kept separate from patient revenue) ─── */}
+        <TabsContent value="payables" className="space-y-4 mt-4">
+          <AccountsPayablesSection />
+        </TabsContent>
+
+
 
         {/* ─── P&L ─── */}
         <TabsContent value="pl" className="space-y-4 mt-4">

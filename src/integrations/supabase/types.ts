@@ -3672,8 +3672,11 @@ export type Database = {
           bill_date: string
           bill_type: string
           created_at: string
+          credit_amount: number
+          credit_days: number
           device_info: string | null
           discount: number | null
+          due_date: string | null
           employee_id: string | null
           extracted_payload: Json | null
           gst_amount: number | null
@@ -3686,8 +3689,13 @@ export type Database = {
           manual_corrections: Json | null
           net_payable: number | null
           notes: string | null
+          outstanding_amount: number
+          paid_amount: number
           payment_mode: string | null
           payment_status: string | null
+          payment_terms: string | null
+          po_number: string | null
+          received_date: string | null
           round_off: number | null
           source_files: Json | null
           subtotal: number | null
@@ -3697,6 +3705,7 @@ export type Database = {
           total_amount: number
           updated_at: string
           vendor: string
+          vendor_id: string | null
           verified_by: string | null
           verified_by_name: string | null
           warnings: Json | null
@@ -3709,8 +3718,11 @@ export type Database = {
           bill_date?: string
           bill_type?: string
           created_at?: string
+          credit_amount?: number
+          credit_days?: number
           device_info?: string | null
           discount?: number | null
+          due_date?: string | null
           employee_id?: string | null
           extracted_payload?: Json | null
           gst_amount?: number | null
@@ -3723,8 +3735,13 @@ export type Database = {
           manual_corrections?: Json | null
           net_payable?: number | null
           notes?: string | null
+          outstanding_amount?: number
+          paid_amount?: number
           payment_mode?: string | null
           payment_status?: string | null
+          payment_terms?: string | null
+          po_number?: string | null
+          received_date?: string | null
           round_off?: number | null
           source_files?: Json | null
           subtotal?: number | null
@@ -3734,6 +3751,7 @@ export type Database = {
           total_amount?: number
           updated_at?: string
           vendor?: string
+          vendor_id?: string | null
           verified_by?: string | null
           verified_by_name?: string | null
           warnings?: Json | null
@@ -3746,8 +3764,11 @@ export type Database = {
           bill_date?: string
           bill_type?: string
           created_at?: string
+          credit_amount?: number
+          credit_days?: number
           device_info?: string | null
           discount?: number | null
+          due_date?: string | null
           employee_id?: string | null
           extracted_payload?: Json | null
           gst_amount?: number | null
@@ -3760,8 +3781,13 @@ export type Database = {
           manual_corrections?: Json | null
           net_payable?: number | null
           notes?: string | null
+          outstanding_amount?: number
+          paid_amount?: number
           payment_mode?: string | null
           payment_status?: string | null
+          payment_terms?: string | null
+          po_number?: string | null
+          received_date?: string | null
           round_off?: number | null
           source_files?: Json | null
           subtotal?: number | null
@@ -3771,6 +3797,7 @@ export type Database = {
           total_amount?: number
           updated_at?: string
           vendor?: string
+          vendor_id?: string | null
           verified_by?: string | null
           verified_by_name?: string | null
           warnings?: Json | null
@@ -3781,6 +3808,147 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_bills_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_return_items: {
+        Row: {
+          batch_no: string | null
+          created_at: string
+          expiry_date: string | null
+          hospital_id: string
+          id: string
+          medicine_id: string | null
+          medicine_name: string
+          purchase_bill_item_id: string | null
+          purchase_return_id: string
+          quantity: number
+          rate: number
+          value: number
+        }
+        Insert: {
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id: string
+          id?: string
+          medicine_id?: string | null
+          medicine_name: string
+          purchase_bill_item_id?: string | null
+          purchase_return_id: string
+          quantity?: number
+          rate?: number
+          value?: number
+        }
+        Update: {
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id?: string
+          id?: string
+          medicine_id?: string | null
+          medicine_name?: string
+          purchase_bill_item_id?: string | null
+          purchase_return_id?: string
+          quantity?: number
+          rate?: number
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_return_items_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_items_purchase_bill_item_id_fkey"
+            columns: ["purchase_bill_item_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_bill_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_return_items_purchase_return_id_fkey"
+            columns: ["purchase_return_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_returns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      purchase_returns: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          hospital_id: string
+          id: string
+          purchase_bill_id: string
+          reason: string | null
+          return_date: string
+          return_no: string | null
+          total_value: number
+          vendor_id: string | null
+          vendor_name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hospital_id: string
+          id?: string
+          purchase_bill_id: string
+          reason?: string | null
+          return_date?: string
+          return_no?: string | null
+          total_value?: number
+          vendor_id?: string | null
+          vendor_name?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hospital_id?: string
+          id?: string
+          purchase_bill_id?: string
+          reason?: string | null
+          return_date?: string
+          return_no?: string | null
+          total_value?: number
+          vendor_id?: string | null
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_returns_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_purchase_bill_id_fkey"
+            columns: ["purchase_bill_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_returns_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
             referencedColumns: ["id"]
           },
         ]
@@ -4502,45 +4670,195 @@ export type Database = {
           },
         ]
       }
+      vendor_ledger_audit: {
+        Row: {
+          action: string
+          amount: number | null
+          created_at: string
+          details: Json
+          hospital_id: string
+          id: string
+          performed_by: string | null
+          performed_by_name: string | null
+          reference_id: string | null
+          reference_no: string | null
+          reference_type: string | null
+          vendor_id: string | null
+          vendor_name: string | null
+        }
+        Insert: {
+          action: string
+          amount?: number | null
+          created_at?: string
+          details?: Json
+          hospital_id: string
+          id?: string
+          performed_by?: string | null
+          performed_by_name?: string | null
+          reference_id?: string | null
+          reference_no?: string | null
+          reference_type?: string | null
+          vendor_id?: string | null
+          vendor_name?: string | null
+        }
+        Update: {
+          action?: string
+          amount?: number | null
+          created_at?: string
+          details?: Json
+          hospital_id?: string
+          id?: string
+          performed_by?: string | null
+          performed_by_name?: string | null
+          reference_id?: string | null
+          reference_no?: string | null
+          reference_type?: string | null
+          vendor_id?: string | null
+          vendor_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_ledger_audit_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vendor_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          hospital_id: string
+          id: string
+          kind: string
+          notes: string | null
+          paid_on: string
+          payment_mode: string
+          purchase_bill_id: string | null
+          reference_no: string | null
+          vendor_id: string | null
+          vendor_name: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hospital_id: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          paid_on?: string
+          payment_mode?: string
+          purchase_bill_id?: string | null
+          reference_no?: string | null
+          vendor_id?: string | null
+          vendor_name?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          hospital_id?: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          paid_on?: string
+          payment_mode?: string
+          purchase_bill_id?: string | null
+          reference_no?: string | null
+          vendor_id?: string | null
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_payments_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payments_purchase_bill_id_fkey"
+            columns: ["purchase_bill_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_payments_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendors: {
         Row: {
+          address: string | null
           avg_delivery_days: number | null
           categories: string[] | null
           contact: string | null
+          contact_person: string | null
           created_at: string
+          credit_days: number
           email: string | null
           gst_no: string | null
           hospital_id: string
           id: string
           last_order_date: string | null
+          mobile: string | null
           name: string
+          payment_terms: string
           rating: number | null
+          status: string
+          updated_at: string
         }
         Insert: {
+          address?: string | null
           avg_delivery_days?: number | null
           categories?: string[] | null
           contact?: string | null
+          contact_person?: string | null
           created_at?: string
+          credit_days?: number
           email?: string | null
           gst_no?: string | null
           hospital_id: string
           id?: string
           last_order_date?: string | null
+          mobile?: string | null
           name: string
+          payment_terms?: string
           rating?: number | null
+          status?: string
+          updated_at?: string
         }
         Update: {
+          address?: string | null
           avg_delivery_days?: number | null
           categories?: string[] | null
           contact?: string | null
+          contact_person?: string | null
           created_at?: string
+          credit_days?: number
           email?: string | null
           gst_no?: string | null
           hospital_id?: string
           id?: string
           last_order_date?: string | null
+          mobile?: string | null
           name?: string
+          payment_terms?: string
           rating?: number | null
+          status?: string
+          updated_at?: string
         }
         Relationships: [
           {
@@ -4652,6 +4970,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      allocate_vendor_advance: {
+        Args: { _amount: number; _bill_id: string; _vendor_id: string }
+        Returns: Json
+      }
       book_followup_visit: {
         Args: {
           _appointment_date: string
@@ -4701,6 +5023,15 @@ export type Database = {
       }
       create_pharmacy_sale: {
         Args: { _items: Json; _order: Json }
+        Returns: Json
+      }
+      create_purchase_return: {
+        Args: {
+          _bill_id: string
+          _items: Json
+          _reason?: string
+          _return_date?: string
+        }
         Returns: Json
       }
       daycare_collect_payment: {
@@ -4755,6 +5086,17 @@ export type Database = {
         Args: { _items: Json; _session_id: string }
         Returns: Json
       }
+      ensure_vendor: {
+        Args: {
+          _address?: string
+          _contact?: string
+          _credit_days?: number
+          _gst?: string
+          _hospital_id: string
+          _name: string
+        }
+        Returns: string
+      }
       expire_followup_entitlements: { Args: never; Returns: number }
       get_patient_followup_status: {
         Args: { _patient_id?: string; _registration_number?: string }
@@ -4786,6 +5128,10 @@ export type Database = {
         Returns: string
       }
       recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
+      recalc_purchase_bill_payable: {
+        Args: { _bill_id: string }
+        Returns: undefined
+      }
       record_medicine_pick: {
         Args: { _medicine_id: string; _query?: string }
         Returns: undefined
@@ -4798,6 +5144,17 @@ export type Database = {
           _medicine_name: string
         }
         Returns: undefined
+      }
+      record_vendor_payment: {
+        Args: {
+          _bill_id: string
+          _kind?: string
+          _notes?: string
+          _paid_on?: string
+          _splits: Json
+          _vendor_id: string
+        }
+        Returns: Json
       }
       reschedule_appointment: {
         Args: {
