@@ -834,7 +834,7 @@ const DayCareCase = () => {
                   <TableCell className="text-right">₹{Number(i.unitPrice).toLocaleString()}</TableCell>
                   <TableCell className="text-right font-medium">₹{Number(i.total).toLocaleString()}</TableCell>
                   <TableCell className="text-right">
-                    {i.itemType === "medicine" && session.status !== "Completed" && (
+                    {i.itemType === "medicine" && !caseClosed && !i.billId && (
                       <>
                         <Button size="sm" variant="ghost" onClick={() => setMedDialog({ mode: "return", item: i })}>
                           <RotateCcw className="h-3.5 w-3.5 mr-1" />Return
