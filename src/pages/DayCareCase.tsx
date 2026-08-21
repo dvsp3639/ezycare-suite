@@ -1008,25 +1008,32 @@ const DayCareCase = () => {
         <CardContent className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
             <div className="space-y-1 text-sm">
-              <div className="flex gap-6"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">₹{(bill ? Number(bill.subtotal) : subtotal).toLocaleString()}</span></div>
+              <div className="flex gap-6"><span className="text-muted-foreground">{openBill || !paidBills.length ? "Subtotal" : "Unbilled subtotal"}</span><span className="font-medium">₹{(openBill ? Number(openBill.subtotal) : subtotal).toLocaleString()}</span></div>
               <div className="flex gap-6 items-center">
                 <span className="text-muted-foreground">Discount</span>
-                {bill ? <span>₹{Number(bill.discount).toLocaleString()}</span> : (
+                {openBill ? <span>₹{Number(openBill.discount).toLocaleString()}</span> : (
                   <Input type="number" min={0} className="w-24 h-8" value={discount} onChange={(e) => setDiscount(Math.max(0, +e.target.value || 0))} />
                 )}
               </div>
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
-                <span>Grand total</span><span>₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</span>
+                <span>{openBill ? "Pending bill" : "Grand total"}</span><span>₹{openBillTotal.toLocaleString()}</span>
               </div>
+              {paidBills.length > 0 && (
+                <div className="flex gap-6 text-xs text-muted-foreground">
+                  <span>Already paid</span>
+                  <span>₹{paidBills.reduce((s: number, b: any) => s + (Number(b.grandTotal) || 0), 0).toLocaleString()}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-end gap-2">
-              {!bill && (
-                <Button onClick={generateBill} disabled={busy || billableItems.length === 0}>
-                  <Receipt className="h-4 w-4 mr-1" />Generate bill
+              {!openBill && !caseClosed && (
+                <Button onClick={generateBill} disabled={busy || pendingItems.length === 0}>
+                  <Receipt className="h-4 w-4 mr-1" />
+                  {paidBills.length ? "Generate supplementary bill" : "Generate bill"}
                 </Button>
               )}
-              {bill && bill.paymentStatus !== "Paid" && (
+              {openBill && (
                 <>
                   <div>
                     <Label className="text-xs">Payment mode</Label>
@@ -1042,21 +1049,39 @@ const DayCareCase = () => {
                   </Button>
                 </>
               )}
-              {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
+              {!openBill && paidBills.length > 0 && pendingItems.length === 0 && !caseClosed && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
                 </Button>
               )}
-              {bill && (
-                <Button variant="outline" onClick={() => setBillOpen(true)}>
-                  <FileText className="h-4 w-4 mr-1" />View bill
-                </Button>
-              )}
-              {session.status === "Completed" && (
+              {caseClosed && (
                 <Badge className="text-xs bg-success/10 text-success border-success/30">Case completed</Badge>
               )}
             </div>
           </div>
+
+          {/* Every bill raised for this case — paid bills stay untouched */}
+          {bills.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+              {bills.map((b: any) => (
+                <Button
+                  key={b.id}
+                  size="sm"
+                  variant="outline"
+                  onClick={() => { setViewBillId(b.id); setBillOpen(true); }}
+                >
+                  <FileText className="h-4 w-4 mr-1" />
+                  {Number(b.billSeq) > 1 ? `Supplementary ${b.billSeq}` : "Bill"} · ₹{Number(b.grandTotal).toLocaleString()}
+                  <Badge
+                    variant="outline"
+                    className={`ml-2 text-[10px] ${b.paymentStatus === "Paid" ? "bg-success/10 text-success border-success/30" : ""}`}
+                  >
+                    {b.paymentStatus}
+                  </Badge>
+                </Button>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
