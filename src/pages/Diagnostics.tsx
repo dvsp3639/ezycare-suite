@@ -182,12 +182,17 @@ const Diagnostics = () => {
   const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
 
   const pendingOrders = useMemo(() =>
-    allLabOrders.filter((o) => o.status !== "Completed"), [allLabOrders]
+    allLabOrders.filter((o) => o.status !== "Completed" && o.status !== "Cancelled"), [allLabOrders]
   );
 
   const completedOrders = useMemo(() =>
     allLabOrders.filter((o) => o.status === "Completed"), [allLabOrders]
   );
+
+  const cancelledOrders = useMemo(() =>
+    allLabOrders.filter((o) => o.status === "Cancelled"), [allLabOrders]
+  );
+
 
   const filterOrders = (orders: DisplayLabOrder[]) =>
     orders.filter((o) => {
