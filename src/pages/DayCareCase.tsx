@@ -521,7 +521,9 @@ const DayCareCase = () => {
     }
   };
 
-  const subtotal = items.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
+  // Lab tests are billed by Diagnostics, so they never contribute to the Day Care bill.
+  const billableItems = items.filter((i: any) => i.itemType !== "investigation");
+  const subtotal = billableItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
   const grandTotal = Math.max(0, subtotal - discount);
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
