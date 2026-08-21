@@ -595,7 +595,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
         <span>
           {recording ? "Listening… speak names with quantity (e.g. \"Dolo 650 two, Augmentin one\")"
             : scanBusy ? "Reading image…"
-            : "Type to search, select a medicine, then pick a quantity (5/10/15/20 or custom)."}
+            : "Type to search, select a medicine, then click 5/10/15/20 to add instantly or type a custom quantity."}
         </span>
         {lastAdded.length > 0 && (
           <div className="flex flex-wrap gap-1 justify-end">
