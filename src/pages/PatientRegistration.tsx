@@ -410,6 +410,8 @@ const PatientRegistration = () => {
       setOpdDate("");
       setOpdDoctor("");
       setOpdTimeSlot("");
+      setOpdProblem("");
+
     } catch (err: any) {
       toast.error(err?.message || "Error booking OPD");
     } finally {
