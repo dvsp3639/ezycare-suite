@@ -64,15 +64,14 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
       toast({ title: "Already added", description: `${i.name} is already in this case.`, variant: "destructive" });
       return;
     }
-    // Prevent duplicate lines — bump quantity instead. Search stays open so
-    // several items can be picked in one go before confirming.
+    // Prevent duplicate lines — bump quantity instead.
     if (cartIds.has(i.id)) {
       setCart((c) => c.map((l) => (l.id === i.id ? { ...l, qty: Math.min(l.stock, l.qty + 1) } : l)));
     } else {
       setCart((c) => [...c, { ...i, qty: 1 }]);
     }
+    setSearch("");
   };
-
 
   const setQty = (id: string, qty: number) =>
     setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: Math.min(l.stock, Math.max(1, qty || 1)) } : l)));
@@ -138,25 +137,16 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
         <CardTitle className="text-sm">Add Item — medicines &amp; consumables</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Input
-            autoFocus
-            placeholder="Search master inventory (medicine or consumable)…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear</Button>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Keep searching and tap items to add several at once — quantities and prices can be edited below before Confirm.
-        </p>
+        <Input
+          autoFocus
+          placeholder="Search master inventory (medicine or consumable)…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         {search.trim().length > 0 && search.trim().length < MIN_CHARS && (
           <p className="text-xs text-muted-foreground">Type {MIN_CHARS - search.trim().length} more character(s) to search.</p>
         )}
-
 
         {search.trim().length >= MIN_CHARS && (
           <div className="max-h-64 overflow-y-auto rounded-md border border-border">
@@ -178,19 +168,13 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
                     <TableRow
                       key={i.id}
                       onClick={() => !disabled && addToCart(i)}
-                      className={disabled ? "opacity-50" : `cursor-pointer hover:bg-muted ${cartIds.has(i.id) ? "bg-muted/60" : ""}`}
+                      className={disabled ? "opacity-50" : "cursor-pointer hover:bg-muted"}
                     >
                       <TableCell className="text-sm font-medium">
                         {i.name}
-                        {cartIds.has(i.id) && (
-                          <Badge variant="secondary" className="ml-2 text-[10px]">
-                            selected × {cart.find((l) => l.id === i.id)?.qty}
-                          </Badge>
-                        )}
                         {addedItemIds.has(i.id) && <span className="ml-2 text-[11px] text-muted-foreground">already in case</span>}
                         {i.stock <= 0 && <span className="ml-2 text-[11px] text-muted-foreground">out of stock</span>}
                       </TableCell>
-
                       <TableCell>
                         <Badge variant="outline" className="text-[10px]">{i.type}</Badge>
                       </TableCell>
