@@ -82,6 +82,10 @@ function mapOrder(row: any): PrescriptionOrder {
       duration: i.duration || "",
       instructions: i.instructions || "",
       quantity: Number(i.quantity) || 1,
+      status: (i.status || "Pending") as PrescriptionOrderItemStatus,
+      cancelReason: i.cancel_reason || "",
+      cancelledAt: i.cancelled_at || null,
+      cancelledByName: i.cancelled_by_name || "",
     })),
   };
 }
