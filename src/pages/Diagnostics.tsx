@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import {
   FlaskConical, Search, ClipboardList, TestTube, FileCheck, Eye, Printer,
   AlertTriangle, CheckCircle2, Clock, Beaker, ArrowRight, IndianRupee,
-  Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit,
+  Upload, FileImage, FileText, Download, X, Plus, Trash2, Settings2, Edit, Ban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
@@ -30,9 +30,10 @@ import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import {
   useLabTestCatalog, useLabOrders,
-  useUpdateLabOrderStatus, useUpdateLabOrderPayment, useSaveLabResults,
+  useUpdateLabOrderStatus, useUpdateLabOrderPayment, useSaveLabResults, useCancelLabOrder,
   useCreateTestCatalogItem, useUpdateTestCatalogItem, useDeleteTestCatalogItem,
 } from "@/modules/diagnostics/hooks";
+
 import type { LabTestCatalogItem } from "@/modules/diagnostics/types";
 import { WalkInLabOrderDialog } from "@/components/diagnostics/WalkInLabOrderDialog";
 import { DayCareCaseSearchDialog } from "@/components/diagnostics/DayCareCaseSearchDialog";
@@ -44,6 +45,8 @@ const statusColors: Record<string, string> = {
   "Sample Collected": "bg-info/10 text-info border-info/20",
   "In Progress": "bg-primary/10 text-primary border-primary/20",
   Completed: "bg-success/10 text-success border-success/20",
+  Cancelled: "bg-destructive/10 text-destructive border-destructive/20",
+
 };
 
 // Map DB lab order (snake_case via snakeToCamel) to display format
@@ -52,7 +55,12 @@ interface DisplayLabOrder {
   testName: string;
   category: string;
   priority: "Routine" | "Urgent";
-  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed";
+  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed" | "Cancelled";
+  cancelledAt?: string | null;
+  cancelledBy?: string | null;
+  cancellationReason?: string | null;
+  refundStatus?: string | null;
+
   price: number;
   paymentStatus?: string;
   paymentMode?: string | null;
@@ -108,6 +116,11 @@ function mapDbOrder(o: any): DisplayLabOrder {
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
     sampleCollectedAtRaw: o.sampleCollectedAt || null,
     completedAt: o.completedAt ? new Date(o.completedAt).toLocaleTimeString() : null,
+    cancelledAt: o.cancelledAt || null,
+    cancelledBy: o.cancelledBy || null,
+    cancellationReason: o.cancellationReason || null,
+    refundStatus: o.refundStatus || null,
+
     results: (o.results || []).map((r: any) => ({
       parameter: r.parameter,
       value: r.value || "",
@@ -182,12 +195,17 @@ const Diagnostics = () => {
   const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
 
   const pendingOrders = useMemo(() =>
-    allLabOrders.filter((o) => o.status !== "Completed"), [allLabOrders]
+    allLabOrders.filter((o) => o.status !== "Completed" && o.status !== "Cancelled"), [allLabOrders]
   );
 
   const completedOrders = useMemo(() =>
     allLabOrders.filter((o) => o.status === "Completed"), [allLabOrders]
   );
+
+  const cancelledOrders = useMemo(() =>
+    allLabOrders.filter((o) => o.status === "Cancelled"), [allLabOrders]
+  );
+
 
   const filterOrders = (orders: DisplayLabOrder[]) =>
     orders.filter((o) => {
@@ -202,6 +220,41 @@ const Diagnostics = () => {
 
   const filteredPending = filterOrders(pendingOrders);
   const filteredCompleted = filterOrders(completedOrders);
+  const filteredCancelled = filterOrders(cancelledOrders);
+
+  // Cancellation
+  const [cancelOrder, setCancelOrder] = useState<DisplayLabOrder | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [refundStatus, setRefundStatus] = useState("Refund Pending");
+  const cancelMutation = useCancelLabOrder();
+
+  const handleOpenCancel = (order: DisplayLabOrder) => {
+    setCancelReason("");
+    setRefundStatus("Refund Pending");
+    setCancelOrder(order);
+  };
+
+  const handleConfirmCancel = () => {
+    if (!cancelOrder || !cancelReason.trim()) return;
+    const paid = cancelOrder.paymentStatus === "Paid" || cancelOrder.paymentStatus === "Credit";
+    cancelMutation.mutate(
+      {
+        id: cancelOrder.id,
+        reason: cancelReason.trim(),
+        cancelledBy: signedByName || "Lab Staff",
+        refundStatus: paid ? refundStatus : null,
+      },
+      {
+        onSuccess: () => {
+          toast.success(`${cancelOrder.testName} cancelled for ${cancelOrder.patientName}`);
+          setCancelOrder(null);
+          refetchOrders();
+        },
+        onError: (e: any) => toast.error(e?.message || "Could not cancel this test"),
+      }
+    );
+  };
+
 
   const orderedCount = allLabOrders.filter((o) => o.status === "Ordered").length;
   const sampleCollectedCount = allLabOrders.filter((o) => o.status === "Sample Collected").length;
@@ -619,7 +672,9 @@ const Diagnostics = () => {
         <TabsList className="mb-4">
           <TabsTrigger value="pending"><Clock className="h-4 w-4 mr-1.5" /> Pending ({pendingOrders.length})</TabsTrigger>
           <TabsTrigger value="completed"><CheckCircle2 className="h-4 w-4 mr-1.5" /> Completed ({completedOrders.length})</TabsTrigger>
+          <TabsTrigger value="cancelled"><Ban className="h-4 w-4 mr-1.5" /> Cancelled ({cancelledOrders.length})</TabsTrigger>
           <TabsTrigger value="catalog"><Settings2 className="h-4 w-4 mr-1.5" /> Test Catalog ({labTestCatalog.length})</TabsTrigger>
+
         </TabsList>
 
         {/* Pending Orders */}
@@ -707,7 +762,18 @@ const Diagnostics = () => {
                           <ArrowRight className="h-3.5 w-3.5 mr-1" /> Enter Results
                         </Button>
                       )}
+                      {(order.status === "Ordered" || order.status === "Sample Collected") && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleOpenCancel(order)}
+                        >
+                          <Ban className="h-3.5 w-3.5 mr-1" /> Cancel Test
+                        </Button>
+                      )}
                     </div>
+
                   </div>
                   {/* Visual workflow stepper */}
                   <div className="flex items-center gap-1 mt-3 pt-3 border-t border-border">
@@ -868,9 +934,125 @@ const Diagnostics = () => {
             </div>
           )}
         </TabsContent>
+
+        {/* Cancelled Orders — audit history */}
+        <TabsContent value="cancelled">
+          {filteredCancelled.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Ban className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No cancelled tests</p>
+            </div>
+          ) : (
+            <div className="bg-card rounded-xl border border-border overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Test</TableHead>
+                    <TableHead>Sample ID</TableHead>
+                    <TableHead>Patient</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Payment / Refund</TableHead>
+                    <TableHead>Cancelled By</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Cancelled At</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCancelled.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="text-xs font-medium">{order.testName}</TableCell>
+                      <TableCell className="text-xs font-mono">{order.sampleId || "—"}</TableCell>
+                      <TableCell className="text-xs">{order.patientName} <span className="text-muted-foreground">({order.patientRegNo})</span></TableCell>
+                      <TableCell className="text-xs">{order.patientSource || "OPD"}</TableCell>
+                      <TableCell className="text-xs">₹{resolvePrice(order).toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-xs">
+                        {order.paymentStatus === "Paid" || order.paymentStatus === "Credit" ? (
+                          <Badge variant="outline" className="text-[10px] text-warning border-warning/20 bg-warning/10">
+                            {order.refundStatus || "Refund Pending"}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">No payment</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">{order.cancelledBy || "—"}</TableCell>
+                      <TableCell className="text-xs max-w-[220px] truncate" title={order.cancellationReason || ""}>{order.cancellationReason || "—"}</TableCell>
+                      <TableCell className="text-xs">{order.cancelledAt ? istDisplayDateTime(order.cancelledAt) : "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
 
+      {/* Cancel Test Confirmation */}
+      <Dialog open={!!cancelOrder} onOpenChange={(v) => !v && setCancelOrder(null)}>
+        <DialogContent className="max-w-md">
+          {cancelOrder && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Ban className="h-4 w-4 text-destructive" /> Cancel Lab Test
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1 text-xs">
+                  <div><strong className="text-foreground">Test:</strong> {cancelOrder.testName}</div>
+                  <div><strong className="text-foreground">Patient:</strong> {cancelOrder.patientName} ({cancelOrder.patientRegNo})</div>
+                  <div><strong className="text-foreground">Status:</strong> {cancelOrder.status}</div>
+                  <div><strong className="text-foreground">Cancelled by:</strong> {signedByName || "Lab Staff"}</div>
+                </div>
+                {(cancelOrder.paymentStatus === "Paid" || cancelOrder.paymentStatus === "Credit") && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Refund / Adjustment Status</Label>
+                    <Select value={refundStatus} onValueChange={setRefundStatus}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Refund Pending">Refund Pending</SelectItem>
+                        <SelectItem value="Refunded">Refunded</SelectItem>
+                        <SelectItem value="Adjusted to Next Bill">Adjusted to Next Bill</SelectItem>
+                        <SelectItem value="No Refund">No Refund</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-muted-foreground">
+                      ₹{resolvePrice(cancelOrder).toLocaleString("en-IN")} was already collected ({cancelOrder.paymentMode || cancelOrder.paymentStatus}).
+                    </p>
+                  </div>
+                )}
+                {cancelOrder.status === "Sample Collected" && (
+                  <p className="text-xs text-warning bg-warning/10 border border-warning/20 rounded px-2 py-1.5">
+                    Sample {cancelOrder.sampleId || ""} is already collected — it will be marked cancelled and blocked from further processing.
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Cancellation Reason <span className="text-destructive">*</span></Label>
+                  <Textarea
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="Why is this test being cancelled?"
+                    rows={3}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCancelOrder(null)}>Keep Test</Button>
+                <Button
+                  variant="destructive"
+                  disabled={!cancelReason.trim() || cancelMutation.isPending}
+                  onClick={handleConfirmCancel}
+                >
+                  Confirm Cancellation
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Payment Summary Dialog */}
+
       <Dialog open={!!paymentOrder} onOpenChange={(v) => !v && setPaymentOrder(null)}>
         <DialogContent className="max-w-md">
           {paymentOrder && (

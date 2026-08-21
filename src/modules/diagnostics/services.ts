@@ -262,6 +262,27 @@ export const diagnosticsService = {
     if (error) throw error;
   },
 
+  /** Cancels a lab order — never deletes it. Keeps full audit trail. */
+  async cancelLabOrder(params: {
+    id: string;
+    reason: string;
+    cancelledBy: string;
+    refundStatus?: string | null;
+  }): Promise<void> {
+    const { error } = await (supabase.from("lab_orders") as any)
+      .update({
+        status: "Cancelled",
+        cancelled_at: new Date().toISOString(),
+        cancelled_by: params.cancelledBy,
+        cancellation_reason: params.reason,
+        refund_status: params.refundStatus ?? null,
+      })
+      .eq("id", params.id)
+      .in("status", ["Ordered", "Sample Collected", "In Progress"]);
+    if (error) throw error;
+  },
+
+
   async updateLabOrderPayment(
     id: string,
     paymentMode: "Cash" | "UPI" | "Card" | "Credit",

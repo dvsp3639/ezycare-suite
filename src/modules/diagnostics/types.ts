@@ -37,7 +37,12 @@ export interface LabOrder {
   test_name: string;
   category: string;
   priority: "Routine" | "Urgent";
-  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed";
+  status: "Ordered" | "Sample Collected" | "In Progress" | "Completed" | "Cancelled";
+  cancelled_at?: string | null;
+  cancelled_by?: string | null;
+  cancellation_reason?: string | null;
+  refund_status?: string | null;
+
   price: number;
   payment_status: string;
   payment_mode: string | null;
