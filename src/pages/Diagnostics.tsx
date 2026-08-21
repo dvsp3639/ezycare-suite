@@ -45,6 +45,8 @@ const statusColors: Record<string, string> = {
   "Sample Collected": "bg-info/10 text-info border-info/20",
   "In Progress": "bg-primary/10 text-primary border-primary/20",
   Completed: "bg-success/10 text-success border-success/20",
+  Cancelled: "bg-destructive/10 text-destructive border-destructive/20",
+
 };
 
 // Map DB lab order (snake_case via snakeToCamel) to display format
