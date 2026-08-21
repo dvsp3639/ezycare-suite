@@ -541,15 +541,31 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
                 key={q}
                 type="button"
                 size="sm"
-                variant={Number(qty) === q ? "default" : "outline"}
+                variant="outline"
                 className="h-8 px-3"
                 disabled={q > remaining}
-                onClick={() => setQty(String(q))}
+                onClick={() => confirmAdd(q)}
+                title={`Add ${q} ${selected.unit || "unit(s)"}`}
               >
                 {q}
               </Button>
             ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-8 px-3"
+              onClick={() => {
+                const input = document.getElementById("medicine-custom-qty") as HTMLInputElement | null;
+                input?.focus();
+                input?.select();
+              }}
+              title="Enter a custom quantity"
+            >
+              Custom
+            </Button>
             <Input
+              id="medicine-custom-qty"
               type="number"
               min={1}
               max={remaining || 1}
@@ -557,7 +573,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
               onChange={(e) => setQty(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirmAdd(Number(qty)); } }}
               className="h-8 w-24"
-              aria-label="Quantity"
+              aria-label="Custom quantity"
               placeholder="Qty"
             />
             <Button type="button" size="sm" className="h-8" disabled={remaining <= 0} onClick={() => confirmAdd(Number(qty))}>
