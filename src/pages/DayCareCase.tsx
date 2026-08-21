@@ -1035,6 +1035,13 @@ const DayCareCase = () => {
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
                 <span>{openBill ? "Pending bill" : "Grand total"}</span><span>₹{openBillTotal.toLocaleString()}</span>
               </div>
+              {openBill && Number(openBill.amountPaid) > 0 && (
+                <div className="flex gap-6 text-xs">
+                  <span className="text-muted-foreground">Paid so far / balance</span>
+                  <span>₹{Number(openBill.amountPaid).toLocaleString()} / ₹{(Number(openBill.grandTotal) - Number(openBill.amountPaid)).toLocaleString()}</span>
+                </div>
+              )}
+
               {paidBills.length > 0 && (
                 <div className="flex gap-6 text-xs text-muted-foreground">
                   <span>Already paid</span>
