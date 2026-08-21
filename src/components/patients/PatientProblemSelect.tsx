@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 interface Props {
   /** Doctor specialty / department, e.g. "Orthopedics" */
   specialty?: string | null;
+  /** Doctor name — recent/frequent lists are tracked per doctor. */
+  doctorName?: string | null;
   /** Comma-separated list of selected problems */
   value: string;
   onChange: (value: string) => void;
@@ -22,8 +24,8 @@ interface ProblemRow {
   icon: string;
 }
 
-const RECENT_KEY = "ezyop.problems.recent";
-const FREQ_KEY = "ezyop.problems.freq";
+const RECENT_KEY = "ezyop.problems.recent.v2";
+const FREQ_KEY = "ezyop.problems.freq.v2";
 
 const parse = (v: string) =>
   (v || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -50,15 +52,27 @@ const matchSpecialty = (specialty: string, all: ProblemRow[]) => {
   return hit ? all.filter((p) => p.specialty === hit) : [];
 };
 
-export default function PatientProblemSelect({ specialty, value, onChange }: Props) {
+export default function PatientProblemSelect({ specialty, doctorName, value, onChange }: Props) {
   const selected = useMemo(() => parse(value), [value]);
   const [all, setAll] = useState<ProblemRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [custom, setCustom] = useState("");
   const [showCustom, setShowCustom] = useState(false);
-  const [recent, setRecent] = useState<string[]>(() => readJson<string[]>(RECENT_KEY, []));
-  const [freq, setFreq] = useState<Record<string, number>>(() => readJson<Record<string, number>>(FREQ_KEY, {}));
+  // Scoped per doctor (falls back to department) so an orthopedic doctor never
+  // inherits recents/frequents from other departments.
+  const scope = useMemo(
+    () => (doctorName || specialty || "general").toLowerCase().trim(),
+    [doctorName, specialty]
+  );
+  const [recentMap, setRecentMap] = useState<Record<string, string[]>>(() =>
+    readJson<Record<string, string[]>>(RECENT_KEY, {})
+  );
+  const [freqMap, setFreqMap] = useState<Record<string, Record<string, number>>>(() =>
+    readJson<Record<string, Record<string, number>>>(FREQ_KEY, {})
+  );
+  const recent = recentMap[scope] || [];
+  const freq = freqMap[scope] || {};
 
   useEffect(() => {
     let active = true;
@@ -102,10 +116,13 @@ export default function PatientProblemSelect({ specialty, value, onChange }: Pro
     selected.some((s) => s.toLowerCase() === name.toLowerCase());
 
   const remember = (name: string) => {
-    const nextRecent = [name, ...recent.filter((r) => r.toLowerCase() !== name.toLowerCase())].slice(0, 8);
-    const nextFreq = { ...freq, [name]: (freq[name] || 0) + 1 };
-    setRecent(nextRecent);
-    setFreq(nextFreq);
+    const nextRecent = {
+      ...recentMap,
+      [scope]: [name, ...recent.filter((r) => r.toLowerCase() !== name.toLowerCase())].slice(0, 8),
+    };
+    const nextFreq = { ...freqMap, [scope]: { ...freq, [name]: (freq[name] || 0) + 1 } };
+    setRecentMap(nextRecent);
+    setFreqMap(nextFreq);
     try {
       localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent));
       localStorage.setItem(FREQ_KEY, JSON.stringify(nextFreq));
@@ -203,7 +220,7 @@ export default function PatientProblemSelect({ specialty, value, onChange }: Pro
           {recent.length > 0 && (
             <div className="space-y-1.5">
               <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                <Clock className="h-3 w-3" /> Recently used
+                <Clock className="h-3 w-3" /> Recently used{doctorName ? ` — ${doctorName}` : ""}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {recent.slice(0, 6).map((n) => <Chip key={`r-${n}`} name={n} />)}
@@ -214,7 +231,7 @@ export default function PatientProblemSelect({ specialty, value, onChange }: Pro
           {frequent.length > 0 && (
             <div className="space-y-1.5">
               <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                <Star className="h-3 w-3" /> Frequently used
+                <Star className="h-3 w-3" /> Frequently used{doctorName ? ` — ${doctorName}` : ""}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {frequent.map((n) => <Chip key={`f-${n}`} name={n} />)}

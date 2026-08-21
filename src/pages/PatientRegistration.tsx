@@ -352,6 +352,7 @@ const PatientRegistration = () => {
       timeSlot: opdTimeSlot,
       tokenNo: String(tokenNo),
       opdType,
+      problem: opdProblem,
       paymentMode: followupApplies ? "Free Follow-up" : paymentMode || "—",
       fee: followupApplies ? "₹0 (Waived)" : `₹${consultationFee}`,
     };
@@ -827,6 +828,12 @@ const PatientRegistration = () => {
                       <p className="text-sm text-foreground whitespace-pre-wrap">
                         {v.diagnosis || "—"}
                       </p>
+                      {v.chiefComplaint && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          <span className="uppercase tracking-wide">Patient problem: </span>
+                          {v.chiefComplaint}
+                        </p>
+                      )}
                       {v.doctorNotes && (
                         <p className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap">{v.doctorNotes}</p>
                       )}
@@ -1041,6 +1048,7 @@ const PatientRegistration = () => {
             <div className="rounded-lg border border-border p-4">
               <PatientProblemSelect
                 specialty={selectedDoctorSchedule?.specialization || ""}
+                doctorName={selectedDoctorSchedule?.doctorName || ""}
                 value={opdProblem}
                 onChange={setOpdProblem}
               />

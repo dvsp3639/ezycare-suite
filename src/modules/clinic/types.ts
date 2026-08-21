@@ -36,6 +36,7 @@ export interface Appointment {
   opdType: "Normal" | "Emergency" | "Follow Up";
   status: "Waiting" | "In Consultation" | "Completed" | "No Show";
   checkInTime: string;
+  chiefComplaint?: string;
   diagnosis: string;
   doctorNotes: string;
   followUpDate: string | null;

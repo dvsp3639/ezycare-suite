@@ -940,6 +940,9 @@ const ClinicManagement = () => {
                     <TableCell>
                       <p className="font-medium text-foreground">{q.patientName}</p>
                       <p className="text-xs text-muted-foreground">{q.registrationNumber}</p>
+                      {q.chiefComplaint && (
+                        <p className="text-xs text-primary mt-0.5">{q.chiefComplaint}</p>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm">{q.doctorName}</TableCell>
                     <TableCell className="text-sm">{q.timeSlot}</TableCell>
@@ -1242,6 +1245,9 @@ const ClinicManagement = () => {
                   <Badge variant="outline" className="text-xs font-mono">{consultPatient.registrationNumber}</Badge>
                   <Badge variant="outline" className={cn("text-xs", opdTypeColor[consultPatient.opdType])}>{consultPatient.opdType}</Badge>
                   <Badge variant="outline" className="text-xs">{consultPatient.timeSlot}</Badge>
+                  {consultPatient.chiefComplaint && (
+                    <Badge variant="secondary" className="text-xs">Problem: {consultPatient.chiefComplaint}</Badge>
+                  )}
                 </div>
               </DialogHeader>
 

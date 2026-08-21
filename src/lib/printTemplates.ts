@@ -25,6 +25,8 @@ export interface OpdReceiptData {
   opdType: string;
   paymentMode: string;
   fee: string;
+  /** Patient-reported problem (chief complaint) — not a diagnosis. */
+  problem?: string;
 }
 
 const e = escapeHtml;
@@ -109,7 +111,8 @@ export function renderOpdReceiptBody(template: OpdReceiptTemplate, d: OpdReceipt
     pair("Patient", d.patient) + pair("Reg. No.", d.regNo) + pair("Age / Gender", d.ageGender) + pair("Mobile", d.mobile);
   const visitPairs = () =>
     pair("Doctor", d.doctor) + pair("Date", d.date) + pair("Time Slot", d.timeSlot) +
-    pair("Token No.", d.tokenNo) + pair("OPD Type", d.opdType) + pair("Payment Mode", d.paymentMode);
+    pair("Token No.", d.tokenNo) + pair("OPD Type", d.opdType) +
+    (d.problem ? pair("Patient Problem", d.problem) : "") + pair("Payment Mode", d.paymentMode);
   const total = () => `<div class="pay"><span>Consultation Fee</span><span>${e(d.fee)}</span></div>`;
 
   if (template === "topband") {
@@ -158,6 +161,7 @@ export function renderOpdReceiptBody(template: OpdReceiptTemplate, d: OpdReceipt
       ["Doctor", d.doctor], ["Date", d.date], ["Slot", d.timeSlot],
       ["Type", d.opdType], ["Payment", d.paymentMode], ["Fee", d.fee],
     ];
+    if (d.problem) lines.splice(6, 0, ["Problem", d.problem]);
     return `<div class="tk-box"><div class="lbl">Token</div><div class="num">${e(d.tokenNo)}</div></div>
       ${lines.map(([k, v]) => `<div class="tk-line"><span>${e(k)}</span><b>${e(v || "—")}</b></div>`).join("")}`;
   }
@@ -166,6 +170,7 @@ export function renderOpdReceiptBody(template: OpdReceiptTemplate, d: OpdReceipt
     ${row("Patient", d.patient)}${row("Reg. No.", d.regNo)}${row("Age / Gender", d.ageGender)}
     ${row("Mobile", d.mobile)}${row("Doctor", d.doctor)}${row("Date", d.date)}
     ${row("Time Slot", d.timeSlot)}${row("Token No.", d.tokenNo)}${row("OPD Type", d.opdType)}
+    ${d.problem ? row("Patient Problem", d.problem) : ""}
     ${row("Payment Mode", d.paymentMode)}${row("Consultation Fee", d.fee)}
   </table>`;
 }
