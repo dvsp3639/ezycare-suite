@@ -507,6 +507,13 @@ const Accounts = () => {
           </Card>
         </TabsContent>
 
+        {/* ─── Vendor payables (supplier side only — kept separate from patient revenue) ─── */}
+        <TabsContent value="payables" className="space-y-4 mt-4">
+          <AccountsPayablesSection />
+        </TabsContent>
+
+
+
         {/* ─── P&L ─── */}
         <TabsContent value="pl" className="space-y-4 mt-4">
           <Card>
