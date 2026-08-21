@@ -653,14 +653,30 @@ const DayCareCase = () => {
         }
       />
 
-      {/* Actions */}
-      {!locked && (
-        <div className="flex flex-wrap gap-2">
+      {/* Actions — stay available while the bill is unpaid */}
+      {canEdit && (
+        <div className="flex flex-wrap gap-2 items-center">
           {(["Treatment", "Item", "Lab"] as AddMode[]).map((t) => (
             <Button key={t} size="sm" variant={addType === t ? "default" : "outline"} onClick={() => (addType === t ? setAddType(null) : openAdd(t))}>
               <Plus className="h-4 w-4 mr-1" />{t === "Item" ? "Add Item" : t}
             </Button>
           ))}
+          {openBill && (
+            <span className="text-[11px] text-muted-foreground">
+              Pending bill updates automatically with every item added.
+            </span>
+          )}
+        </div>
+      )}
+
+      {needsExtraPrompt && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button size="sm" variant="outline" onClick={() => setAddingExtra(true)}>
+            <Plus className="h-4 w-4 mr-1" />Add Additional Item
+          </Button>
+          <span className="text-[11px] text-muted-foreground">
+            The paid bill is locked. New items will be raised on a supplementary bill for this case.
+          </span>
         </div>
       )}
 
