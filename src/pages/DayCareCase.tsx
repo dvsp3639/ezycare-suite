@@ -169,8 +169,16 @@ const DayCareCase = () => {
 
 
 
-  const bill = session?.bill;
-  const locked = !!bill || session?.status === "Completed";
+  // A case can carry several bills: one open (pending) bill plus any paid bills.
+  // Generating a bill never freezes the case — only collecting payment locks that bill.
+  const bills: any[] = session?.bills?.length ? session.bills : session?.bill ? [session.bill] : [];
+  const paidBills = bills.filter((b: any) => b.paymentStatus === "Paid");
+  const openBill = bills.find((b: any) => b.paymentStatus !== "Paid") || null;
+  const bill = openBill || paidBills[paidBills.length - 1] || null;
+  const caseClosed = session?.status === "Completed";
+  // Items already stamped to a paid bill are immutable; everything else is still editable.
+  const canEdit = !caseClosed && (!!openBill || paidBills.length === 0 || addingExtra);
+  const needsExtraPrompt = !caseClosed && !openBill && paidBills.length > 0 && !addingExtra;
 
   const billDoc: DayCareBillDoc | null = useMemo(() => {
     if (!bill || !session) return null;
