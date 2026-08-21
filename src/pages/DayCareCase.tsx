@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { treatmentIcon } from "@/modules/daycare/treatmentIcons";
 import { MedicineReturnDialog, type MedicineOption } from "@/components/daycare/MedicineReturnDialog";
 import { DayCareItemPicker, type StockItemOption } from "@/components/daycare/DayCareItemPicker";
+import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare/DayCareTreatmentPicker";
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
@@ -144,6 +145,29 @@ const DayCareCase = () => {
     () => new Set((labOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
     [labOrders],
   );
+  const addedTreatmentNames = useMemo(
+    () => new Set(
+      (items as any[])
+        .filter((i) => i.itemType === "procedure")
+        .map((i) => (i.name || "").trim().toLowerCase()),
+    ),
+    [items],
+  );
+  const treatmentOptions = useMemo(
+    () => (treatments as any[])
+      .filter((t) => t.isActive !== false)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        price: Number(t.billingPrice ?? t.price) || 0,
+        icon: t.icon,
+        gstPercent: Number(t.gstPercent) || 0,
+        consumables: t.consumables || [],
+      })),
+    [treatments],
+  );
+
+
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
@@ -381,53 +405,7 @@ const DayCareCase = () => {
 
     setBusy(true);
     try {
-      const lineTotal = qty * selected.price + gstAmount;
-      await daycareService.addCaseItem({
-        session_id: sessionId,
-        hospital_id: hospitalId,
-        item_type: dbItemType[addType],
-        name: selected.name,
-        ref_id: selected.id || null,
-        qty,
-        unit_price: selected.price,
-        total: lineTotal,
-        status: "Completed",
-      });
-
-      // Pull in configured consumables for this treatment
-      if (addType === "Treatment" && selected.consumables?.length) {
-        for (const c of selected.consumables) {
-          const cQty = (Number(c.qty) || 1) * qty;
-          const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
-          if (c.inventoryItemId) {
-            // Linked to inventory → deduct stock through the shared engine.
-            try {
-              await daycareService.issueConsumable({
-                sessionId,
-                inventoryItemId: c.inventoryItemId,
-                qty: cQty,
-                unitPrice: cPrice,
-                name: c.itemName,
-              });
-              continue;
-            } catch (err: any) {
-              toast({ title: `Stock not deducted for ${c.itemName}`, description: err.message, variant: "destructive" });
-            }
-          }
-          await daycareService.addCaseItem({
-            session_id: sessionId,
-            hospital_id: hospitalId,
-            item_type: dbItemType.Consumable,
-            name: c.itemName,
-            ref_id: c.inventoryItemId || null,
-            qty: cQty,
-            unit_price: cPrice,
-            total: cQty * cPrice,
-            status: "Completed",
-          });
-        }
-      }
-
+      await persistTreatment(selected, qty);
       await refetchItems();
       qc.invalidateQueries({ queryKey: ["inventory"] });
       setAddType(null);
@@ -440,6 +418,82 @@ const DayCareCase = () => {
       setBusy(false);
     }
   };
+
+  /** Persist a single treatment line + its configured consumables. */
+  const persistTreatment = async (
+    t: { id?: string; name: string; price: number; gstPercent?: number; consumables?: any[] },
+    q: number,
+  ) => {
+    const gst = ((Number(t.gstPercent) || 0) * q * t.price) / 100;
+    await daycareService.addCaseItem({
+      session_id: sessionId,
+      hospital_id: hospitalId,
+      item_type: dbItemType.Treatment,
+      name: t.name,
+      ref_id: t.id || null,
+      qty: q,
+      unit_price: t.price,
+      total: q * t.price + gst,
+      status: "Completed",
+    });
+
+    // Pull in configured consumables for this treatment
+    for (const c of t.consumables || []) {
+      const cQty = (Number(c.qty) || 1) * q;
+      const cPrice = c.chargeSeparately === false ? 0 : Number(c.unitPrice) || 0;
+      if (c.inventoryItemId) {
+        // Linked to inventory → deduct stock through the shared engine.
+        try {
+          await daycareService.issueConsumable({
+            sessionId,
+            inventoryItemId: c.inventoryItemId,
+            qty: cQty,
+            unitPrice: cPrice,
+            name: c.itemName,
+          });
+          continue;
+        } catch (err: any) {
+          toast({ title: `Stock not deducted for ${c.itemName}`, description: err.message, variant: "destructive" });
+        }
+      }
+      await daycareService.addCaseItem({
+        session_id: sessionId,
+        hospital_id: hospitalId,
+        item_type: dbItemType.Consumable,
+        name: c.itemName,
+        ref_id: c.inventoryItemId || null,
+        qty: cQty,
+        unit_price: cPrice,
+        total: cQty * cPrice,
+        status: "Completed",
+      });
+    }
+  };
+
+  /** Multi-select treatment add — one action, many treatments. */
+  const addTreatments = async (lines: TreatmentLine[]) => {
+    setBusy(true);
+    const failed: string[] = [];
+    for (const l of lines) {
+      try {
+        await persistTreatment(l, l.qty);
+      } catch (e: any) {
+        failed.push(`${l.name} (${e.message})`);
+      }
+    }
+    await refetchItems();
+    qc.invalidateQueries({ queryKey: ["inventory"] });
+    qc.invalidateQueries({ queryKey: ["daycare"] });
+    setBusy(false);
+    if (failed.length) {
+      toast({ title: "Some treatments failed", description: failed.join(", "), variant: "destructive" });
+    } else {
+      toast({ title: "Treatments added", description: `${lines.length} treatment(s) added to the case` });
+      setAddType(null);
+    }
+  };
+
+
 
   const removeItem = async (item: any) => {
     try {
@@ -596,8 +650,19 @@ const DayCareCase = () => {
         />
       )}
 
+      {/* Multi-select treatment composer */}
+      {addType === "Treatment" && !locked && (
+        <DayCareTreatmentPicker
+          treatments={treatmentOptions}
+          addedNames={addedTreatmentNames}
+          busy={busy}
+          onAdd={addTreatments}
+          onClose={() => setAddType(null)}
+        />
+      )}
+
       {/* Inline composer */}
-      {addType && addType !== "Item" && addType !== "Medicine" && !locked && (
+      {addType && addType !== "Item" && addType !== "Medicine" && addType !== "Treatment" && !locked && (
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Add {addType}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -607,33 +672,11 @@ const DayCareCase = () => {
               value={selected ? selected.name : search}
               onChange={(e) => { setSelected(null); setSearch(e.target.value); }}
             />
-            {addType === "Treatment" && !selected && search.trim().length === 0 && quickTreatments.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {quickTreatments.map((t: any) => {
-                  const Icon = treatmentIcon(t.icon, t.name);
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => setSelected({
-                        id: t.id, name: t.name,
-                        price: Number(t.billingPrice ?? t.price) || 0,
-                        icon: t.icon, gstPercent: Number(t.gstPercent) || 0,
-                        consumables: t.consumables || [],
-                      })}
-                      className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-muted"
-                    >
-                      <Icon className="h-3.5 w-3.5 text-primary" />
-                      {t.name}
-                      <span className="text-muted-foreground">₹{Number(t.billingPrice ?? t.price ?? 0).toLocaleString()}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {!selected && search.trim().length > 0 && (
               <div className="max-h-56 overflow-y-auto rounded-md border border-border divide-y divide-border">
                 {masterList.map((m) => {
-                  const Icon = addType === "Treatment" ? treatmentIcon(m.icon, m.name) : null;
+                  const Icon = null;
+
                   return (
                     <button
                       key={`${m.id}-${m.name}`}
