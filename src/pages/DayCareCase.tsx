@@ -540,21 +540,24 @@ const DayCareCase = () => {
 
   // Lab tests are billed by Diagnostics, so they never contribute to the Day Care bill.
   const billableItems = items.filter((i: any) => i.itemType !== "investigation");
-  const subtotal = billableItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
+  // Items already stamped to a paid bill are settled history — never re-billed or edited.
+  const pendingItems = billableItems.filter((i: any) => !i.billId);
+  const subtotal = pendingItems.reduce((s: number, i: any) => s + (Number(i.total) || 0), 0);
   const grandTotal = Math.max(0, subtotal - discount);
+  const openBillTotal = openBill ? Number(openBill.grandTotal) || 0 : grandTotal;
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
   const generateBill = async () => {
-    if (!billableItems.length) return;
+    if (!pendingItems.length) return;
     setBusy(true);
     try {
-      await daycareService.createBill(
+      const created = await daycareService.createBill(
         {
           session_id: sessionId, hospital_id: hospitalId, subtotal, discount, tax: 0,
           grand_total: grandTotal, payment_status: "Pending",
         } as any,
-        billableItems.map((i: any) => ({
+        pendingItems.map((i: any) => ({
           hospital_id: hospitalId,
           description: i.name,
           category: billCategory[uiItemType(i.itemType)] || "Other",
@@ -563,8 +566,13 @@ const DayCareCase = () => {
           total: i.total,
         })) as any
       );
+      setAddingExtra(false);
+      setViewBillId((created as any)?.id || null);
       refreshCase();
-      toast({ title: "Bill generated", description: `₹${grandTotal.toLocaleString()}` });
+      toast({
+        title: paidBills.length ? "Supplementary bill generated" : "Bill generated",
+        description: `₹${grandTotal.toLocaleString()} — you can still add items until payment is collected`,
+      });
     } catch (e: any) {
       toast({ title: "Could not generate bill", description: e.message, variant: "destructive" });
     } finally {
@@ -573,16 +581,19 @@ const DayCareCase = () => {
   };
 
   const collectPayment = async () => {
-    if (!bill) return;
+    if (!openBill) return;
     setBusy(true);
     try {
-      await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
+      // Locks this bill and stamps its items so paid lines can never change.
+      await daycareService.markBillPaid(openBill.id, paymentMode);
       // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
       await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
-      await refetchLabs();
+      await Promise.all([refetchLabs(), refetchItems()]);
       qc.invalidateQueries({ queryKey: ["diagnostics"] });
+      setAddingExtra(false);
+      setViewBillId(openBill.id);
       refreshCase();
-      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
+      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(openBill.grandTotal).toLocaleString()}` });
     } catch (e: any) {
       toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
     } finally {
