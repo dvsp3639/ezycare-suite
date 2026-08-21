@@ -64,14 +64,15 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
       toast({ title: "Already added", description: `${i.name} is already in this case.`, variant: "destructive" });
       return;
     }
-    // Prevent duplicate lines — bump quantity instead.
+    // Prevent duplicate lines — bump quantity instead. Search stays open so
+    // several items can be picked in one go before confirming.
     if (cartIds.has(i.id)) {
       setCart((c) => c.map((l) => (l.id === i.id ? { ...l, qty: Math.min(l.stock, l.qty + 1) } : l)));
     } else {
       setCart((c) => [...c, { ...i, qty: 1 }]);
     }
-    setSearch("");
   };
+
 
   const setQty = (id: string, qty: number) =>
     setCart((c) => c.map((l) => (l.id === id ? { ...l, qty: Math.min(l.stock, Math.max(1, qty || 1)) } : l)));
