@@ -820,6 +820,7 @@ const DayCareCase = () => {
                   <TableCell><Badge variant="outline" className={`text-xs ${typeColor[uiItemType(i.itemType)] || ""}`}>{uiItemType(i.itemType)}</Badge></TableCell>
                   <TableCell className="font-medium">
                     {i.name}
+                    {i.billId && <Badge variant="outline" className="ml-2 text-[10px]">Paid</Badge>}
                     {i.itemType === "medicine" && (
                       <div className="text-[11px] text-muted-foreground font-normal">
                         {i.administeredByName ? `${i.administeredByName} · ` : ""}
