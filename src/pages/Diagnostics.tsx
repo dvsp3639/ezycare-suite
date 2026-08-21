@@ -868,9 +868,125 @@ const Diagnostics = () => {
             </div>
           )}
         </TabsContent>
+
+        {/* Cancelled Orders — audit history */}
+        <TabsContent value="cancelled">
+          {filteredCancelled.length === 0 ? (
+            <div className="text-center py-16 text-muted-foreground">
+              <Ban className="h-12 w-12 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">No cancelled tests</p>
+            </div>
+          ) : (
+            <div className="bg-card rounded-xl border border-border overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Test</TableHead>
+                    <TableHead>Sample ID</TableHead>
+                    <TableHead>Patient</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Payment / Refund</TableHead>
+                    <TableHead>Cancelled By</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Cancelled At</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCancelled.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="text-xs font-medium">{order.testName}</TableCell>
+                      <TableCell className="text-xs font-mono">{order.sampleId || "—"}</TableCell>
+                      <TableCell className="text-xs">{order.patientName} <span className="text-muted-foreground">({order.patientRegNo})</span></TableCell>
+                      <TableCell className="text-xs">{order.patientSource || "OPD"}</TableCell>
+                      <TableCell className="text-xs">₹{resolvePrice(order).toLocaleString("en-IN")}</TableCell>
+                      <TableCell className="text-xs">
+                        {order.paymentStatus === "Paid" || order.paymentStatus === "Credit" ? (
+                          <Badge variant="outline" className="text-[10px] text-warning border-warning/20 bg-warning/10">
+                            {order.refundStatus || "Refund Pending"}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted-foreground">No payment</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">{order.cancelledBy || "—"}</TableCell>
+                      <TableCell className="text-xs max-w-[220px] truncate" title={order.cancellationReason || ""}>{order.cancellationReason || "—"}</TableCell>
+                      <TableCell className="text-xs">{order.cancelledAt ? istDisplayDateTime(order.cancelledAt) : "—"}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </TabsContent>
       </Tabs>
 
+      {/* Cancel Test Confirmation */}
+      <Dialog open={!!cancelOrder} onOpenChange={(v) => !v && setCancelOrder(null)}>
+        <DialogContent className="max-w-md">
+          {cancelOrder && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Ban className="h-4 w-4 text-destructive" /> Cancel Lab Test
+                </DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1 text-xs">
+                  <div><strong className="text-foreground">Test:</strong> {cancelOrder.testName}</div>
+                  <div><strong className="text-foreground">Patient:</strong> {cancelOrder.patientName} ({cancelOrder.patientRegNo})</div>
+                  <div><strong className="text-foreground">Status:</strong> {cancelOrder.status}</div>
+                  <div><strong className="text-foreground">Cancelled by:</strong> {signedByName || "Lab Staff"}</div>
+                </div>
+                {(cancelOrder.paymentStatus === "Paid" || cancelOrder.paymentStatus === "Credit") && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Refund / Adjustment Status</Label>
+                    <Select value={refundStatus} onValueChange={setRefundStatus}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Refund Pending">Refund Pending</SelectItem>
+                        <SelectItem value="Refunded">Refunded</SelectItem>
+                        <SelectItem value="Adjusted to Next Bill">Adjusted to Next Bill</SelectItem>
+                        <SelectItem value="No Refund">No Refund</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] text-muted-foreground">
+                      ₹{resolvePrice(cancelOrder).toLocaleString("en-IN")} was already collected ({cancelOrder.paymentMode || cancelOrder.paymentStatus}).
+                    </p>
+                  </div>
+                )}
+                {cancelOrder.status === "Sample Collected" && (
+                  <p className="text-xs text-warning bg-warning/10 border border-warning/20 rounded px-2 py-1.5">
+                    Sample {cancelOrder.sampleId || ""} is already collected — it will be marked cancelled and blocked from further processing.
+                  </p>
+                )}
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Cancellation Reason <span className="text-destructive">*</span></Label>
+                  <Textarea
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="Why is this test being cancelled?"
+                    rows={3}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCancelOrder(null)}>Keep Test</Button>
+                <Button
+                  variant="destructive"
+                  disabled={!cancelReason.trim() || cancelMutation.isPending}
+                  onClick={handleConfirmCancel}
+                >
+                  Confirm Cancellation
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* Payment Summary Dialog */}
+
       <Dialog open={!!paymentOrder} onOpenChange={(v) => !v && setPaymentOrder(null)}>
         <DialogContent className="max-w-md">
           {paymentOrder && (
