@@ -70,6 +70,10 @@ type InvoiceMeta = {
   roundOff: number;
   totalAmount: number;
   netPayable: number;
+  receivedDate?: string;
+  poNumber?: string;
+  paymentTerms?: string;
+  creditDays?: number;
 };
 
 type SourceFile = {
