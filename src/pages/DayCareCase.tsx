@@ -174,7 +174,8 @@ const DayCareCase = () => {
 
   const billDoc: DayCareBillDoc | null = useMemo(() => {
     if (!bill || !session) return null;
-    const lines = (bill.items?.length ? bill.items : items).map((i: any) => ({
+    const source = bill.items?.length ? bill.items : items.filter((i: any) => i.itemType !== "investigation");
+    const lines = source.map((i: any) => ({
       category: i.category || billCategory[uiItemType(i.itemType)] || "Other",
       description: i.description || i.name,
       qty: Number(i.qty) || 0,
