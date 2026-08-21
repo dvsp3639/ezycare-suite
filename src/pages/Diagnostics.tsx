@@ -619,7 +619,9 @@ const Diagnostics = () => {
         <TabsList className="mb-4">
           <TabsTrigger value="pending"><Clock className="h-4 w-4 mr-1.5" /> Pending ({pendingOrders.length})</TabsTrigger>
           <TabsTrigger value="completed"><CheckCircle2 className="h-4 w-4 mr-1.5" /> Completed ({completedOrders.length})</TabsTrigger>
+          <TabsTrigger value="cancelled"><Ban className="h-4 w-4 mr-1.5" /> Cancelled ({cancelledOrders.length})</TabsTrigger>
           <TabsTrigger value="catalog"><Settings2 className="h-4 w-4 mr-1.5" /> Test Catalog ({labTestCatalog.length})</TabsTrigger>
+
         </TabsList>
 
         {/* Pending Orders */}
