@@ -166,4 +166,18 @@ export const prescriptionOrderService = {
     if (error) throw error;
     return data as { order_id: string; status: string; changed: boolean };
   },
+
+  /**
+   * Cancels a single prescribed medicine (e.g. out of stock). Reason is mandatory;
+   * the RPC stamps who cancelled it and when. No stock is deducted and no charge is
+   * created. The order itself is only cancelled when every line is cancelled.
+   */
+  async cancelItem(itemId: string, reason: string) {
+    const { data, error } = await (supabase as any).rpc("cancel_prescription_order_item", {
+      _item_id: itemId,
+      _reason: reason,
+    });
+    if (error) throw error;
+    return data as { order_id: string; remaining_items: number; order_status: string };
+  },
 };
