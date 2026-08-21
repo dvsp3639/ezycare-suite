@@ -131,6 +131,25 @@ export const daycareService = {
     return data;
   },
 
+  /**
+   * Collects a payment (single or split across modes, full or partial) against
+   * one Day Care bill. The bill's items are locked only once it is fully paid.
+   */
+  async collectPayment(
+    billId: string,
+    payments: { mode: string; amount: number; reference?: string }[],
+    clientTxnId?: string,
+  ): Promise<{ amount_paid: number; balance: number; payment_status: string; duplicate?: boolean }> {
+    const { data, error } = await (supabase.rpc as any)("daycare_collect_payment", {
+      _bill_id: billId,
+      _payments: payments.map((p) => ({ mode: p.mode, amount: p.amount, reference: p.reference || "" })),
+      _client_txn_id: clientTxnId || null,
+    });
+    if (error) throw error;
+    return data as any;
+  },
+
+
   // ---- Case items (unified treatment / medicine / lab / consumable list) ----
   async getSession(id: string): Promise<any | null> {
     const { data, error } = await supabase

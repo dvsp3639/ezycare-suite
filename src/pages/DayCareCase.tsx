@@ -27,6 +27,7 @@ import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
+import { DayCarePaymentDialog, type SplitLine } from "@/components/daycare/DayCarePaymentDialog";
 import type { DayCareBillDoc } from "@/lib/daycareBill";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
@@ -131,7 +132,8 @@ const DayCareCase = () => {
   const [selected, setSelected] = useState<{ id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] } | null>(null);
   const [qty, setQty] = useState(1);
   const [discount, setDiscount] = useState(0);
-  const [paymentMode, setPaymentMode] = useState("Cash");
+  
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
@@ -580,26 +582,41 @@ const DayCareCase = () => {
     }
   };
 
-  const collectPayment = async () => {
+  const collectPayment = async (lines: SplitLine[]) => {
     if (!openBill) return;
     setBusy(true);
     try {
-      // Locks this bill and stamps its items so paid lines can never change.
-      await daycareService.markBillPaid(openBill.id, paymentMode);
-      // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
-      await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
+      // Split / part payments are recorded on the bill; items lock only when fully paid.
+      const res = await daycareService.collectPayment(
+        openBill.id,
+        lines,
+        `${openBill.id}-${Date.now()}`,
+      );
+      const modeLabel = lines.map((l) => l.mode).join(" + ");
+      if (res.payment_status === "Paid") {
+        // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
+        await daycareService.markSessionLabOrdersPaid(sessionId, modeLabel);
+        setAddingExtra(false);
+        setViewBillId(openBill.id);
+      }
       await Promise.all([refetchLabs(), refetchItems()]);
       qc.invalidateQueries({ queryKey: ["diagnostics"] });
-      setAddingExtra(false);
-      setViewBillId(openBill.id);
       refreshCase();
-      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(openBill.grandTotal).toLocaleString()}` });
+      setPaymentOpen(false);
+      toast({
+        title: res.payment_status === "Paid" ? "Payment collected" : "Part payment recorded",
+        description:
+          res.payment_status === "Paid"
+            ? `${modeLabel} — ₹${Number(res.amount_paid).toLocaleString()}`
+            : `${modeLabel} — ₹${Number(res.amount_paid).toLocaleString()} paid · ₹${Number(res.balance).toLocaleString()} due`,
+      });
     } catch (e: any) {
       toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
     } finally {
       setBusy(false);
     }
   };
+
 
   const completeCase = async () => {
     setBusy(true);
@@ -1018,6 +1035,13 @@ const DayCareCase = () => {
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
                 <span>{openBill ? "Pending bill" : "Grand total"}</span><span>₹{openBillTotal.toLocaleString()}</span>
               </div>
+              {openBill && Number(openBill.amountPaid) > 0 && (
+                <div className="flex gap-6 text-xs">
+                  <span className="text-muted-foreground">Paid so far / balance</span>
+                  <span>₹{Number(openBill.amountPaid).toLocaleString()} / ₹{(Number(openBill.grandTotal) - Number(openBill.amountPaid)).toLocaleString()}</span>
+                </div>
+              )}
+
               {paidBills.length > 0 && (
                 <div className="flex gap-6 text-xs text-muted-foreground">
                   <span>Already paid</span>
@@ -1034,21 +1058,12 @@ const DayCareCase = () => {
                 </Button>
               )}
               {openBill && (
-                <>
-                  <div>
-                    <Label className="text-xs">Payment mode</Label>
-                    <Select value={paymentMode} onValueChange={setPaymentMode}>
-                      <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {["Cash", "Card", "UPI", "Insurance"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={collectPayment} disabled={busy}>
-                    <IndianRupee className="h-4 w-4 mr-1" />Collect payment
-                  </Button>
-                </>
+                <Button onClick={() => setPaymentOpen(true)} disabled={busy}>
+                  <IndianRupee className="h-4 w-4 mr-1" />
+                  {Number(openBill.amountPaid) > 0 ? "Collect balance" : "Collect payment"}
+                </Button>
               )}
+
               {!openBill && paidBills.length > 0 && pendingItems.length === 0 && !caseClosed && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
@@ -1086,6 +1101,14 @@ const DayCareCase = () => {
       </Card>
 
       <DayCareBillDialog open={billOpen} onOpenChange={setBillOpen} doc={billDoc} />
+
+      <DayCarePaymentDialog
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        bill={openBill}
+        busy={busy}
+        onCollect={collectPayment}
+      />
     </div>
   );
 };
