@@ -19,6 +19,8 @@ import { snakeToCamel } from "@/lib/caseConverter";
 import { cn } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
 import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
+import PatientProblemSelect from "@/components/patients/PatientProblemSelect";
+
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { renderOpdReceiptBody, opdReceiptStyles, type OpdReceiptTemplate } from "@/lib/printTemplates";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
@@ -101,6 +103,8 @@ const PatientRegistration = () => {
   const [opdDate, setOpdDate] = useState(istDateStr());
   const [opdDoctor, setOpdDoctor] = useState("");
   const [opdTimeSlot, setOpdTimeSlot] = useState("");
+  const [opdProblem, setOpdProblem] = useState("");
+
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [doctorFees, setDoctorFees] = useState<Record<string, number>>({});
@@ -392,6 +396,8 @@ const PatientRegistration = () => {
         paymentMode: followupApplies ? "Free Follow-up" : paymentMode,
         paymentStatus: followupApplies ? "Waived" : "Paid",
         checkInTime,
+        chiefComplaint: opdProblem,
+
       });
       const tokenNo = booked.token_no;
       await Promise.all([refetchSchedules(), qc.invalidateQueries({ queryKey: ["clinic"] })]);
@@ -404,6 +410,8 @@ const PatientRegistration = () => {
       setOpdDate("");
       setOpdDoctor("");
       setOpdTimeSlot("");
+      setOpdProblem("");
+
     } catch (err: any) {
       toast.error(err?.message || "Error booking OPD");
     } finally {
@@ -1028,6 +1036,18 @@ const PatientRegistration = () => {
               </span>
             </div>
           )}
+
+          {opdDoctor && (
+            <div className="rounded-lg border border-border p-4">
+              <PatientProblemSelect
+                specialty={selectedDoctorSchedule?.specialization || ""}
+                value={opdProblem}
+                onChange={setOpdProblem}
+              />
+            </div>
+          )}
+
+
 
           {opdDoctor && (
             <div className="rounded-lg border border-border p-4 space-y-3">

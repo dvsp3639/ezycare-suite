@@ -113,6 +113,7 @@ export const clinicService = {
     paymentMode?: string;
     paymentStatus?: string;
     checkInTime?: string;
+    chiefComplaint?: string;
   }) {
     const { data, error } = await (supabase as any).rpc("book_opd_appointment", {
       _doctor_schedule_id: params.doctorScheduleId,
@@ -126,7 +127,9 @@ export const clinicService = {
       _payment_mode: params.paymentMode || "Cash",
       _payment_status: params.paymentStatus || "Paid",
       _check_in_time: params.checkInTime || "",
+      _chief_complaint: params.chiefComplaint || null,
     });
+
     if (error) throw error;
     return data as { appointment_id: string; token_no: number; doctor_name: string; appointment_date: string; time_slot: string };
   },

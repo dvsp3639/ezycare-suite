@@ -155,6 +155,7 @@ export type Database = {
         Row: {
           appointment_date: string
           check_in_time: string | null
+          chief_complaint: string | null
           consultation_fee: number | null
           created_at: string
           diagnosis: string | null
@@ -177,6 +178,7 @@ export type Database = {
         Insert: {
           appointment_date?: string
           check_in_time?: string | null
+          chief_complaint?: string | null
           consultation_fee?: number | null
           created_at?: string
           diagnosis?: string | null
@@ -199,6 +201,7 @@ export type Database = {
         Update: {
           appointment_date?: string
           check_in_time?: string | null
+          chief_complaint?: string | null
           consultation_fee?: number | null
           created_at?: string
           diagnosis?: string | null
@@ -3483,6 +3486,33 @@ export type Database = {
           },
         ]
       }
+      problem_master: {
+        Row: {
+          created_at: string
+          icon: string
+          id: string
+          name: string
+          sort_order: number
+          specialty: string
+        }
+        Insert: {
+          created_at?: string
+          icon?: string
+          id?: string
+          name: string
+          sort_order?: number
+          specialty?: string
+        }
+        Update: {
+          created_at?: string
+          icon?: string
+          id?: string
+          name?: string
+          sort_order?: number
+          specialty?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -4604,22 +4634,40 @@ export type Database = {
         }
         Returns: Json
       }
-      book_opd_appointment: {
-        Args: {
-          _appointment_date: string
-          _check_in_time?: string
-          _consultation_fee?: number
-          _doctor_schedule_id: string
-          _opd_type?: string
-          _patient_id?: string
-          _patient_name: string
-          _payment_mode?: string
-          _payment_status?: string
-          _registration_number: string
-          _time_slot: string
-        }
-        Returns: Json
-      }
+      book_opd_appointment:
+        | {
+            Args: {
+              _appointment_date: string
+              _check_in_time?: string
+              _consultation_fee?: number
+              _doctor_schedule_id: string
+              _opd_type?: string
+              _patient_id?: string
+              _patient_name: string
+              _payment_mode?: string
+              _payment_status?: string
+              _registration_number: string
+              _time_slot: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _appointment_date: string
+              _check_in_time?: string
+              _chief_complaint?: string
+              _consultation_fee?: number
+              _doctor_schedule_id: string
+              _opd_type?: string
+              _patient_id?: string
+              _patient_name: string
+              _payment_mode?: string
+              _payment_status?: string
+              _registration_number: string
+              _time_slot: string
+            }
+            Returns: Json
+          }
       complete_prescription_order: {
         Args: { _order_id: string; _pharmacy_order_id?: string }
         Returns: Json
