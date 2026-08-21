@@ -2073,6 +2073,12 @@ function InvoiceWizard(props: {
               <Fld label="Total" type="number" value={invoice.totalAmount} onChange={(v) => updateInvoice({ totalAmount: Number(v) || 0 })} />
               <Fld label="Net Payable" type="number" value={invoice.netPayable} onChange={(v) => updateInvoice({ netPayable: Number(v) || 0 })} />
             </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 pt-3 border-t">
+              <Fld label="Received Date" type="date" value={invoice.receivedDate || ""} onChange={(v) => updateInvoice({ receivedDate: v })} />
+              <Fld label="PO Number" value={invoice.poNumber || ""} onChange={(v) => updateInvoice({ poNumber: v })} />
+              <Fld label="Payment Terms" value={invoice.paymentTerms || "Credit"} onChange={(v) => updateInvoice({ paymentTerms: v })} />
+              <Fld label="Credit Days" type="number" value={invoice.creditDays ?? 30} onChange={(v) => updateInvoice({ creditDays: Number(v) || 0 })} />
+            </div>
           </Section>
 
           <div className="rounded-2xl border border-border bg-card overflow-hidden">
