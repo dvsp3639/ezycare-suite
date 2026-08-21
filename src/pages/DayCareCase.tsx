@@ -27,6 +27,7 @@ import { DayCareTreatmentPicker, type TreatmentLine } from "@/components/daycare
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import { LabReportViewerDialog } from "@/components/diagnostics/LabReportViewerDialog";
 import { DayCareBillDialog } from "@/components/daycare/DayCareBillDialog";
+import { DayCarePaymentDialog, summarisePayments } from "@/components/daycare/DayCarePaymentDialog";
 import type { DayCareBillDoc } from "@/lib/daycareBill";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 
@@ -131,11 +132,12 @@ const DayCareCase = () => {
   const [selected, setSelected] = useState<{ id?: string; name: string; price: number; icon?: string | null; gstPercent?: number; consumables?: any[] } | null>(null);
   const [qty, setQty] = useState(1);
   const [discount, setDiscount] = useState(0);
-  const [paymentMode, setPaymentMode] = useState("Cash");
   const [busy, setBusy] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
   const [medDialog, setMedDialog] = useState<{ mode: "return" | "exchange"; item: any } | null>(null);
   const [reportOrder, setReportOrder] = useState<any | null>(null);
   const [billOpen, setBillOpen] = useState(false);
+
 
   const labOrderById = useMemo(
     () => new Map((labOrders as any[]).map((o) => [o.id, o])),
@@ -529,6 +531,12 @@ const DayCareCase = () => {
 
   const refreshCase = () => qc.invalidateQueries({ queryKey: ["daycare"] });
 
+  // Split payment state derived from the bill's recorded transactions.
+  const paidByMode = useMemo(() => summarisePayments(bill?.payments as any), [bill]);
+  const amountPaid = Number(bill?.amountPaid) || 0;
+  const balanceDue = bill ? Math.max(0, Math.round((Number(bill.grandTotal) - amountPaid) * 100) / 100) : 0;
+
+
   const generateBill = async () => {
     if (!billableItems.length) return;
     setBusy(true);
@@ -556,23 +564,11 @@ const DayCareCase = () => {
     }
   };
 
-  const collectPayment = async () => {
-    if (!bill) return;
-    setBusy(true);
-    try {
-      await daycareService.updateBill(bill.id, { payment_status: "Paid", payment_mode: paymentMode } as any);
-      // Lab tests are paid through this case bill — mark linked Diagnostics orders paid (no second collection).
-      await daycareService.markSessionLabOrdersPaid(sessionId, paymentMode);
-      await refetchLabs();
-      qc.invalidateQueries({ queryKey: ["diagnostics"] });
-      refreshCase();
-      toast({ title: "Payment collected", description: `${paymentMode} — ₹${Number(bill.grandTotal).toLocaleString()}` });
-    } catch (e: any) {
-      toast({ title: "Could not collect payment", description: e.message, variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
+  const onPaymentDone = async () => {
+    refreshCase();
+    await refetchLabs();
   };
+
 
   const completeCase = async () => {
     setBusy(true);
@@ -974,6 +970,24 @@ const DayCareCase = () => {
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
                 <span>Grand total</span><span>₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</span>
               </div>
+              {bill && (
+                <>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {(["Cash", "UPI", "Card", "Other"] as const).map((m) =>
+                      paidByMode[m] > 0 ? (
+                        <Badge key={m} variant="outline" className="text-[10px]">{m} ₹{paidByMode[m].toLocaleString()}</Badge>
+                      ) : null,
+                    )}
+                  </div>
+                  <div className="flex gap-6"><span className="text-muted-foreground">Collected</span><span className="font-medium">₹{amountPaid.toLocaleString()}</span></div>
+                  <div className="flex gap-6"><span className="text-muted-foreground">Balance</span>
+                    <span className={balanceDue > 0 ? "font-semibold text-destructive" : "font-medium text-success"}>₹{balanceDue.toLocaleString()}</span>
+                  </div>
+                  {bill.collectedByName && (
+                    <div className="text-xs text-muted-foreground">Collected by {bill.collectedByName}</div>
+                  )}
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-end gap-2">
@@ -982,23 +996,13 @@ const DayCareCase = () => {
                   <Receipt className="h-4 w-4 mr-1" />Generate bill
                 </Button>
               )}
-              {bill && bill.paymentStatus !== "Paid" && (
-                <>
-                  <div>
-                    <Label className="text-xs">Payment mode</Label>
-                    <Select value={paymentMode} onValueChange={setPaymentMode}>
-                      <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {["Cash", "Card", "UPI", "Insurance"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={collectPayment} disabled={busy}>
-                    <IndianRupee className="h-4 w-4 mr-1" />Collect payment
-                  </Button>
-                </>
+              {bill && balanceDue > 0 && (
+                <Button onClick={() => setPayOpen(true)} disabled={busy}>
+                  <IndianRupee className="h-4 w-4 mr-1" />Collect payment
+                </Button>
               )}
-              {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
+
+              {bill && balanceDue <= 0 && session.status !== "Completed" && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
                 </Button>
@@ -1015,6 +1019,13 @@ const DayCareCase = () => {
           </div>
         </CardContent>
       </Card>
+
+      <DayCarePaymentDialog
+        open={payOpen}
+        onOpenChange={setPayOpen}
+        bill={bill ? { id: bill.id, grandTotal: Number(bill.grandTotal) || 0, amountPaid, payments: (bill.payments as any) || [] } : null}
+        onDone={onPaymentDone}
+      />
 
       <DayCareBillDialog open={billOpen} onOpenChange={setBillOpen} doc={billDoc} />
     </div>
