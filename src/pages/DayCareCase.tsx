@@ -672,33 +672,11 @@ const DayCareCase = () => {
               value={selected ? selected.name : search}
               onChange={(e) => { setSelected(null); setSearch(e.target.value); }}
             />
-            {addType === "Treatment" && !selected && search.trim().length === 0 && quickTreatments.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {quickTreatments.map((t: any) => {
-                  const Icon = treatmentIcon(t.icon, t.name);
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => setSelected({
-                        id: t.id, name: t.name,
-                        price: Number(t.billingPrice ?? t.price) || 0,
-                        icon: t.icon, gstPercent: Number(t.gstPercent) || 0,
-                        consumables: t.consumables || [],
-                      })}
-                      className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-muted"
-                    >
-                      <Icon className="h-3.5 w-3.5 text-primary" />
-                      {t.name}
-                      <span className="text-muted-foreground">₹{Number(t.billingPrice ?? t.price ?? 0).toLocaleString()}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {!selected && search.trim().length > 0 && (
               <div className="max-h-56 overflow-y-auto rounded-md border border-border divide-y divide-border">
                 {masterList.map((m) => {
-                  const Icon = addType === "Treatment" ? treatmentIcon(m.icon, m.name) : null;
+                  const Icon = null;
+
                   return (
                     <button
                       key={`${m.id}-${m.name}`}
