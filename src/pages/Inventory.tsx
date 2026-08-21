@@ -21,6 +21,8 @@ import {
 import { Receipt, Stethoscope } from "lucide-react";
 import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
+import { SuppliersTab } from "@/components/inventory/SuppliersTab";
+import { PayablesTab } from "@/components/inventory/PayablesTab";
 import { UniversalScanner } from "@/components/UniversalScanner";
 import { persistScannerOpen, readScannerOpen } from "@/lib/mobileScanHelpers";
 import { cn } from "@/lib/utils";
