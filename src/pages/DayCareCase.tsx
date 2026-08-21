@@ -963,6 +963,24 @@ const DayCareCase = () => {
               <div className="flex gap-6 text-base font-bold border-t border-border pt-1">
                 <span>Grand total</span><span>₹{(bill ? Number(bill.grandTotal) : grandTotal).toLocaleString()}</span>
               </div>
+              {bill && (
+                <>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {(["Cash", "UPI", "Card", "Other"] as const).map((m) =>
+                      paidByMode[m] > 0 ? (
+                        <Badge key={m} variant="outline" className="text-[10px]">{m} ₹{paidByMode[m].toLocaleString()}</Badge>
+                      ) : null,
+                    )}
+                  </div>
+                  <div className="flex gap-6"><span className="text-muted-foreground">Collected</span><span className="font-medium">₹{amountPaid.toLocaleString()}</span></div>
+                  <div className="flex gap-6"><span className="text-muted-foreground">Balance</span>
+                    <span className={balanceDue > 0 ? "font-semibold text-destructive" : "font-medium text-success"}>₹{balanceDue.toLocaleString()}</span>
+                  </div>
+                  {bill.collectedByName && (
+                    <div className="text-xs text-muted-foreground">Collected by {bill.collectedByName}</div>
+                  )}
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-end gap-2">
@@ -971,22 +989,12 @@ const DayCareCase = () => {
                   <Receipt className="h-4 w-4 mr-1" />Generate bill
                 </Button>
               )}
-              {bill && bill.paymentStatus !== "Paid" && (
-                <>
-                  <div>
-                    <Label className="text-xs">Payment mode</Label>
-                    <Select value={paymentMode} onValueChange={setPaymentMode}>
-                      <SelectTrigger className="w-[130px]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {["Cash", "Card", "UPI", "Insurance"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={collectPayment} disabled={busy}>
-                    <IndianRupee className="h-4 w-4 mr-1" />Collect payment
-                  </Button>
-                </>
+              {bill && balanceDue > 0 && (
+                <Button onClick={() => setPayOpen(true)} disabled={busy}>
+                  <IndianRupee className="h-4 w-4 mr-1" />Collect payment
+                </Button>
               )}
+
               {bill?.paymentStatus === "Paid" && session.status !== "Completed" && (
                 <Button onClick={completeCase} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-1" />Complete case
