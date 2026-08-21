@@ -145,6 +145,29 @@ const DayCareCase = () => {
     () => new Set((labOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
     [labOrders],
   );
+  const addedTreatmentNames = useMemo(
+    () => new Set(
+      (items as any[])
+        .filter((i) => i.itemType === "procedure")
+        .map((i) => (i.name || "").trim().toLowerCase()),
+    ),
+    [items],
+  );
+  const treatmentOptions = useMemo(
+    () => (treatments as any[])
+      .filter((t) => t.isActive !== false)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        price: Number(t.billingPrice ?? t.price) || 0,
+        icon: t.icon,
+        gstPercent: Number(t.gstPercent) || 0,
+        consumables: t.consumables || [],
+      })),
+    [treatments],
+  );
+
+
 
   const bill = session?.bill;
   const locked = !!bill || session?.status === "Completed";
