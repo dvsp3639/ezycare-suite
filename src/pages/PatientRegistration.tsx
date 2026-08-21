@@ -396,6 +396,8 @@ const PatientRegistration = () => {
         paymentMode: followupApplies ? "Free Follow-up" : paymentMode,
         paymentStatus: followupApplies ? "Waived" : "Paid",
         checkInTime,
+        chiefComplaint: opdProblem,
+
       });
       const tokenNo = booked.token_no;
       await Promise.all([refetchSchedules(), qc.invalidateQueries({ queryKey: ["clinic"] })]);
