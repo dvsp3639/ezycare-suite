@@ -199,7 +199,7 @@ const DayCareCase = () => {
       total: Number(i.total) || 0,
     }));
     return {
-      billNo: `DC-${String(bill.id).slice(0, 8).toUpperCase()}`,
+      billNo: `DC-${String(bill.id).slice(0, 8).toUpperCase()}${Number(bill.billSeq) > 1 ? ` (Supplementary ${bill.billSeq})` : ""}`,
       billDate: istDisplayDateTime(bill.createdAt || new Date()),
       patientName: session.patientName || "",
       registrationNumber: session.registrationNumber || "",
