@@ -240,8 +240,9 @@ export const daycareService = {
       ref_id: params.test.id || null,
       lab_order_id: order.id,
       qty: 1,
-      unit_price: params.test.price || 0,
-      total: params.test.price || 0,
+      // Lab charges are billed and collected in Diagnostics — never on the Day Care bill.
+      unit_price: 0,
+      total: 0,
       status: "Ordered",
     });
     if (itemError) {
