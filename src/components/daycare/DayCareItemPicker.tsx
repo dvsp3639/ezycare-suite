@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ const isExpired = (d: string | null) => !!d && new Date(d) < new Date(new Date()
 
 export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onClose }: Props) {
   const { toast } = useToast();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
 
   const addToCart = (i: StockItemOption) => {
     if (isExpired(i.expiryDate)) {
-      toast({ title: "Expired item", description: `${i.name} expired on ${istDisplayDate(i.expiryDate!)}.`, variant: "destructive" });
+      toast({ title: "Expired item", description: `${i.name} expired on ${istDisplayDate(i.expiryDate)}.`, variant: "destructive" });
       return;
     }
     if (i.stock <= 0) return;
@@ -71,6 +72,10 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
     } else {
       setCart((c) => [...c, { ...i, qty: 1 }]);
     }
+    // Keep the cart intact, but reset the query so the next medicine or
+    // consumable can be searched immediately without manually clearing it.
+    setSearch("");
+    requestAnimationFrame(() => searchRef.current?.focus());
   };
 
 
@@ -140,8 +145,9 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           <Input
+            ref={searchRef}
             autoFocus
-            placeholder="Search master inventory (medicine or consumable)…"
+            placeholder={cart.length ? "Search another medicine or consumable…" : "Search medicine or consumable…"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -149,9 +155,12 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
             <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear</Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Keep searching and tap items to add several at once — quantities and prices can be edited below before Confirm.
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">
+            Select an item, then search again. All selected items are submitted together on Confirm.
+          </p>
+          {cart.length > 0 && <Badge variant="secondary">{cart.length} selected</Badge>}
+        </div>
 
         {search.trim().length > 0 && search.trim().length < MIN_CHARS && (
           <p className="text-xs text-muted-foreground">Type {MIN_CHARS - search.trim().length} more character(s) to search.</p>
@@ -216,7 +225,7 @@ export function DayCareItemPicker({ sessionId, items, addedItemIds, onDone, onCl
         )}
 
         {cart.length > 0 && (
-          <div className="rounded-md border border-border">
+          <div className="overflow-x-auto rounded-md border border-border">
             <Table>
               <TableHeader>
                 <TableRow>
