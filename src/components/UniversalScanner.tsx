@@ -237,7 +237,7 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
   const [sourceFiles, setSourceFiles] = useState<SourceFile[]>([]);
   const [supplier, setSupplier] = useState<SupplierExtract>({ name: "", gst: "", address: "", contact: "" });
   const [invoiceMeta, setInvoiceMeta] = useState<InvoiceMeta>({
-    invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0,
+    invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0, paymentTerms: "Credit", creditDays: 30,
   });
   const [lines, setLines] = useState<InvoiceLine[]>([]);
   const [corrections, setCorrections] = useState<Correction[]>([]);
@@ -271,7 +271,7 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
     setWarnings([]); setAcknowledgedWarnings(false); setApproverName("");
     setSuccessInfo(null); setImportDebugSteps([]); setImportError("");
     setSupplier({ name: "", gst: "", address: "", contact: "" });
-    setInvoiceMeta({ invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0 });
+    setInvoiceMeta({ invoiceNo: "", invoiceDate: "", subtotal: 0, discount: 0, gstAmount: 0, roundOff: 0, totalAmount: 0, netPayable: 0, paymentTerms: "Credit", creditDays: 30 });
     sessionDocTypeRef.current = null;
   }, []);
 
