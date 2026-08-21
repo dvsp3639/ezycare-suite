@@ -537,6 +537,10 @@ export type Database = {
       }
       daycare_bills: {
         Row: {
+          amount_paid: number
+          collected_at: string | null
+          collected_by: string | null
+          collected_by_name: string | null
           created_at: string
           discount: number | null
           grand_total: number | null
@@ -544,11 +548,16 @@ export type Database = {
           id: string
           payment_mode: string | null
           payment_status: string | null
+          payments: Json
           session_id: string
           subtotal: number | null
           tax: number | null
         }
         Insert: {
+          amount_paid?: number
+          collected_at?: string | null
+          collected_by?: string | null
+          collected_by_name?: string | null
           created_at?: string
           discount?: number | null
           grand_total?: number | null
@@ -556,11 +565,16 @@ export type Database = {
           id?: string
           payment_mode?: string | null
           payment_status?: string | null
+          payments?: Json
           session_id: string
           subtotal?: number | null
           tax?: number | null
         }
         Update: {
+          amount_paid?: number
+          collected_at?: string | null
+          collected_by?: string | null
+          collected_by_name?: string | null
           created_at?: string
           discount?: number | null
           grand_total?: number | null
@@ -568,6 +582,7 @@ export type Database = {
           id?: string
           payment_mode?: string | null
           payment_status?: string | null
+          payments?: Json
           session_id?: string
           subtotal?: number | null
           tax?: number | null
@@ -4686,6 +4701,10 @@ export type Database = {
       }
       create_pharmacy_sale: {
         Args: { _items: Json; _order: Json }
+        Returns: Json
+      }
+      daycare_collect_payment: {
+        Args: { _bill_id: string; _client_txn_id?: string; _payments: Json }
         Returns: Json
       }
       daycare_exchange_medicine: {
