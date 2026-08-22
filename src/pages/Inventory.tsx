@@ -23,6 +23,9 @@ import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTa
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { SuppliersTab } from "@/components/inventory/SuppliersTab";
 import { PayablesTab } from "@/components/inventory/PayablesTab";
+import { StockAdjustmentsTab } from "@/components/inventory/StockAdjustmentsTab";
+import { StockAdjustmentDialog, type AdjustTarget } from "@/components/inventory/StockAdjustmentDialog";
+import { useStockAdjustments } from "@/modules/inventory/stockAdjustments";
 import { UniversalScanner } from "@/components/UniversalScanner";
 import { persistScannerOpen, readScannerOpen } from "@/lib/mobileScanHelpers";
 import { cn } from "@/lib/utils";
@@ -104,6 +107,9 @@ const Inventory = () => {
   const toggleFavoriteMutation = useToggleFavorite();
 
   const [activeTab, setActiveTab] = useState("stock");
+  const [adjustTarget, setAdjustTarget] = useState<AdjustTarget | null>(null);
+  const { data: adjustments = [] } = useStockAdjustments();
+  const pendingAdjustments = adjustments.filter((a) => a.status === "Pending").length;
   const [openBillId, setOpenBillId] = useState<string | null>(null);
   useEffect(() => {
     const u = new URL(window.location.href);
@@ -736,6 +742,10 @@ const Inventory = () => {
           <TabsTrigger value="payables"><Wallet className="h-4 w-4 mr-1" /> Payables</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
           <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
+          <TabsTrigger value="adjustments">
+            <Wrench className="h-4 w-4 mr-1" /> Adjustments
+            {pendingAdjustments > 0 && <Badge variant="secondary" className="ml-1 text-[10px] px-1">{pendingAdjustments}</Badge>}
+          </TabsTrigger>
           <TabsTrigger value="transfers"><ArrowLeftRight className="h-4 w-4 mr-1" /> Transfers</TabsTrigger>
           <TabsTrigger value="beds-wards"><BedDouble className="h-4 w-4 mr-1" /> Beds & Wards</TabsTrigger>
           <TabsTrigger value="assets"><Landmark className="h-4 w-4 mr-1" /> Assets</TabsTrigger>
@@ -928,6 +938,11 @@ const Inventory = () => {
               </Table>
             </div>
           </div>
+        </TabsContent>
+
+        {/* ════════ STOCK ADJUSTMENTS TAB ════════ */}
+        <TabsContent value="adjustments">
+          <StockAdjustmentsTab />
         </TabsContent>
 
         {/* ════════ PURCHASE INVOICES TAB ════════ */}
@@ -1659,8 +1674,27 @@ const Inventory = () => {
               <Input type="number" value={formData.sellingPrice || 0} onChange={(e) => setFormData((p) => ({ ...p, sellingPrice: +e.target.value }))} />
             </div>
             <div>
-              <Label className="text-xs">Stock Qty</Label>
-              <Input type="number" value={formData.stock || 0} onChange={(e) => setFormData((p) => ({ ...p, stock: +e.target.value }))} />
+              <Label className="text-xs">{editItem ? "Current Stock (read-only)" : "Stock Qty"}</Label>
+              {editItem ? (
+                <div className="flex items-center gap-2">
+                  <Input type="number" value={formData.stock || 0} readOnly disabled className="bg-muted" />
+                  <Button
+                    type="button" variant="outline" size="sm" className="shrink-0"
+                    onClick={() => {
+                      setAdjustTarget({
+                        source: medicines.some((m) => m.id === editItem.id) ? "medicine" : "inventory",
+                        itemId: editItem.id, itemName: editItem.name, batchNo: editItem.batchNo, unit: editItem.unit,
+                      });
+                      setEditItem(null);
+                      setFormData({});
+                    }}
+                  >
+                    <Wrench className="h-3.5 w-3.5 mr-1" /> Adjust
+                  </Button>
+                </div>
+              ) : (
+                <Input type="number" value={formData.stock || 0} onChange={(e) => setFormData((p) => ({ ...p, stock: +e.target.value }))} />
+              )}
             </div>
             <div>
               <Label className="text-xs">Min Stock</Label>
