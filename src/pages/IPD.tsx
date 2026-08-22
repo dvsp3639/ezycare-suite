@@ -1119,7 +1119,34 @@ const IPD = () => {
                 </div>
               )}
             </div>
-            <div><Label>Instructions</Label><Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} /></div>
+            <div>
+              <Label>Instructions</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
+                {QUICK_INSTRUCTIONS.map((item) => {
+                  const isSelected = noteForm.instructions
+                    .split(/\n|,/)
+                    .map((s) => s.trim().toLowerCase())
+                    .includes(item.text.toLowerCase());
+                  return (
+                    <button
+                      key={item.text}
+                      type="button"
+                      onClick={() => toggleQuickInstruction(item.text)}
+                      className={cn(
+                        "flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] transition-colors",
+                        isSelected
+                          ? "bg-primary/10 border-primary/40 text-primary font-medium"
+                          : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
+                      )}
+                    >
+                      <span>{item.icon}</span>
+                      {item.text}
+                    </button>
+                  );
+                })}
+              </div>
+              <Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} />
+            </div>
           </div>
 
           <DialogFooter><Button onClick={handleAddDoctorNote}>Add Note</Button></DialogFooter>
