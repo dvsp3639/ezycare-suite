@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { istDateStr } from "@/lib/datetime";
+import { istDateStr, istDisplayDateTime } from "@/lib/datetime";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1067,7 +1067,7 @@ const IPD = () => {
 
       {/* Doctor Note Dialog */}
       <Dialog open={showDoctorNoteDialog} onOpenChange={setShowDoctorNoteDialog}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Add Doctor Visit Note</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Doctor</Label>
