@@ -344,6 +344,8 @@ const IPD = () => {
     const tpl = templateForSpecialty(spec);
     setNoteTemplateKey(tpl.key);
     setNoteForm({ doctor: fallbackDoctor, notes: buildTemplateText(tpl), instructions: "" });
+    setCustomInstruction("");
+    setShowCustomInstruction(false);
     setShowDoctorNoteDialog(true);
   };
 
