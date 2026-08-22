@@ -34,6 +34,11 @@ import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  VISIT_TEMPLATES, GENERAL_NOTES_TEMPLATE, templateForSpecialty, buildTemplateText,
+  type VisitTemplate,
+} from "@/modules/ipd/visitTemplates";
+
 
 const admissionStatusColors: Record<AdmissionStatus, string> = {
   Active: "bg-success/10 text-success border-success/30",
