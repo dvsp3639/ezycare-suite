@@ -337,7 +337,9 @@ const IPD = () => {
 
 
   const handleAddDoctorNote = async () => {
-    if (!selectedAdmission || !noteForm.notes) { toast.error("Notes required"); return; }
+    const filled = noteForm.notes.replace(/^[^\n:]+:\s*$/gm, "").trim();
+    if (!selectedAdmission || !filled) { toast.error("Notes required"); return; }
+
     try {
       await ipdService.createDoctorNote({
         admission_id: selectedAdmission.id, visit_date: istDateStr(),
