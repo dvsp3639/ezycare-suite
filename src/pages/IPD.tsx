@@ -47,6 +47,27 @@ const admissionStatusColors: Record<AdmissionStatus, string> = {
   Expired: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
+const QUICK_INSTRUCTIONS = [
+  { icon: "🚫", text: "NPO (Nil per oral)" },
+  { icon: "🩺", text: "Vitals 4 hourly" },
+  { icon: "💧", text: "IV fluids as advised" },
+  { icon: "🛌", text: "Strict bed rest" },
+  { icon: "🚶", text: "Ambulation as tolerated" },
+  { icon: "🍲", text: "Diet as tolerated" },
+  { icon: "🧻", text: "Monitor intake/output" },
+  { icon: "💊", text: "SOS medications as needed" },
+  { icon: "✅", text: "Continue current medications" },
+  { icon: "🩹", text: "Wound dressing" },
+  { icon: "🌬️", text: "Maintain SpO2 > 92%" },
+  { icon: "🌡️", text: "Temperature monitoring" },
+  { icon: "🥣", text: "Light diet" },
+  { icon: "🍚", text: "Soft diet" },
+  { icon: "🧂", text: "Salt restriction" },
+  { icon: "🍰", text: "Sugar restriction" },
+  { icon: "🌙", text: "Night observations" },
+  { icon: "☀️", text: "Morning rounds" },
+];
+
 const IPD = () => {
   const { wards, beds, setBeds } = useWardsBeds();
   const { data: dbAdmissions, refetch: refetchAdmissions } = useAdmissions();
