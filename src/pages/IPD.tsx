@@ -47,6 +47,27 @@ const admissionStatusColors: Record<AdmissionStatus, string> = {
   Expired: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
+const QUICK_INSTRUCTIONS = [
+  { icon: "🚫", text: "NPO (Nil per oral)" },
+  { icon: "🩺", text: "Vitals 4 hourly" },
+  { icon: "💧", text: "IV fluids as advised" },
+  { icon: "🛌", text: "Strict bed rest" },
+  { icon: "🚶", text: "Ambulation as tolerated" },
+  { icon: "🍲", text: "Diet as tolerated" },
+  { icon: "🧻", text: "Monitor intake/output" },
+  { icon: "💊", text: "SOS medications as needed" },
+  { icon: "✅", text: "Continue current medications" },
+  { icon: "🩹", text: "Wound dressing" },
+  { icon: "🌬️", text: "Maintain SpO2 > 92%" },
+  { icon: "🌡️", text: "Temperature monitoring" },
+  { icon: "🥣", text: "Light diet" },
+  { icon: "🍚", text: "Soft diet" },
+  { icon: "🧂", text: "Salt restriction" },
+  { icon: "🍰", text: "Sugar restriction" },
+  { icon: "🌙", text: "Night observations" },
+  { icon: "☀️", text: "Morning rounds" },
+];
+
 const IPD = () => {
   const { wards, beds, setBeds } = useWardsBeds();
   const { data: dbAdmissions, refetch: refetchAdmissions } = useAdmissions();
@@ -335,6 +356,15 @@ const IPD = () => {
     setNoteTemplateKey(tpl.key);
   };
 
+
+  const toggleQuickInstruction = (text: string) => {
+    setNoteForm((prev) => {
+      const lines = prev.instructions.split("\n").map((s) => s.trim()).filter(Boolean);
+      const exists = lines.some((l) => l.toLowerCase() === text.toLowerCase());
+      const next = exists ? lines.filter((l) => l.toLowerCase() !== text.toLowerCase()) : [...lines, text];
+      return { ...prev, instructions: next.join("\n") };
+    });
+  };
 
   const handleAddDoctorNote = async () => {
     const filled = noteForm.notes.replace(/^[^\n:]+:\s*$/gm, "").trim();
@@ -1119,7 +1149,34 @@ const IPD = () => {
                 </div>
               )}
             </div>
-            <div><Label>Instructions</Label><Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} /></div>
+            <div>
+              <Label>Instructions</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
+                {QUICK_INSTRUCTIONS.map((item) => {
+                  const isSelected = noteForm.instructions
+                    .split(/\n|,/)
+                    .map((s) => s.trim().toLowerCase())
+                    .includes(item.text.toLowerCase());
+                  return (
+                    <button
+                      key={item.text}
+                      type="button"
+                      onClick={() => toggleQuickInstruction(item.text)}
+                      className={cn(
+                        "flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] transition-colors",
+                        isSelected
+                          ? "bg-primary/10 border-primary/40 text-primary font-medium"
+                          : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
+                      )}
+                    >
+                      <span>{item.icon}</span>
+                      {item.text}
+                    </button>
+                  );
+                })}
+              </div>
+              <Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} />
+            </div>
           </div>
 
           <DialogFooter><Button onClick={handleAddDoctorNote}>Add Note</Button></DialogFooter>
