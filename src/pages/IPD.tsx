@@ -357,6 +357,15 @@ const IPD = () => {
   };
 
 
+  const toggleQuickInstruction = (text: string) => {
+    setNoteForm((prev) => {
+      const lines = prev.instructions.split("\n").map((s) => s.trim()).filter(Boolean);
+      const exists = lines.some((l) => l.toLowerCase() === text.toLowerCase());
+      const next = exists ? lines.filter((l) => l.toLowerCase() !== text.toLowerCase()) : [...lines, text];
+      return { ...prev, instructions: next.join("\n") };
+    });
+  };
+
   const handleAddDoctorNote = async () => {
     const filled = noteForm.notes.replace(/^[^\n:]+:\s*$/gm, "").trim();
     if (!selectedAdmission || !filled) { toast.error("Notes required"); return; }
