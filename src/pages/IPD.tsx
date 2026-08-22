@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { istDateStr } from "@/lib/datetime";
+import { istDateStr, istDisplayDateTime } from "@/lib/datetime";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,11 @@ import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { buildLetterhead, printHtmlDocument } from "@/lib/letterhead";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  VISIT_TEMPLATES, GENERAL_NOTES_TEMPLATE, templateForSpecialty, buildTemplateText,
+  type VisitTemplate,
+} from "@/modules/ipd/visitTemplates";
+
 
 const admissionStatusColors: Record<AdmissionStatus, string> = {
   Active: "bg-success/10 text-success border-success/30",
@@ -47,7 +52,7 @@ const IPD = () => {
   const { data: dbAdmissions, refetch: refetchAdmissions } = useAdmissions();
   const { data: patientsData } = usePatients();
   const { data: staffData } = useStaffMembers();
-  const { roles } = useAuth();
+  const { roles, profile } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
   const queryClient = useQueryClient();
   const dbPatients = patientsData || [];
@@ -139,6 +144,8 @@ const IPD = () => {
   // Forms
   const [admitForm, setAdmitForm] = useState<Partial<IPDAdmission>>({});
   const [noteForm, setNoteForm] = useState({ doctor: "", notes: "", instructions: "" });
+  const [noteTemplateKey, setNoteTemplateKey] = useState<string>(GENERAL_NOTES_TEMPLATE.key);
+
   const [nurseForm, setNurseForm] = useState({ nurse: "", bp: "", temp: "", pulse: "", spo2: "", notes: "" });
   const [medForm, setMedForm] = useState({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
   const [surgForm, setSurgForm] = useState({ procedureName: "", surgeon: "", notes: "", cost: 0 });
@@ -276,8 +283,63 @@ const IPD = () => {
     setAdmitForm({});
   };
 
+  // ─── Doctor Visit Note: specialty-aware smart templates ───
+  const doctorSpecialty = useMemo(() => {
+    const match = dbDoctors.find((d: any) => d.name === noteForm.doctor);
+    return match?.specialization || selectedAdmission?.department || "";
+  }, [dbDoctors, noteForm.doctor, selectedAdmission?.department]);
+
+  const suggestedTemplate = useMemo(() => templateForSpecialty(doctorSpecialty), [doctorSpecialty]);
+  const activeTemplate: VisitTemplate =
+    noteTemplateKey === GENERAL_NOTES_TEMPLATE.key
+      ? GENERAL_NOTES_TEMPLATE
+      : VISIT_TEMPLATES.find((t) => t.key === noteTemplateKey) || GENERAL_NOTES_TEMPLATE;
+
+  const applyTemplate = (tpl: VisitTemplate) => {
+    setNoteTemplateKey(tpl.key);
+    const scaffold = buildTemplateText(tpl);
+    setNoteForm((prev) => {
+      const isScaffoldOnly =
+        !prev.notes.trim() ||
+        prev.notes === buildTemplateText(activeTemplate) ||
+        VISIT_TEMPLATES.some((t) => prev.notes === buildTemplateText(t));
+      return isScaffoldOnly ? { ...prev, notes: scaffold } : prev;
+    });
+  };
+
+  const openDoctorNoteDialog = () => {
+    const fallbackDoctor =
+      dbDoctors.find((d: any) => d.name === selectedAdmission?.admittingDoctor)?.name ||
+      dbDoctors.find((d: any) => d.name === profile?.full_name)?.name ||
+      selectedAdmission?.admittingDoctor ||
+      profile?.full_name ||
+      "";
+    const spec =
+      dbDoctors.find((d: any) => d.name === fallbackDoctor)?.specialization ||
+      selectedAdmission?.department ||
+      "";
+    const tpl = templateForSpecialty(spec);
+    setNoteTemplateKey(tpl.key);
+    setNoteForm({ doctor: fallbackDoctor, notes: buildTemplateText(tpl), instructions: "" });
+    setShowDoctorNoteDialog(true);
+  };
+
+  const handleDoctorChange = (name: string) => {
+    const spec = dbDoctors.find((d: any) => d.name === name)?.specialization || selectedAdmission?.department || "";
+    const tpl = templateForSpecialty(spec);
+    setNoteForm((prev) => {
+      const isScaffoldOnly =
+        !prev.notes.trim() || VISIT_TEMPLATES.some((t) => prev.notes === buildTemplateText(t));
+      return { ...prev, doctor: name, notes: isScaffoldOnly ? buildTemplateText(tpl) : prev.notes };
+    });
+    setNoteTemplateKey(tpl.key);
+  };
+
+
   const handleAddDoctorNote = async () => {
-    if (!selectedAdmission || !noteForm.notes) { toast.error("Notes required"); return; }
+    const filled = noteForm.notes.replace(/^[^\n:]+:\s*$/gm, "").trim();
+    if (!selectedAdmission || !filled) { toast.error("Notes required"); return; }
+
     try {
       await ipdService.createDoctorNote({
         admission_id: selectedAdmission.id, visit_date: istDateStr(),
@@ -290,6 +352,8 @@ const IPD = () => {
     } catch (err: any) { toast.error(err.message || "Failed"); }
     setShowDoctorNoteDialog(false);
     setNoteForm({ doctor: "", notes: "", instructions: "" });
+    setNoteTemplateKey(GENERAL_NOTES_TEMPLATE.key);
+
   };
 
   const handleAddNurseNote = async () => {
@@ -655,7 +719,7 @@ const IPD = () => {
                       </p>
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                      <Button size="sm" variant="outline" onClick={() => setShowDoctorNoteDialog(true)}><Stethoscope className="h-3.5 w-3.5 mr-1" /> Doctor Note</Button>
+                      <Button size="sm" variant="outline" onClick={openDoctorNoteDialog}><Stethoscope className="h-3.5 w-3.5 mr-1" /> Doctor Note</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowNurseNoteDialog(true)}><ClipboardList className="h-3.5 w-3.5 mr-1" /> Nurse Note</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowMedicineDialog(true)}><Pill className="h-3.5 w-3.5 mr-1" /> Medicine</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowSurgicalDialog(true)}><Scissors className="h-3.5 w-3.5 mr-1" /> Surgical</Button>
@@ -1003,18 +1067,61 @@ const IPD = () => {
 
       {/* Doctor Note Dialog */}
       <Dialog open={showDoctorNoteDialog} onOpenChange={setShowDoctorNoteDialog}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Add Doctor Visit Note</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Doctor</Label>
-              <Select value={noteForm.doctor} onValueChange={(v) => setNoteForm({ ...noteForm, doctor: v })}>
+              <Select value={noteForm.doctor} onValueChange={handleDoctorChange}>
                 <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
-                <SelectContent>{dbDoctors.map((d: any) => <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{dbDoctors.map((d: any) => <SelectItem key={d.id} value={d.name}>{d.name}{d.specialization ? ` — ${d.specialization}` : ""}</SelectItem>)}</SelectContent>
               </Select>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                👨‍⚕️ {noteForm.doctor || "Not selected"}{doctorSpecialty ? ` • ${doctorSpecialty}` : ""} • {istDisplayDateTime()}
+              </p>
             </div>
-            <div><Label>Notes</Label><Textarea value={noteForm.notes} onChange={(e) => setNoteForm({ ...noteForm, notes: e.target.value })} placeholder="Clinical notes..." rows={3} /></div>
+
+            <div>
+              <Label className="text-xs">Smart Templates (optional)</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {[GENERAL_NOTES_TEMPLATE, suggestedTemplate, ...VISIT_TEMPLATES.filter((t) => t.key !== suggestedTemplate.key)].map((tpl) => (
+                  <button
+                    key={tpl.key}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className={cn(
+                      "px-2 py-1 rounded-md border text-[11px] transition-colors",
+                      noteTemplateKey === tpl.key
+                        ? "bg-primary/10 border-primary/40 text-primary font-medium"
+                        : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
+                    )}
+                  >
+                    {tpl.icon} {tpl.label}
+                    {tpl.key === suggestedTemplate.key && noteTemplateKey !== tpl.key ? " ★" : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div><Label>Notes</Label>
+              <Textarea value={noteForm.notes} onChange={(e) => setNoteForm({ ...noteForm, notes: e.target.value })} placeholder="Clinical notes..." rows={activeTemplate.key === GENERAL_NOTES_TEMPLATE.key ? 4 : 8} />
+              {activeTemplate.key !== GENERAL_NOTES_TEMPLATE.key && (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {activeTemplate.fields.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setNoteForm((prev) => ({ ...prev, notes: `${prev.notes}${prev.notes && !prev.notes.endsWith("\n") ? "\n" : ""}${f}: ` }))}
+                      className="px-1.5 py-0.5 rounded border border-dashed text-[10px] text-muted-foreground hover:bg-muted"
+                    >
+                      + {f}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div><Label>Instructions</Label><Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} /></div>
           </div>
+
           <DialogFooter><Button onClick={handleAddDoctorNote}>Add Note</Button></DialogFooter>
         </DialogContent>
       </Dialog>
