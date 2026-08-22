@@ -1071,14 +1071,57 @@ const IPD = () => {
           <DialogHeader><DialogTitle>Add Doctor Visit Note</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><Label>Doctor</Label>
-              <Select value={noteForm.doctor} onValueChange={(v) => setNoteForm({ ...noteForm, doctor: v })}>
+              <Select value={noteForm.doctor} onValueChange={handleDoctorChange}>
                 <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
-                <SelectContent>{dbDoctors.map((d: any) => <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{dbDoctors.map((d: any) => <SelectItem key={d.id} value={d.name}>{d.name}{d.specialization ? ` — ${d.specialization}` : ""}</SelectItem>)}</SelectContent>
               </Select>
+              <p className="text-[11px] text-muted-foreground mt-1">
+                👨‍⚕️ {noteForm.doctor || "Not selected"}{doctorSpecialty ? ` • ${doctorSpecialty}` : ""} • {istDisplayDateTime()}
+              </p>
             </div>
-            <div><Label>Notes</Label><Textarea value={noteForm.notes} onChange={(e) => setNoteForm({ ...noteForm, notes: e.target.value })} placeholder="Clinical notes..." rows={3} /></div>
+
+            <div>
+              <Label className="text-xs">Smart Templates (optional)</Label>
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {[GENERAL_NOTES_TEMPLATE, suggestedTemplate, ...VISIT_TEMPLATES.filter((t) => t.key !== suggestedTemplate.key)].map((tpl) => (
+                  <button
+                    key={tpl.key}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className={cn(
+                      "px-2 py-1 rounded-md border text-[11px] transition-colors",
+                      noteTemplateKey === tpl.key
+                        ? "bg-primary/10 border-primary/40 text-primary font-medium"
+                        : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
+                    )}
+                  >
+                    {tpl.icon} {tpl.label}
+                    {tpl.key === suggestedTemplate.key && noteTemplateKey !== tpl.key ? " ★" : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div><Label>Notes</Label>
+              <Textarea value={noteForm.notes} onChange={(e) => setNoteForm({ ...noteForm, notes: e.target.value })} placeholder="Clinical notes..." rows={activeTemplate.key === GENERAL_NOTES_TEMPLATE.key ? 4 : 8} />
+              {activeTemplate.key !== GENERAL_NOTES_TEMPLATE.key && (
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {activeTemplate.fields.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setNoteForm((prev) => ({ ...prev, notes: `${prev.notes}${prev.notes && !prev.notes.endsWith("\n") ? "\n" : ""}${f}: ` }))}
+                      className="px-1.5 py-0.5 rounded border border-dashed text-[10px] text-muted-foreground hover:bg-muted"
+                    >
+                      + {f}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <div><Label>Instructions</Label><Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} /></div>
           </div>
+
           <DialogFooter><Button onClick={handleAddDoctorNote}>Add Note</Button></DialogFooter>
         </DialogContent>
       </Dialog>
