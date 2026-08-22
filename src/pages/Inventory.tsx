@@ -845,6 +845,15 @@ const Inventory = () => {
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditItem(item)}>
                                 <Edit className="h-3.5 w-3.5" />
                               </Button>
+                              <Button
+                                variant="ghost" size="icon" className="h-7 w-7" title="Adjust stock"
+                                onClick={() => setAdjustTarget({
+                                  source: medicines.some((m) => m.id === item.id) ? "medicine" : "inventory",
+                                  itemId: item.id, itemName: item.name, batchNo: item.batchNo, unit: item.unit,
+                                })}
+                              >
+                                <Wrench className="h-3.5 w-3.5" />
+                              </Button>
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteItem(item.id)}>
                                 <Trash2 className="h-3.5 w-3.5" />
                               </Button>
@@ -924,6 +933,15 @@ const Inventory = () => {
                             <div className="flex items-center justify-end gap-1">
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEditItem(item)}>
                                 <Edit className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost" size="icon" className="h-7 w-7" title="Adjust stock"
+                                onClick={() => setAdjustTarget({
+                                  source: medicines.some((m) => m.id === item.id) ? "medicine" : "inventory",
+                                  itemId: item.id, itemName: item.name, batchNo: item.batchNo, unit: item.unit,
+                                })}
+                              >
+                                <Wrench className="h-3.5 w-3.5" />
                               </Button>
                               <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDeleteItem(item.id)}>
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1623,6 +1641,8 @@ const Inventory = () => {
       </Tabs>
 
       {/* ════════ DIALOGS ════════ */}
+
+      <StockAdjustmentDialog target={adjustTarget} onClose={() => setAdjustTarget(null)} />
 
       {/* Add/Edit Item Dialog */}
       <Dialog open={!!editItem || showAddItem} onOpenChange={(open) => { if (!open) { setEditItem(null); setShowAddItem(false); setFormData({}); } }}>
