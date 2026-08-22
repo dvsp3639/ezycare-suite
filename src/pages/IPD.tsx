@@ -166,6 +166,8 @@ const IPD = () => {
   const [admitForm, setAdmitForm] = useState<Partial<IPDAdmission>>({});
   const [noteForm, setNoteForm] = useState({ doctor: "", notes: "", instructions: "" });
   const [noteTemplateKey, setNoteTemplateKey] = useState<string>(GENERAL_NOTES_TEMPLATE.key);
+  const [customInstruction, setCustomInstruction] = useState("");
+  const [showCustomInstruction, setShowCustomInstruction] = useState(false);
 
   const [nurseForm, setNurseForm] = useState({ nurse: "", bp: "", temp: "", pulse: "", spo2: "", notes: "" });
   const [medForm, setMedForm] = useState({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
@@ -357,6 +359,14 @@ const IPD = () => {
   };
 
 
+  const selectedInstructions = useMemo(
+    () => noteForm.instructions.split("\n").map((s) => s.trim()).filter(Boolean),
+    [noteForm.instructions]
+  );
+
+  const setInstructionLines = (lines: string[]) =>
+    setNoteForm((prev) => ({ ...prev, instructions: lines.join("\n") }));
+
   const toggleQuickInstruction = (text: string) => {
     setNoteForm((prev) => {
       const lines = prev.instructions.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -365,6 +375,20 @@ const IPD = () => {
       return { ...prev, instructions: next.join("\n") };
     });
   };
+
+  const removeInstruction = (text: string) =>
+    setInstructionLines(selectedInstructions.filter((l) => l.toLowerCase() !== text.toLowerCase()));
+
+  const addCustomInstruction = () => {
+    const val = customInstruction.trim();
+    if (!val) return;
+    if (!selectedInstructions.some((l) => l.toLowerCase() === val.toLowerCase())) {
+      setInstructionLines([...selectedInstructions, val]);
+    }
+    setCustomInstruction("");
+    setShowCustomInstruction(false);
+  };
+
 
   const handleAddDoctorNote = async () => {
     const filled = noteForm.notes.replace(/^[^\n:]+:\s*$/gm, "").trim();
@@ -1153,17 +1177,15 @@ const IPD = () => {
               <Label>Instructions</Label>
               <div className="flex flex-wrap gap-1.5 mt-1.5 mb-2">
                 {QUICK_INSTRUCTIONS.map((item) => {
-                  const isSelected = noteForm.instructions
-                    .split(/\n|,/)
-                    .map((s) => s.trim().toLowerCase())
-                    .includes(item.text.toLowerCase());
+                  const isSelected = selectedInstructions.some((l) => l.toLowerCase() === item.text.toLowerCase());
                   return (
                     <button
                       key={item.text}
                       type="button"
                       onClick={() => toggleQuickInstruction(item.text)}
+                      aria-pressed={isSelected}
                       className={cn(
-                        "flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] transition-colors",
+                        "flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] transition-colors cursor-pointer select-none",
                         isSelected
                           ? "bg-primary/10 border-primary/40 text-primary font-medium"
                           : "bg-muted/40 border-border text-muted-foreground hover:bg-muted"
@@ -1174,9 +1196,56 @@ const IPD = () => {
                     </button>
                   );
                 })}
+                {!showCustomInstruction && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomInstruction(true)}
+                    className="flex items-center gap-1 px-2 py-1 rounded-full border border-dashed border-primary/50 text-[11px] text-primary hover:bg-primary/5"
+                  >
+                    + Custom Instruction
+                  </button>
+                )}
               </div>
-              <Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff..." rows={2} />
+
+              {showCustomInstruction && (
+                <div className="flex gap-2 mb-2">
+                  <Input
+                    autoFocus
+                    value={customInstruction}
+                    onChange={(e) => setCustomInstruction(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") { e.preventDefault(); addCustomInstruction(); }
+                      if (e.key === "Escape") { setShowCustomInstruction(false); setCustomInstruction(""); }
+                    }}
+                    placeholder="Type a custom instruction..."
+                    className="h-8 text-xs"
+                  />
+                  <Button type="button" size="sm" className="h-8" onClick={addCustomInstruction}>Add</Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => { setShowCustomInstruction(false); setCustomInstruction(""); }}>Cancel</Button>
+                </div>
+              )}
+
+              {selectedInstructions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedInstructions.map((line) => (
+                    <span key={line} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-[11px]">
+                      {line}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${line}`}
+                        onClick={() => removeInstruction(line)}
+                        className="ml-0.5 rounded-full hover:bg-primary/20 px-1 leading-none"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <Textarea value={noteForm.instructions} onChange={(e) => setNoteForm({ ...noteForm, instructions: e.target.value })} placeholder="Instructions for staff (editable)..." rows={3} />
             </div>
+
           </div>
 
           <DialogFooter><Button onClick={handleAddDoctorNote}>Add Note</Button></DialogFooter>
