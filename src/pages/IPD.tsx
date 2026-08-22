@@ -719,7 +719,7 @@ const IPD = () => {
                       </p>
                     </div>
                     <div className="flex gap-2 flex-wrap">
-                      <Button size="sm" variant="outline" onClick={() => setShowDoctorNoteDialog(true)}><Stethoscope className="h-3.5 w-3.5 mr-1" /> Doctor Note</Button>
+                      <Button size="sm" variant="outline" onClick={openDoctorNoteDialog}><Stethoscope className="h-3.5 w-3.5 mr-1" /> Doctor Note</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowNurseNoteDialog(true)}><ClipboardList className="h-3.5 w-3.5 mr-1" /> Nurse Note</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowMedicineDialog(true)}><Pill className="h-3.5 w-3.5 mr-1" /> Medicine</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowSurgicalDialog(true)}><Scissors className="h-3.5 w-3.5 mr-1" /> Surgical</Button>
