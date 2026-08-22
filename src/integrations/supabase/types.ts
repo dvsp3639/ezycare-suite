@@ -4366,6 +4366,75 @@ export type Database = {
           },
         ]
       }
+      stock_adjustments: {
+        Row: {
+          batch_no: string
+          created_at: string
+          direction: string
+          hospital_id: string
+          id: string
+          item_id: string
+          item_name: string
+          notes: string
+          quantity: number
+          reason: string
+          requested_by: string | null
+          requested_by_name: string
+          review_notes: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewed_by_name: string
+          source: string
+          status: string
+          stock_after: number | null
+          stock_before: number | null
+        }
+        Insert: {
+          batch_no?: string
+          created_at?: string
+          direction?: string
+          hospital_id: string
+          id?: string
+          item_id: string
+          item_name: string
+          notes?: string
+          quantity: number
+          reason: string
+          requested_by?: string | null
+          requested_by_name?: string
+          review_notes?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_by_name?: string
+          source: string
+          status?: string
+          stock_after?: number | null
+          stock_before?: number | null
+        }
+        Update: {
+          batch_no?: string
+          created_at?: string
+          direction?: string
+          hospital_id?: string
+          id?: string
+          item_id?: string
+          item_name?: string
+          notes?: string
+          quantity?: number
+          reason?: string
+          requested_by?: string | null
+          requested_by_name?: string
+          review_notes?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_by_name?: string
+          source?: string
+          status?: string
+          stock_after?: number | null
+          stock_before?: number | null
+        }
+        Relationships: []
+      }
       stock_transfers: {
         Row: {
           created_at: string
@@ -5195,6 +5264,18 @@ export type Database = {
         }
         Returns: Json
       }
+      request_stock_adjustment: {
+        Args: {
+          _batch_no: string
+          _direction: string
+          _item_id: string
+          _notes: string
+          _quantity: number
+          _reason: string
+          _source: string
+        }
+        Returns: Json
+      }
       reschedule_appointment: {
         Args: {
           _appointment_id: string
@@ -5202,6 +5283,10 @@ export type Database = {
           _new_time_slot: string
           _reason?: string
         }
+        Returns: Json
+      }
+      review_stock_adjustment: {
+        Args: { _adjustment_id: string; _approve: boolean; _notes: string }
         Returns: Json
       }
       show_limit: { Args: never; Returns: number }
