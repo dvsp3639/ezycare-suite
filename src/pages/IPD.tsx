@@ -283,6 +283,59 @@ const IPD = () => {
     setAdmitForm({});
   };
 
+  // ─── Doctor Visit Note: specialty-aware smart templates ───
+  const doctorSpecialty = useMemo(() => {
+    const match = dbDoctors.find((d: any) => d.name === noteForm.doctor);
+    return match?.specialization || selectedAdmission?.department || "";
+  }, [dbDoctors, noteForm.doctor, selectedAdmission?.department]);
+
+  const suggestedTemplate = useMemo(() => templateForSpecialty(doctorSpecialty), [doctorSpecialty]);
+  const activeTemplate: VisitTemplate =
+    noteTemplateKey === GENERAL_NOTES_TEMPLATE.key
+      ? GENERAL_NOTES_TEMPLATE
+      : VISIT_TEMPLATES.find((t) => t.key === noteTemplateKey) || GENERAL_NOTES_TEMPLATE;
+
+  const applyTemplate = (tpl: VisitTemplate) => {
+    setNoteTemplateKey(tpl.key);
+    const scaffold = buildTemplateText(tpl);
+    setNoteForm((prev) => {
+      const isScaffoldOnly =
+        !prev.notes.trim() ||
+        prev.notes === buildTemplateText(activeTemplate) ||
+        VISIT_TEMPLATES.some((t) => prev.notes === buildTemplateText(t));
+      return isScaffoldOnly ? { ...prev, notes: scaffold } : prev;
+    });
+  };
+
+  const openDoctorNoteDialog = () => {
+    const fallbackDoctor =
+      dbDoctors.find((d: any) => d.name === selectedAdmission?.admittingDoctor)?.name ||
+      dbDoctors.find((d: any) => d.name === profile?.full_name)?.name ||
+      selectedAdmission?.admittingDoctor ||
+      profile?.full_name ||
+      "";
+    const spec =
+      dbDoctors.find((d: any) => d.name === fallbackDoctor)?.specialization ||
+      selectedAdmission?.department ||
+      "";
+    const tpl = templateForSpecialty(spec);
+    setNoteTemplateKey(tpl.key);
+    setNoteForm({ doctor: fallbackDoctor, notes: buildTemplateText(tpl), instructions: "" });
+    setShowDoctorNoteDialog(true);
+  };
+
+  const handleDoctorChange = (name: string) => {
+    const spec = dbDoctors.find((d: any) => d.name === name)?.specialization || selectedAdmission?.department || "";
+    const tpl = templateForSpecialty(spec);
+    setNoteForm((prev) => {
+      const isScaffoldOnly =
+        !prev.notes.trim() || VISIT_TEMPLATES.some((t) => prev.notes === buildTemplateText(t));
+      return { ...prev, doctor: name, notes: isScaffoldOnly ? buildTemplateText(tpl) : prev.notes };
+    });
+    setNoteTemplateKey(tpl.key);
+  };
+
+
   const handleAddDoctorNote = async () => {
     if (!selectedAdmission || !noteForm.notes) { toast.error("Notes required"); return; }
     try {
