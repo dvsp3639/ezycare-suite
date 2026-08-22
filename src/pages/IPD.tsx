@@ -352,6 +352,8 @@ const IPD = () => {
     } catch (err: any) { toast.error(err.message || "Failed"); }
     setShowDoctorNoteDialog(false);
     setNoteForm({ doctor: "", notes: "", instructions: "" });
+    setNoteTemplateKey(GENERAL_NOTES_TEMPLATE.key);
+
   };
 
   const handleAddNurseNote = async () => {
