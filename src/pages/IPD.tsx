@@ -1050,7 +1050,7 @@ const IPD = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Quick Admit Dialog (no bed selection) */}
+      {/* Quick Admit Dialog (with bed selection) */}
       <Dialog open={showAdmitDialog} onOpenChange={setShowAdmitDialog}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Quick Admit Patient</DialogTitle></DialogHeader>
