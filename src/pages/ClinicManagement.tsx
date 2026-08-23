@@ -456,8 +456,9 @@ const ClinicManagement = () => {
         .select("id, age, gender, mobile")
         .eq("registration_number", entry.registrationNumber)
         .maybeSingle();
-      await daycareService.createSession({
+      const created = await daycareService.createSession({
         patient_id: patient?.id ?? null,
+        appointment_id: entry.id,
         patient_name: entry.patientName,
         registration_number: entry.registrationNumber,
         doctor_name: entry.doctorName,
@@ -470,6 +471,13 @@ const ClinicManagement = () => {
         mobile: patient?.mobile || "",
         age: patient?.age ?? null,
       } as any);
+      // The OP encounter stays intact but leaves the active queue.
+      updateQueueStatus(entry.id, "Day Care");
+      setDaycareByAppointment((prev) => ({
+        ...prev,
+        [entry.id]: { id: (created as any).id, status: "In Progress" },
+      }));
+      setConsultPatient(null);
       toast.success(`${entry.patientName} sent to Day Care`);
     } catch (err: any) {
       toast.error("Failed to send to Day Care: " + (err.message || "Unknown error"));
