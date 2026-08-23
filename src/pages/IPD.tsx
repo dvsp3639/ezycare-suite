@@ -164,6 +164,9 @@ const IPD = () => {
 
   // Forms
   const [admitForm, setAdmitForm] = useState<Partial<IPDAdmission>>({});
+  const [admitWardId, setAdmitWardId] = useState<string>("");
+  const [admitBedId, setAdmitBedId] = useState<string>("");
+  const [admitAutoAssign, setAdmitAutoAssign] = useState(false);
   const [noteForm, setNoteForm] = useState({ doctor: "", notes: "", instructions: "" });
   const [noteTemplateKey, setNoteTemplateKey] = useState<string>(GENERAL_NOTES_TEMPLATE.key);
   const [customInstruction, setCustomInstruction] = useState("");
