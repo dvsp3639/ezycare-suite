@@ -18,8 +18,9 @@ import {
   AlertTriangle, CheckCircle2, QrCode, Scan, TrendingUp, TrendingDown,
   Building2, IndianRupee, Clock, XCircle, Landmark, Wrench, CalendarCheck, BedDouble, Star,
 } from "lucide-react";
-import { Receipt, Stethoscope, Wallet } from "lucide-react";
+import { Receipt, Stethoscope, Wallet, ClipboardList } from "lucide-react";
 import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
+import { DiagnosisMasterTab } from "@/components/inventory/DiagnosisMasterTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { SuppliersTab } from "@/components/inventory/SuppliersTab";
 import { PayablesTab } from "@/components/inventory/PayablesTab";
@@ -742,6 +743,8 @@ const Inventory = () => {
           <TabsTrigger value="payables"><Wallet className="h-4 w-4 mr-1" /> Payables</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
           <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
+          <TabsTrigger value="diagnosis"><ClipboardList className="h-4 w-4 mr-1" /> Diagnosis</TabsTrigger>
+
           <TabsTrigger value="adjustments">
             <Wrench className="h-4 w-4 mr-1" /> Adjustments
             {pendingAdjustments > 0 && <Badge variant="secondary" className="ml-1 text-[10px] px-1">{pendingAdjustments}</Badge>}
@@ -1139,6 +1142,12 @@ const Inventory = () => {
         <TabsContent value="daycare">
           <DayCareTreatmentsTab />
         </TabsContent>
+
+        {/* ════════ DIAGNOSIS MASTER TAB ════════ */}
+        <TabsContent value="diagnosis">
+          <DiagnosisMasterTab />
+        </TabsContent>
+
 
         {/* ════════ TRANSFERS TAB ════════ */}
         <TabsContent value="transfers">
