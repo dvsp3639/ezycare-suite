@@ -1601,33 +1601,16 @@ const ClinicManagement = () => {
                               </Badge>
                             )}
                           </div>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 self-end sm:self-auto">
                             {lab.status === "Completed" && (
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <Button size="sm" variant="ghost" className="h-7 text-xs"><Eye className="h-3 w-3 mr-1" /> View</Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-80 max-h-60 overflow-y-auto" align="end">
-                                  <h4 className="text-sm font-semibold mb-2">{lab.testName} Report</h4>
-                                  {lab.reportFileUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={async () => {
-                                        try {
-                                          const url = await resolveLabReportUrl(lab.reportFileUrl!);
-                                          if (url) window.open(url, "_blank", "noopener,noreferrer");
-                                        } catch (err: any) {
-                                          toast.error(err.message || "Unable to open report");
-                                        }
-                                      }}
-                                      className="flex items-center gap-2 text-sm text-primary hover:underline mb-2"
-                                    >
-                                      <Download className="h-4 w-4" /> {lab.reportFileName || "Download Report"}
-                                    </button>
-                                  )}
-                                  {lab.reportNotes && <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">{lab.reportNotes}</p>}
-                                </PopoverContent>
-                              </Popover>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() => openLabReport(lab)}
+                              >
+                                <Eye className="h-3 w-3 mr-1" /> View Report
+                              </Button>
                             )}
                             {!isReadOnly && lab.status === "Ordered" && !lab.sent && (
                               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeLabOrder(lab.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
