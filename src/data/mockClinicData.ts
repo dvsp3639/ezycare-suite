@@ -83,7 +83,7 @@ export interface QueueEntry {
   doctorName: string;
   timeSlot: string;
   opdType: "Normal" | "Emergency" | "Follow Up";
-  status: "Waiting" | "In Consultation" | "Completed" | "No Show" | "Cancelled";
+  status: "Waiting" | "In Consultation" | "Day Care" | "Completed" | "No Show" | "Cancelled";
   checkInTime: string;
   /** Patient-reported problem captured at registration (not a diagnosis). */
   chiefComplaint?: string;
