@@ -51,6 +51,22 @@ export const ipdService = {
     if (error) throw error;
   },
 
+  /** Atomically claim an Available bed. Returns false if someone else took it first. */
+  async claimBed(id: string, patientId: string): Promise<boolean> {
+    const { data, error } = await supabase
+      .from("beds")
+      .update({ status: "Occupied", patient_id: patientId } as any)
+      .eq("id", id)
+      .eq("status", "Available")
+      .select("id");
+    if (error) throw error;
+    return (data || []).length > 0;
+  },
+
+  async releaseBed(id: string): Promise<void> {
+    await supabase.from("beds").update({ status: "Available", patient_id: null, admission_id: null } as any).eq("id", id);
+  },
+
   async deleteBed(id: string): Promise<void> {
     const { error } = await supabase.from("beds").delete().eq("id", id);
     if (error) throw error;
