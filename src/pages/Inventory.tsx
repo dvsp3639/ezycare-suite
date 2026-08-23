@@ -742,6 +742,8 @@ const Inventory = () => {
           <TabsTrigger value="payables"><Wallet className="h-4 w-4 mr-1" /> Payables</TabsTrigger>
           <TabsTrigger value="diagnostics"><Scan className="h-4 w-4 mr-1" /> Diagnostics</TabsTrigger>
           <TabsTrigger value="daycare"><Stethoscope className="h-4 w-4 mr-1" /> Day Care</TabsTrigger>
+          <TabsTrigger value="diagnosis"><ClipboardList className="h-4 w-4 mr-1" /> Diagnosis</TabsTrigger>
+
           <TabsTrigger value="adjustments">
             <Wrench className="h-4 w-4 mr-1" /> Adjustments
             {pendingAdjustments > 0 && <Badge variant="secondary" className="ml-1 text-[10px] px-1">{pendingAdjustments}</Badge>}
