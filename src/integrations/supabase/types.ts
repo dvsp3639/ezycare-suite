@@ -2099,6 +2099,7 @@ export type Database = {
           admission_date: string
           admitting_doctor: string
           age: number | null
+          appointment_id: string | null
           bed_id: string | null
           bed_number: string | null
           contact_number: string | null
@@ -2124,6 +2125,7 @@ export type Database = {
           admission_date?: string
           admitting_doctor: string
           age?: number | null
+          appointment_id?: string | null
           bed_id?: string | null
           bed_number?: string | null
           contact_number?: string | null
@@ -2149,6 +2151,7 @@ export type Database = {
           admission_date?: string
           admitting_doctor?: string
           age?: number | null
+          appointment_id?: string | null
           bed_id?: string | null
           bed_number?: string | null
           contact_number?: string | null
@@ -2171,6 +2174,13 @@ export type Database = {
           ward_name?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "ipd_admissions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "ipd_admissions_bed_id_fkey"
             columns: ["bed_id"]
