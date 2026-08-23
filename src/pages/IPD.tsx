@@ -298,7 +298,6 @@ const IPD = () => {
       toast.error("This bed is no longer available. Please select another bed.");
       setBeds((prev) => prev.map((b) => b.id === availableBed!.id ? { ...b, status: "Occupied" as BedStatus } : b));
       setAdmitBedId("");
-      await refetchBeds?.();
       return;
     }
 
