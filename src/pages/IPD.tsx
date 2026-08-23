@@ -317,10 +317,15 @@ const IPD = () => {
       setBeds((prev) => prev.map((b) => b.id === availableBed.id ? { ...b, status: "Occupied" as BedStatus, patientId: patient.id, patientName: patient.name, admissionId: created.id } : b));
       toast.success(`${patient.name} admitted — assigned to ${ward.name} / ${availableBed.bedNumber}.`);
     } catch (err: any) {
+      await ipdService.releaseBed(availableBed.id).catch(() => {});
       toast.error(err.message || "Failed to admit patient");
+      return;
     }
     setShowAdmitDialog(false);
     setAdmitForm({});
+    setAdmitBedId("");
+    setAdmitWardId("");
+    setAdmitAutoAssign(false);
   };
 
   // ─── Doctor Visit Note: specialty-aware smart templates ───
