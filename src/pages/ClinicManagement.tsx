@@ -53,6 +53,7 @@ const formatDateDisplay = (dateStr: string) => {
 const statusColor: Record<QueueEntry["status"], string> = {
   Waiting: "bg-warning/10 text-warning border-warning/20",
   "In Consultation": "bg-info/10 text-info border-info/20",
+  "Day Care": "bg-primary/10 text-primary border-primary/20",
   Completed: "bg-success/10 text-success border-success/20",
   "No Show": "bg-destructive/10 text-destructive border-destructive/20",
   Cancelled: "bg-destructive/10 text-destructive border-destructive/20",
