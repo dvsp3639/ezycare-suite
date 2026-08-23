@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resolveLabReportUrl } from "@/lib/labReports";
+import LabReportViewerDialog, { type LabReportViewerOrder } from "@/components/diagnostics/LabReportViewerDialog";
 import { useClinicData } from "@/contexts/ClinicDataContext";
 import { RescheduleDialog, type RescheduleTarget } from "@/components/clinic/RescheduleDialog";
 import { PatientHistoryPanel } from "@/components/clinic/PatientHistoryPanel";
