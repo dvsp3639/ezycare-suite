@@ -999,7 +999,23 @@ const ClinicManagement = () => {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={cn("text-xs", statusColor[q.status])}>{q.status}</Badge>
+                      {q.status === "Day Care" ? (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-xs",
+                            ["Completed", "Discharged"].includes(daycareByAppointment[q.id]?.status || "")
+                              ? statusColor.Completed
+                              : statusColor["Day Care"]
+                          )}
+                        >
+                          {["Completed", "Discharged"].includes(daycareByAppointment[q.id]?.status || "")
+                            ? "Completed (Day Care)"
+                            : "Day Care"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className={cn("text-xs", statusColor[q.status])}>{q.status}</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right space-x-1">
                       {q.status === "Waiting" && (
