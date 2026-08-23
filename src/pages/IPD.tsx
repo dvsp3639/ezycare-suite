@@ -277,12 +277,30 @@ const IPD = () => {
     if (!admitForm.patientId || !admitForm.admittingDoctor) {
       toast.error("Patient and doctor are required"); return;
     }
-    const availableBed = beds.find((b) => b.status === "Available");
+    // Resolve the bed: explicit selection, or auto-assign for emergency admits
+    let availableBed: Bed | undefined;
+    if (admitAutoAssign) {
+      availableBed = beds.find((b) => b.status === "Available" && (!admitWardId || b.wardId === admitWardId))
+        || beds.find((b) => b.status === "Available");
+    } else {
+      availableBed = beds.find((b) => b.id === admitBedId && b.status === "Available");
+      if (!availableBed) { toast.error("Please select an available bed."); return; }
+    }
     if (!availableBed) { toast.error("No beds available. Please free up a bed first."); return; }
 
     const patient = dbPatients.find((p: any) => p.id === admitForm.patientId);
     const ward = wards.find((w) => w.id === availableBed.wardId);
     if (!patient || !ward) return;
+
+    // Concurrency guard — only succeeds if the bed is still Available in the DB
+    const claimed = await ipdService.claimBed(availableBed.id, patient.id);
+    if (!claimed) {
+      toast.error("This bed is no longer available. Please select another bed.");
+      setBeds((prev) => prev.map((b) => b.id === availableBed!.id ? { ...b, status: "Occupied" as BedStatus } : b));
+      setAdmitBedId("");
+      await refetchBeds?.();
+      return;
+    }
 
     try {
       const created = await ipdService.createAdmission({
