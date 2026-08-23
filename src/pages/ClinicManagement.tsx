@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resolveLabReportUrl } from "@/lib/labReports";
+import LabReportViewerDialog, { type LabReportViewerOrder } from "@/components/diagnostics/LabReportViewerDialog";
 import { useClinicData } from "@/contexts/ClinicDataContext";
 import { RescheduleDialog, type RescheduleTarget } from "@/components/clinic/RescheduleDialog";
 import { PatientHistoryPanel } from "@/components/clinic/PatientHistoryPanel";
@@ -229,6 +230,9 @@ const ClinicManagement = () => {
   const [consultVitals, setConsultVitals] = useState<Vitals>(emptyVitals());
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
+  /** Raw DB lab orders (by id) so the in-app report viewer gets full details. */
+  const [labOrderDetails, setLabOrderDetails] = useState<Record<string, any>>({});
+  const [reportViewerOrder, setReportViewerOrder] = useState<LabReportViewerOrder | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
   const [newLabTest, setNewLabTest] = useState("");
@@ -590,6 +594,7 @@ const ClinicManagement = () => {
         reportFileUrl: o.reportFileUrl || "",
         reportFileName: o.reportFileName || "",
       }));
+      setLabOrderDetails(Object.fromEntries(dbOrders.map((o: any) => [o.id, o])));
       setConsultLabOrders(appointmentOrders.length > 0 ? appointmentOrders : (entry.labOrders || []));
     } catch {
       setConsultLabOrders(entry.labOrders || []);
@@ -783,6 +788,47 @@ const ClinicManagement = () => {
   };
 
   const removeLabOrder = (id: string) => setConsultLabOrders((prev) => prev.filter((l) => l.id !== id));
+
+  /** Opens a completed lab report in-app (modal) without leaving the consultation. */
+  const openLabReport = (lab: LabOrder) => {
+    const raw = labOrderDetails[lab.id] || {};
+    setReportViewerOrder({
+      id: lab.id,
+      testName: lab.testName,
+      category: raw.category || lab.category,
+      status: raw.status || lab.status,
+      price: raw.price ?? lab.price,
+      paymentStatus: raw.paymentStatus,
+      paymentMode: raw.paymentMode,
+      orderedBy: raw.orderedBy || lab.orderedBy,
+      priority: raw.priority || lab.priority,
+      orderedAt: raw.orderedAt,
+      completedAt: raw.completedAt,
+      sampleCollectedAt: raw.sampleCollectedAt,
+      sampleId: raw.sampleId,
+      sampleType: raw.sampleType,
+      reportId: raw.reportId,
+      collectedBy: raw.collectedBy,
+      clinicalNotes: raw.clinicalNotes || lab.clinicalNotes,
+      reportNotes: raw.reportNotes || lab.reportNotes,
+      reportFileUrl: raw.reportFileUrl || lab.reportFileUrl,
+      reportFileName: raw.reportFileName || lab.reportFileName,
+      patientName: raw.patientName || lab.patientName,
+      patientRegNo: raw.patientRegNo || lab.patientRegNo,
+      patientAge: raw.patientAge ?? null,
+      patientGender: raw.patientGender ?? null,
+      patientMobile: raw.patientMobile ?? null,
+      patientAddress: raw.patientAddress ?? null,
+      patientSource: raw.patientSource || "OPD",
+      results: (raw.results || lab.results || []).map((r: any) => ({
+        parameter: r.parameter,
+        value: r.value || "",
+        unit: r.unit || "",
+        normalRange: r.normalRange || "",
+        isAbnormal: !!r.isAbnormal,
+      })),
+    });
+  };
 
   // Active OP Queue = patients still needing OP/receptionist action.
   // Encounters moved to Day Care stay in the record but leave the active list.
@@ -1578,7 +1624,7 @@ const ClinicManagement = () => {
                   {consultLabOrders.length > 0 ? (
                     <div className="space-y-2">
                       {consultLabOrders.map((lab) => (
-                        <div key={lab.id} className="flex items-center justify-between border border-border rounded-lg p-3 bg-card">
+                        <div key={lab.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border border-border rounded-lg p-3 bg-card">
                           <div className="flex items-center gap-2 flex-wrap">
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
@@ -1596,33 +1642,16 @@ const ClinicManagement = () => {
                               </Badge>
                             )}
                           </div>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 self-end sm:self-auto">
                             {lab.status === "Completed" && (
-                              <Popover>
-                                <PopoverTrigger asChild>
-                                  <Button size="sm" variant="ghost" className="h-7 text-xs"><Eye className="h-3 w-3 mr-1" /> View</Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-80 max-h-60 overflow-y-auto" align="end">
-                                  <h4 className="text-sm font-semibold mb-2">{lab.testName} Report</h4>
-                                  {lab.reportFileUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={async () => {
-                                        try {
-                                          const url = await resolveLabReportUrl(lab.reportFileUrl!);
-                                          if (url) window.open(url, "_blank", "noopener,noreferrer");
-                                        } catch (err: any) {
-                                          toast.error(err.message || "Unable to open report");
-                                        }
-                                      }}
-                                      className="flex items-center gap-2 text-sm text-primary hover:underline mb-2"
-                                    >
-                                      <Download className="h-4 w-4" /> {lab.reportFileName || "Download Report"}
-                                    </button>
-                                  )}
-                                  {lab.reportNotes && <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">{lab.reportNotes}</p>}
-                                </PopoverContent>
-                              </Popover>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() => openLabReport(lab)}
+                              >
+                                <Eye className="h-3 w-3 mr-1" /> View Report
+                              </Button>
                             )}
                             {!isReadOnly && lab.status === "Ordered" && !lab.sent && (
                               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeLabOrder(lab.id)}><Trash2 className="h-3 w-3 text-destructive" /></Button>
@@ -1824,6 +1853,8 @@ const ClinicManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LabReportViewerDialog order={reportViewerOrder} onClose={() => setReportViewerOrder(null)} />
     </div>
   );
 };
@@ -1894,7 +1925,6 @@ const TokenDisplayBoard = ({ queue, schedules }: { queue: QueueEntry[]; schedule
           </div>
         ))}
       </div>
-
     </div>
   );
 };
