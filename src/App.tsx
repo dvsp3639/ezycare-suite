@@ -27,6 +27,7 @@ import UsersRoles from "./pages/UsersRoles";
 import SuperAdminConsole from "./pages/SuperAdminConsole";
 import HospitalProfilePage from "./pages/HospitalProfile";
 import Support from "./pages/Support";
+import Notifications from "./pages/Notifications";
 import FollowUpCare from "./pages/FollowUpCare";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
@@ -88,6 +89,7 @@ const AppRoutes = () => (
     <Route path="/ai-engine-v2/test" element={<ProtectedRoute><AiEngineV2Test /></ProtectedRoute>} />
     <Route path="/users-roles" element={<AdminRoute><UsersRoles /></AdminRoute>} />
     <Route path="/hospital-profile" element={<Navigate to="/hospital-setup" replace />} />
+    <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
     <Route path="/support" element={<AdminRoute><Support /></AdminRoute>} />
     <Route path="/super-admin" element={<SuperAdminRoute><SuperAdminConsole /></SuperAdminRoute>} />
     <Route path="/:moduleId" element={<ProtectedRoute><ModulePlaceholder /></ProtectedRoute>} />
