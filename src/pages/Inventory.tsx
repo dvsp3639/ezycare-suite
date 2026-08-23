@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Receipt, Stethoscope, Wallet } from "lucide-react";
 import { DayCareTreatmentsTab } from "@/components/inventory/DayCareTreatmentsTab";
+import { DiagnosisMasterTab } from "@/components/inventory/DiagnosisMasterTab";
 import { PurchaseInvoiceRepository } from "@/components/inventory/PurchaseInvoiceRepository";
 import { SuppliersTab } from "@/components/inventory/SuppliersTab";
 import { PayablesTab } from "@/components/inventory/PayablesTab";
