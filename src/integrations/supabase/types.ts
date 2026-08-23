@@ -2765,6 +2765,145 @@ export type Database = {
           },
         ]
       }
+      notification_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          created_at: string
+          id: string
+          note: string
+          notification_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          id?: string
+          note?: string
+          notification_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          created_at?: string
+          id?: string
+          note?: string
+          notification_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_audit_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_reads: {
+        Row: {
+          notification_id: string
+          read_at: string
+          user_id: string
+        }
+        Insert: {
+          notification_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          notification_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_reads_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          created_at: string
+          dedupe_key: string
+          event_type: string
+          hospital_id: string
+          id: string
+          level: string
+          message: string
+          module: string
+          priority: string
+          record_id: string | null
+          record_type: string | null
+          requested_by: string | null
+          requested_by_name: string
+          resolution_note: string
+          resolved_at: string | null
+          resolved_by: string | null
+          resolved_by_name: string
+          route: string | null
+          status: string
+          target_roles: string[]
+          target_user_id: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          dedupe_key: string
+          event_type: string
+          hospital_id: string
+          id?: string
+          level?: string
+          message?: string
+          module: string
+          priority?: string
+          record_id?: string | null
+          record_type?: string | null
+          requested_by?: string | null
+          requested_by_name?: string
+          resolution_note?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string
+          route?: string | null
+          status?: string
+          target_roles?: string[]
+          target_user_id?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string
+          dedupe_key?: string
+          event_type?: string
+          hospital_id?: string
+          id?: string
+          level?: string
+          message?: string
+          module?: string
+          priority?: string
+          record_id?: string | null
+          record_type?: string | null
+          requested_by?: string | null
+          requested_by_name?: string
+          resolution_note?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_by_name?: string
+          route?: string | null
+          status?: string
+          target_roles?: string[]
+          target_user_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       nurse_notes: {
         Row: {
           admission_id: string
@@ -5233,6 +5372,31 @@ export type Database = {
       }
       next_registration_number: {
         Args: { _hospital_id: string }
+        Returns: string
+      }
+      notification_mark_read: { Args: { _ids: string[] }; Returns: number }
+      notification_resolve: {
+        Args: { _approve: boolean; _id: string; _note?: string }
+        Returns: Json
+      }
+      notify_emit: {
+        Args: {
+          _dedupe_key?: string
+          _event_type: string
+          _hospital_id: string
+          _level?: string
+          _message?: string
+          _module: string
+          _priority?: string
+          _record_id?: string
+          _record_type?: string
+          _requested_by?: string
+          _requested_by_name?: string
+          _route?: string
+          _target_roles?: string[]
+          _target_user_id?: string
+          _title: string
+        }
         Returns: string
       }
       recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
