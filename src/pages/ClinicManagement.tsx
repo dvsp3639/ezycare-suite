@@ -1853,6 +1853,8 @@ const ClinicManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LabReportViewerDialog order={reportViewerOrder} onClose={() => setReportViewerOrder(null)} />
     </div>
   );
 };
