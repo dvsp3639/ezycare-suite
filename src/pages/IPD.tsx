@@ -1054,7 +1054,7 @@ const IPD = () => {
       <Dialog open={showAdmitDialog} onOpenChange={setShowAdmitDialog}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Quick Admit Patient</DialogTitle></DialogHeader>
-          <p className="text-xs text-muted-foreground -mt-2 mb-2">A bed will be automatically assigned. You can transfer later from Bed Management.</p>
+          <p className="text-xs text-muted-foreground -mt-2 mb-2">Beds come live from Bed Management. Only available beds can be selected.</p>
           <div className="space-y-3">
             <div><Label>Patient *</Label>
               <Select value={admitForm.patientId || ""} onValueChange={(v) => setAdmitForm({ ...admitForm, patientId: v })}>
