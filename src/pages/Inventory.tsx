@@ -1142,6 +1142,12 @@ const Inventory = () => {
           <DayCareTreatmentsTab />
         </TabsContent>
 
+        {/* ════════ DIAGNOSIS MASTER TAB ════════ */}
+        <TabsContent value="diagnosis">
+          <DiagnosisMasterTab />
+        </TabsContent>
+
+
         {/* ════════ TRANSFERS TAB ════════ */}
         <TabsContent value="transfers">
           <div className="flex items-center justify-between mb-4">
