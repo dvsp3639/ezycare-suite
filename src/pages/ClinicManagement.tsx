@@ -789,6 +789,47 @@ const ClinicManagement = () => {
 
   const removeLabOrder = (id: string) => setConsultLabOrders((prev) => prev.filter((l) => l.id !== id));
 
+  /** Opens a completed lab report in-app (modal) without leaving the consultation. */
+  const openLabReport = (lab: LabOrder) => {
+    const raw = labOrderDetails[lab.id] || {};
+    setReportViewerOrder({
+      id: lab.id,
+      testName: lab.testName,
+      category: raw.category || lab.category,
+      status: raw.status || lab.status,
+      price: raw.price ?? lab.price,
+      paymentStatus: raw.paymentStatus,
+      paymentMode: raw.paymentMode,
+      orderedBy: raw.orderedBy || lab.orderedBy,
+      priority: raw.priority || lab.priority,
+      orderedAt: raw.orderedAt,
+      completedAt: raw.completedAt,
+      sampleCollectedAt: raw.sampleCollectedAt,
+      sampleId: raw.sampleId,
+      sampleType: raw.sampleType,
+      reportId: raw.reportId,
+      collectedBy: raw.collectedBy,
+      clinicalNotes: raw.clinicalNotes || lab.clinicalNotes,
+      reportNotes: raw.reportNotes || lab.reportNotes,
+      reportFileUrl: raw.reportFileUrl || lab.reportFileUrl,
+      reportFileName: raw.reportFileName || lab.reportFileName,
+      patientName: raw.patientName || lab.patientName,
+      patientRegNo: raw.patientRegNo || lab.patientRegNo,
+      patientAge: raw.patientAge ?? null,
+      patientGender: raw.patientGender ?? null,
+      patientMobile: raw.patientMobile ?? null,
+      patientAddress: raw.patientAddress ?? null,
+      patientSource: raw.patientSource || "OPD",
+      results: (raw.results || lab.results || []).map((r: any) => ({
+        parameter: r.parameter,
+        value: r.value || "",
+        unit: r.unit || "",
+        normalRange: r.normalRange || "",
+        isAbnormal: !!r.isAbnormal,
+      })),
+    });
+  };
+
   // Active OP Queue = patients still needing OP/receptionist action.
   // Encounters moved to Day Care stay in the record but leave the active list.
   const filteredQueue =
