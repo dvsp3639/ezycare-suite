@@ -946,7 +946,8 @@ const ClinicManagement = () => {
             <Select value={queueFilter} onValueChange={setQueueFilter}>
               <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filter status" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="all">Active OP Queue</SelectItem>
+                <SelectItem value="Day Care">Moved to Day Care</SelectItem>
                 <SelectItem value="Waiting">Waiting</SelectItem>
                 <SelectItem value="In Consultation">In Consultation</SelectItem>
                 <SelectItem value="Completed">Completed</SelectItem>
