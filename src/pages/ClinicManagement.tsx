@@ -594,6 +594,7 @@ const ClinicManagement = () => {
         reportFileUrl: o.reportFileUrl || "",
         reportFileName: o.reportFileName || "",
       }));
+      setLabOrderDetails(Object.fromEntries(dbOrders.map((o: any) => [o.id, o])));
       setConsultLabOrders(appointmentOrders.length > 0 ? appointmentOrders : (entry.labOrders || []));
     } catch {
       setConsultLabOrders(entry.labOrders || []);
