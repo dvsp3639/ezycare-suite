@@ -1,5 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -12,6 +13,9 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
             <span className="font-display font-bold text-sm text-foreground truncate md:hidden">
               Ezy<span className="text-primary">op</span>
             </span>
+            <div className="ml-auto flex items-center gap-1">
+              <NotificationBell />
+            </div>
           </header>
           <main className="flex-1 overflow-auto bg-background">
             {children}
