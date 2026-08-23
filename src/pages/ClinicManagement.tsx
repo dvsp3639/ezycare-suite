@@ -247,6 +247,9 @@ const ClinicManagement = () => {
   const [openedConsults, setOpenedConsults] = useState<Set<string>>(new Set());
   const [nurseVitals, setNurseVitals] = useState<Vitals>(emptyVitals());
 
+  // Day Care sessions started from an OP encounter (keyed by appointment id)
+  const [daycareByAppointment, setDaycareByAppointment] = useState<Record<string, { id: string; status: string }>>({});
+
   const printRef = useRef<HTMLDivElement>(null);
 
   // Date helpers
