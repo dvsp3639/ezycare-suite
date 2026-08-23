@@ -1924,6 +1924,7 @@ const TokenDisplayBoard = ({ queue, schedules }: { queue: QueueEntry[]; schedule
         ))}
       </div>
 
+      <LabReportViewerDialog order={reportViewerOrder} onClose={() => setReportViewerOrder(null)} />
     </div>
   );
 };
