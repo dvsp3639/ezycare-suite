@@ -23,6 +23,7 @@ import { resolveLabReportUrl } from "@/lib/labReports";
 import { useClinicData } from "@/contexts/ClinicDataContext";
 import { RescheduleDialog, type RescheduleTarget } from "@/components/clinic/RescheduleDialog";
 import { PatientHistoryPanel } from "@/components/clinic/PatientHistoryPanel";
+import { DiagnosisSelect } from "@/components/clinic/DiagnosisSelect";
 import { usePatients } from "@/modules/patients/hooks";
 import { useDoctorSchedules } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
@@ -1304,7 +1305,13 @@ const ClinicManagement = () => {
                 <TabsContent value="diagnosis" className="mt-4 space-y-4">
                   <div className="space-y-2">
                     <Label className="text-xs font-medium text-muted-foreground">Diagnosis *</Label>
-                    <Input value={consultDiagnosis} onChange={(e) => setConsultDiagnosis(e.target.value)} placeholder="e.g., Type 2 Diabetes, Viral Fever" disabled={isReadOnly} />
+                    <DiagnosisSelect
+                      doctorName={consultPatient?.doctorName}
+                      fallbackSpecialty={schedules.find((d) => d.doctorName === consultPatient?.doctorName)?.specialization}
+                      value={consultDiagnosis}
+                      onChange={setConsultDiagnosis}
+                      disabled={isReadOnly}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label className="text-xs font-medium text-muted-foreground"><FileText className="h-3 w-3 inline mr-1" /> Doctor's Notes</Label>
