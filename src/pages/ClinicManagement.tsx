@@ -250,6 +250,25 @@ const ClinicManagement = () => {
   // Day Care sessions started from an OP encounter (keyed by appointment id)
   const [daycareByAppointment, setDaycareByAppointment] = useState<Record<string, { id: string; status: string }>>({});
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const sessions = await daycareService.getSessions(queueDate);
+        if (cancelled) return;
+        const map: Record<string, { id: string; status: string }> = {};
+        for (const s of (sessions || []) as any[]) {
+          const apptId = s.appointmentId || s.appointment_id;
+          if (apptId) map[apptId] = { id: s.id, status: s.status };
+        }
+        setDaycareByAppointment(map);
+      } catch (err) {
+        console.warn("Could not load Day Care sessions for queue:", err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [queueDate, queue.length]);
+
   const printRef = useRef<HTMLDivElement>(null);
 
   // Date helpers
