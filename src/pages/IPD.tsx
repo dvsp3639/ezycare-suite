@@ -1069,11 +1069,78 @@ const IPD = () => {
               </Select>
             </div>
             <div><Label>Department</Label><Input value={admitForm.department || ""} onChange={(e) => setAdmitForm({ ...admitForm, department: e.target.value })} placeholder="e.g. General Medicine" /></div>
+
+            {/* ─── Bed / Ward allocation (source of truth: Bed Management) ─── */}
+            <div className="rounded-md border p-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-sm font-medium">Bed / Ward *</Label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={admitAutoAssign ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => { setAdmitAutoAssign((v) => !v); setAdmitBedId(""); }}
+                >
+                  {admitAutoAssign ? "Auto-assign ON (Emergency)" : "Auto-assign bed (Emergency)"}
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Ward</Label>
+                  <Select value={admitWardId || "all"} onValueChange={(v) => { setAdmitWardId(v === "all" ? "" : v); setAdmitBedId(""); }}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder="All wards" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All wards</SelectItem>
+                      {wards.map((w) => {
+                        const free = beds.filter((b) => b.wardId === w.id && b.status === "Available").length;
+                        return <SelectItem key={w.id} value={w.id}>{w.name} • {w.type} • {free} free</SelectItem>;
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Available Bed</Label>
+                  <Select value={admitBedId} onValueChange={setAdmitBedId} disabled={admitAutoAssign}>
+                    <SelectTrigger className="h-9"><SelectValue placeholder={admitAutoAssign ? "Auto" : "Select bed"} /></SelectTrigger>
+                    <SelectContent>
+                      {beds
+                        .filter((b) => b.status === "Available" && (!admitWardId || b.wardId === admitWardId))
+                        .map((b) => {
+                          const w = wards.find((x) => x.id === b.wardId);
+                          return <SelectItem key={b.id} value={b.id}>{b.bedNumber} — {w?.name} ({w?.type}) ₹{w?.chargePerDay || 0}/day</SelectItem>;
+                        })}
+                      {beds.filter((b) => b.status === "Available" && (!admitWardId || b.wardId === admitWardId)).length === 0 && (
+                        <div className="px-3 py-2 text-xs text-muted-foreground">No available beds</div>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {(() => {
+                const chosen = admitAutoAssign
+                  ? beds.find((b) => b.status === "Available" && (!admitWardId || b.wardId === admitWardId)) || beds.find((b) => b.status === "Available")
+                  : beds.find((b) => b.id === admitBedId);
+                if (!chosen) return <p className="text-xs text-muted-foreground">Select an available bed to continue.</p>;
+                const w = wards.find((x) => x.id === chosen.wardId);
+                return (
+                  <div className="rounded-md bg-success/10 border border-success/30 px-3 py-2 text-xs">
+                    <span className="font-medium text-success">Selected bed:</span> {w?.name} / {chosen.bedNumber} • {w?.type} • ₹{w?.chargePerDay || 0}/day
+                    {admitAutoAssign && <span className="text-muted-foreground"> (auto-assigned)</span>}
+                  </div>
+                );
+              })()}
+              <p className="text-[11px] text-muted-foreground">{availableBeds} of {totalBeds} beds available • {occupiedBeds} occupied</p>
+            </div>
+
             <div><Label>Diagnosis</Label><Textarea value={admitForm.diagnosis || ""} onChange={(e) => setAdmitForm({ ...admitForm, diagnosis: e.target.value })} placeholder="Primary diagnosis" /></div>
             <div><Label>Referred By</Label><Input value={admitForm.referredBy || ""} onChange={(e) => setAdmitForm({ ...admitForm, referredBy: e.target.value })} /></div>
             <div><Label>Insurance Info (Optional)</Label><Input value={admitForm.insuranceInfo || ""} onChange={(e) => setAdmitForm({ ...admitForm, insuranceInfo: e.target.value })} /></div>
           </div>
-          <DialogFooter><Button onClick={handleAdmit}>Admit Patient</Button></DialogFooter>
+          <DialogFooter>
+            <Button onClick={handleAdmit} disabled={!admitAutoAssign && !admitBedId}>Admit Patient</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
