@@ -1036,6 +1036,18 @@ const ClinicManagement = () => {
                           </Button>
                         </>
                       )}
+                      {q.status === "Day Care" && (
+                        <>
+                          {daycareByAppointment[q.id] && (
+                            <Button size="sm" variant="outline" onClick={() => navigate(`/day-care/${daycareByAppointment[q.id].id}`)}>
+                              <Sun className="h-3.5 w-3.5 mr-1" /> View Day Care
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => handleOpenConsultDialog(q)}>
+                            <Eye className="h-3.5 w-3.5 mr-1" /> OP Record
+                          </Button>
+                        </>
+                      )}
                       {q.status === "Waiting" && (
                         <>
                           <Button
