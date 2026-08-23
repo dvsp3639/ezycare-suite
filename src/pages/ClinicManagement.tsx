@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { format, startOfDay, isBefore, isToday, addDays, isSameDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -116,6 +117,7 @@ const ClinicManagement = () => {
     updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp,
     refreshData, queueDate, setQueueDate,
   } = useClinicData();
+  const navigate = useNavigate();
   const { roles } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
 
@@ -773,7 +775,7 @@ const ClinicManagement = () => {
   const inConsultCount = queue.filter((q) => q.status === "In Consultation").length;
   const completedCount = queue.filter((q) => q.status === "Completed").length;
 
-  const isReadOnly = consultPatient?.status === "Completed";
+  const isReadOnly = consultPatient?.status === "Completed" || consultPatient?.status === "Day Care";
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto animate-fade-in">
