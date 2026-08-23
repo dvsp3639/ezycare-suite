@@ -221,7 +221,7 @@ export const LabReportViewerDialog = ({
     <Dialog open={!!order} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-[95vw] w-[95vw] h-[92vh] p-0 gap-0 overflow-hidden flex flex-col">
         <DialogHeader className="px-4 py-3 border-b border-border">
-          <DialogTitle className="text-sm flex items-center gap-2">
+          <DialogTitle className="text-sm flex flex-wrap items-center gap-2">
             <FileText className="h-4 w-4 text-primary" />
             {order?.testName} — Lab Report
             {order?.reportId && <Badge variant="outline" className="text-[10px]">{order.reportId}</Badge>}
