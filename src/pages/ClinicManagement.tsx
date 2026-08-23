@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import {
   Calendar as CalendarIcon, Clock, Users, Search, Plus, Minus, Eye, FileText, Pill, ClockIcon,
   CalendarDays, Monitor, Stethoscope, X, Heart, Thermometer, Weight, Activity, FlaskConical,
-  CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun,
+  CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun, BedDouble,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resolveLabReportUrl } from "@/lib/labReports";
@@ -55,6 +55,7 @@ const statusColor: Record<QueueEntry["status"], string> = {
   Waiting: "bg-warning/10 text-warning border-warning/20",
   "In Consultation": "bg-info/10 text-info border-info/20",
   "Day Care": "bg-primary/10 text-primary border-primary/20",
+  "Converted to IPD": "bg-info/10 text-info border-info/20",
   Completed: "bg-success/10 text-success border-success/20",
   "No Show": "bg-destructive/10 text-destructive border-destructive/20",
   Cancelled: "bg-destructive/10 text-destructive border-destructive/20",
@@ -251,6 +252,33 @@ const ClinicManagement = () => {
 
   // Day Care sessions started from an OP encounter (keyed by appointment id)
   const [daycareByAppointment, setDaycareByAppointment] = useState<Record<string, { id: string; status: string }>>({});
+
+  // IPD admissions started from an OP encounter (keyed by appointment id)
+  const [ipdByAppointment, setIpdByAppointment] = useState<Record<string, { id: string; status: string; wardName?: string; bedNumber?: string }>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const ids = queue.map((q) => q.id);
+        if (ids.length === 0) { setIpdByAppointment({}); return; }
+        const { data, error } = await supabase
+          .from("ipd_admissions")
+          .select("id, status, ward_name, bed_number, appointment_id")
+          .in("appointment_id", ids);
+        if (error) throw error;
+        if (cancelled) return;
+        const map: Record<string, { id: string; status: string; wardName?: string; bedNumber?: string }> = {};
+        for (const a of (data || []) as any[]) {
+          if (a.appointment_id) map[a.appointment_id] = { id: a.id, status: a.status, wardName: a.ward_name, bedNumber: a.bed_number };
+        }
+        setIpdByAppointment(map);
+      } catch (err) {
+        console.warn("Could not load IPD admissions for queue:", err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [queueDate, queue]);
 
   useEffect(() => {
     let cancelled = false;
@@ -760,7 +788,7 @@ const ClinicManagement = () => {
   // Encounters moved to Day Care stay in the record but leave the active list.
   const filteredQueue =
     queueFilter === "all"
-      ? queue.filter((q) => q.status !== "Day Care")
+      ? queue.filter((q) => q.status !== "Day Care" && q.status !== "Converted to IPD")
       : queue.filter((q) => q.status === queueFilter);
 
   const { data: dbPatients = [] } = usePatients();
@@ -775,7 +803,7 @@ const ClinicManagement = () => {
   const inConsultCount = queue.filter((q) => q.status === "In Consultation").length;
   const completedCount = queue.filter((q) => q.status === "Completed").length;
 
-  const isReadOnly = consultPatient?.status === "Completed" || consultPatient?.status === "Day Care";
+  const isReadOnly = consultPatient?.status === "Completed" || consultPatient?.status === "Day Care" || consultPatient?.status === "Converted to IPD";
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto animate-fade-in">
@@ -950,6 +978,7 @@ const ClinicManagement = () => {
               <SelectContent>
                 <SelectItem value="all">Active OP Queue</SelectItem>
                 <SelectItem value="Day Care">Moved to Day Care</SelectItem>
+                <SelectItem value="Converted to IPD">Converted to IPD</SelectItem>
                 <SelectItem value="Waiting">Waiting</SelectItem>
                 <SelectItem value="In Consultation">In Consultation</SelectItem>
                 <SelectItem value="Completed">Completed</SelectItem>
@@ -1015,6 +1044,10 @@ const ClinicManagement = () => {
                             ? "Completed (Day Care)"
                             : "Day Care"}
                         </Badge>
+                      ) : q.status === "Converted to IPD" ? (
+                        <Badge variant="outline" className={cn("text-xs", statusColor["Converted to IPD"])}>
+                          {ipdByAppointment[q.id]?.status === "Discharged" ? "IPD Discharged" : "Converted to IPD"}
+                        </Badge>
                       ) : (
                         <Badge variant="outline" className={cn("text-xs", statusColor[q.status])}>{q.status}</Badge>
                       )}
@@ -1035,6 +1068,18 @@ const ClinicManagement = () => {
                             }}
                           >
                             <Stethoscope className="h-3.5 w-3.5 mr-1" /> {openedConsults.has(q.id) || q.diagnosis ? "Resume" : "Consult"}
+                          </Button>
+                        </>
+                      )}
+                      {q.status === "Converted to IPD" && (
+                        <>
+                          {ipdByAppointment[q.id] && (
+                            <Button size="sm" variant="outline" onClick={() => navigate("/ipd")}>
+                              <BedDouble className="h-3.5 w-3.5 mr-1" /> View IPD
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => handleOpenConsultDialog(q)}>
+                            <Eye className="h-3.5 w-3.5 mr-1" /> OP Record
                           </Button>
                         </>
                       )}
