@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import {
   Calendar as CalendarIcon, Clock, Users, Search, Plus, Minus, Eye, FileText, Pill, ClockIcon,
   CalendarDays, Monitor, Stethoscope, X, Heart, Thermometer, Weight, Activity, FlaskConical,
-  CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun,
+  CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun, BedDouble,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { resolveLabReportUrl } from "@/lib/labReports";
