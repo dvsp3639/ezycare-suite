@@ -1,0 +1,2 @@
+ALTER TABLE public.daycare_sessions ADD COLUMN IF NOT EXISTS appointment_id uuid REFERENCES public.appointments(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_daycare_sessions_appointment ON public.daycare_sessions(appointment_id);

@@ -867,6 +867,7 @@ export type Database = {
         Row: {
           admission_time: string | null
           age: number | null
+          appointment_id: string | null
           chief_complaint: string | null
           created_at: string
           department: string | null
@@ -896,6 +897,7 @@ export type Database = {
         Insert: {
           admission_time?: string | null
           age?: number | null
+          appointment_id?: string | null
           chief_complaint?: string | null
           created_at?: string
           department?: string | null
@@ -925,6 +927,7 @@ export type Database = {
         Update: {
           admission_time?: string | null
           age?: number | null
+          appointment_id?: string | null
           chief_complaint?: string | null
           created_at?: string
           department?: string | null
@@ -952,6 +955,13 @@ export type Database = {
           vitals?: Json
         }
         Relationships: [
+          {
+            foreignKeyName: "daycare_sessions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "daycare_sessions_hospital_id_fkey"
             columns: ["hospital_id"]

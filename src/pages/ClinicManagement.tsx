@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { format, startOfDay, isBefore, isToday, addDays, isSameDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,7 @@ const formatDateDisplay = (dateStr: string) => {
 const statusColor: Record<QueueEntry["status"], string> = {
   Waiting: "bg-warning/10 text-warning border-warning/20",
   "In Consultation": "bg-info/10 text-info border-info/20",
+  "Day Care": "bg-primary/10 text-primary border-primary/20",
   Completed: "bg-success/10 text-success border-success/20",
   "No Show": "bg-destructive/10 text-destructive border-destructive/20",
   Cancelled: "bg-destructive/10 text-destructive border-destructive/20",
@@ -115,6 +117,7 @@ const ClinicManagement = () => {
     updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp,
     refreshData, queueDate, setQueueDate,
   } = useClinicData();
+  const navigate = useNavigate();
   const { roles } = useAuth();
   const hospitalId = roles?.[0]?.hospital_id || "";
 
@@ -245,6 +248,28 @@ const ClinicManagement = () => {
   // Consultations already opened once in this session — reopening skips the confirmation prompt
   const [openedConsults, setOpenedConsults] = useState<Set<string>>(new Set());
   const [nurseVitals, setNurseVitals] = useState<Vitals>(emptyVitals());
+
+  // Day Care sessions started from an OP encounter (keyed by appointment id)
+  const [daycareByAppointment, setDaycareByAppointment] = useState<Record<string, { id: string; status: string }>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const sessions = await daycareService.getSessions(queueDate);
+        if (cancelled) return;
+        const map: Record<string, { id: string; status: string }> = {};
+        for (const s of (sessions || []) as any[]) {
+          const apptId = s.appointmentId || s.appointment_id;
+          if (apptId) map[apptId] = { id: s.id, status: s.status };
+        }
+        setDaycareByAppointment(map);
+      } catch (err) {
+        console.warn("Could not load Day Care sessions for queue:", err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [queueDate, queue.length]);
 
   const printRef = useRef<HTMLDivElement>(null);
 
@@ -455,8 +480,9 @@ const ClinicManagement = () => {
         .select("id, age, gender, mobile")
         .eq("registration_number", entry.registrationNumber)
         .maybeSingle();
-      await daycareService.createSession({
+      const created = await daycareService.createSession({
         patient_id: patient?.id ?? null,
+        appointment_id: entry.id,
         patient_name: entry.patientName,
         registration_number: entry.registrationNumber,
         doctor_name: entry.doctorName,
@@ -469,6 +495,13 @@ const ClinicManagement = () => {
         mobile: patient?.mobile || "",
         age: patient?.age ?? null,
       } as any);
+      // The OP encounter stays intact but leaves the active queue.
+      updateQueueStatus(entry.id, "Day Care");
+      setDaycareByAppointment((prev) => ({
+        ...prev,
+        [entry.id]: { id: (created as any).id, status: "In Progress" },
+      }));
+      setConsultPatient(null);
       toast.success(`${entry.patientName} sent to Day Care`);
     } catch (err: any) {
       toast.error("Failed to send to Day Care: " + (err.message || "Unknown error"));
@@ -723,7 +756,12 @@ const ClinicManagement = () => {
 
   const removeLabOrder = (id: string) => setConsultLabOrders((prev) => prev.filter((l) => l.id !== id));
 
-  const filteredQueue = queueFilter === "all" ? queue : queue.filter((q) => q.status === queueFilter);
+  // Active OP Queue = patients still needing OP/receptionist action.
+  // Encounters moved to Day Care stay in the record but leave the active list.
+  const filteredQueue =
+    queueFilter === "all"
+      ? queue.filter((q) => q.status !== "Day Care")
+      : queue.filter((q) => q.status === queueFilter);
 
   const { data: dbPatients = [] } = usePatients();
   const filteredPatients = dbPatients.filter(
@@ -737,7 +775,7 @@ const ClinicManagement = () => {
   const inConsultCount = queue.filter((q) => q.status === "In Consultation").length;
   const completedCount = queue.filter((q) => q.status === "Completed").length;
 
-  const isReadOnly = consultPatient?.status === "Completed";
+  const isReadOnly = consultPatient?.status === "Completed" || consultPatient?.status === "Day Care";
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto animate-fade-in">
@@ -910,7 +948,8 @@ const ClinicManagement = () => {
             <Select value={queueFilter} onValueChange={setQueueFilter}>
               <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filter status" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="all">Active OP Queue</SelectItem>
+                <SelectItem value="Day Care">Moved to Day Care</SelectItem>
                 <SelectItem value="Waiting">Waiting</SelectItem>
                 <SelectItem value="In Consultation">In Consultation</SelectItem>
                 <SelectItem value="Completed">Completed</SelectItem>
@@ -962,7 +1001,23 @@ const ClinicManagement = () => {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={cn("text-xs", statusColor[q.status])}>{q.status}</Badge>
+                      {q.status === "Day Care" ? (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-xs",
+                            ["Completed", "Discharged"].includes(daycareByAppointment[q.id]?.status || "")
+                              ? statusColor.Completed
+                              : statusColor["Day Care"]
+                          )}
+                        >
+                          {["Completed", "Discharged"].includes(daycareByAppointment[q.id]?.status || "")
+                            ? "Completed (Day Care)"
+                            : "Day Care"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className={cn("text-xs", statusColor[q.status])}>{q.status}</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right space-x-1">
                       {q.status === "Waiting" && (
@@ -980,6 +1035,18 @@ const ClinicManagement = () => {
                             }}
                           >
                             <Stethoscope className="h-3.5 w-3.5 mr-1" /> {openedConsults.has(q.id) || q.diagnosis ? "Resume" : "Consult"}
+                          </Button>
+                        </>
+                      )}
+                      {q.status === "Day Care" && (
+                        <>
+                          {daycareByAppointment[q.id] && (
+                            <Button size="sm" variant="outline" onClick={() => navigate(`/day-care/${daycareByAppointment[q.id].id}`)}>
+                              <Sun className="h-3.5 w-3.5 mr-1" /> View Day Care
+                            </Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => handleOpenConsultDialog(q)}>
+                            <Eye className="h-3.5 w-3.5 mr-1" /> OP Record
                           </Button>
                         </>
                       )}
