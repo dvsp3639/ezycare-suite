@@ -1624,7 +1624,7 @@ const ClinicManagement = () => {
                   {consultLabOrders.length > 0 ? (
                     <div className="space-y-2">
                       {consultLabOrders.map((lab) => (
-                        <div key={lab.id} className="flex items-center justify-between border border-border rounded-lg p-3 bg-card">
+                        <div key={lab.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border border-border rounded-lg p-3 bg-card">
                           <div className="flex items-center gap-2 flex-wrap">
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
