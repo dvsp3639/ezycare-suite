@@ -754,7 +754,12 @@ const ClinicManagement = () => {
 
   const removeLabOrder = (id: string) => setConsultLabOrders((prev) => prev.filter((l) => l.id !== id));
 
-  const filteredQueue = queueFilter === "all" ? queue : queue.filter((q) => q.status === queueFilter);
+  // Active OP Queue = patients still needing OP/receptionist action.
+  // Encounters moved to Day Care stay in the record but leave the active list.
+  const filteredQueue =
+    queueFilter === "all"
+      ? queue.filter((q) => q.status !== "Day Care")
+      : queue.filter((q) => q.status === queueFilter);
 
   const { data: dbPatients = [] } = usePatients();
   const filteredPatients = dbPatients.filter(
