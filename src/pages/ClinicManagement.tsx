@@ -229,6 +229,9 @@ const ClinicManagement = () => {
   const [consultVitals, setConsultVitals] = useState<Vitals>(emptyVitals());
   const [consultPrescriptions, setConsultPrescriptions] = useState<PrescriptionItem[]>([emptyPrescriptionItem()]);
   const [consultLabOrders, setConsultLabOrders] = useState<LabOrder[]>([]);
+  /** Raw DB lab orders (by id) so the in-app report viewer gets full details. */
+  const [labOrderDetails, setLabOrderDetails] = useState<Record<string, any>>({});
+  const [reportViewerOrder, setReportViewerOrder] = useState<LabReportViewerOrder | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [consultFollowUp, setConsultFollowUp] = useState<Date | undefined>();
   const [newLabTest, setNewLabTest] = useState("");
