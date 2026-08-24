@@ -160,6 +160,7 @@ const IPD = () => {
   const [showSurgicalDialog, setShowSurgicalDialog] = useState(false);
   const [surgicalToken, setSurgicalToken] = useState(0);
   const [showDiagnosticDialog, setShowDiagnosticDialog] = useState(false);
+  const [labToken, setLabToken] = useState(0);
   const [showBedTransferDialog, setShowBedTransferDialog] = useState(false);
   const [showDischargeDialog, setShowDischargeDialog] = useState(false);
   const [showBillDialog, setShowBillDialog] = useState(false);
