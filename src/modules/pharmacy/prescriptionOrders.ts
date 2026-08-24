@@ -183,6 +183,83 @@ export const prescriptionOrderService = {
     });
   },
 
+  /** All medication orders raised for one IPD admission (any status). */
+  async listForAdmission(admissionId: string): Promise<PrescriptionOrder[]> {
+    const { data, error } = await (supabase as any)
+      .from("prescription_orders")
+      .select("*, prescription_order_items(*)")
+      .eq("admission_id", admissionId)
+      .order("prescribed_at", { ascending: false });
+    if (error) throw error;
+    return (data || []).map((r: any) => mapOrder(r));
+  },
+
+  /** Ward-side: raise a medication order for an admitted patient. Clinical only — no stock, no billing. */
+  async createIpdOrder(
+    admissionId: string,
+    items: {
+      medicineId?: string | null;
+      medicineName: string;
+      dosage?: string;
+      route?: string;
+      frequency?: string;
+      duration?: string;
+      instructions?: string;
+      quantity: number;
+    }[],
+  ) {
+    const payload = items
+      .filter((i) => (i.medicineName || "").trim() && Number(i.quantity) > 0)
+      .map((i) => ({
+        medicine_id: i.medicineId || null,
+        medicine_name: i.medicineName.trim(),
+        dosage: i.dosage || "",
+        route: i.route || "",
+        frequency: i.frequency || "",
+        duration: i.duration || "",
+        instructions: i.instructions || "",
+        quantity: Number(i.quantity),
+      }));
+    const { data, error } = await (supabase as any).rpc("create_ipd_medication_order", {
+      _admission_id: admissionId,
+      _items: payload,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string; items: number };
+  },
+
+  /** Ward-side cancellation — allowed only while the order is still Pending in pharmacy. */
+  async cancelIpdOrder(orderId: string, reason: string) {
+    const { data, error } = await (supabase as any).rpc("cancel_ipd_medication_order", {
+      _order_id: orderId,
+      _reason: reason,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string };
+  },
+
+  /** Pharmacy acknowledges the order — it can no longer be cancelled from the ward. */
+  async accept(orderId: string) {
+    const { data, error } = await (supabase as any).rpc("accept_prescription_order", { _order_id: orderId });
+    if (error) throw error;
+    return data as { order_id: string; status: string; changed: boolean };
+  },
+
+  /** Records what was actually dispensed (supports partial dispensing across visits). */
+  async recordDispense(
+    orderId: string,
+    items: { itemId: string; quantity: number }[],
+    pharmacyOrderId?: string,
+  ) {
+    const { data, error } = await (supabase as any).rpc("record_prescription_dispense", {
+      _order_id: orderId,
+      _items: items.map((i) => ({ item_id: i.itemId, quantity: i.quantity })),
+      _pharmacy_order_id: pharmacyOrderId || null,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string; pending_qty: number; changed: boolean };
+  },
+
   /** Marks the order dispensed+completed exactly once (guards duplicate stock deduction). */
   async complete(orderId: string, pharmacyOrderId?: string) {
     const { data, error } = await (supabase as any).rpc("complete_prescription_order", {
