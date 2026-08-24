@@ -899,11 +899,14 @@ const IPD = () => {
               )}
 
 
-              {/* Diagnostic Entries */}
-              <Card className="border border-border">
-                <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Microscope className="h-4 w-4 text-warning" /> Diagnostic Entries ({admDiagnostics.length}) — ₹{admDiagnostics.reduce((s, m) => s + m.cost, 0)}</CardTitle></CardHeader>
-                <CardContent>
-                  {admDiagnostics.length === 0 ? <p className="text-sm text-muted-foreground">No diagnostics</p> : (
+              {/* Diagnostics / Labs — shared Diagnostics engine */}
+              <IpdLabOrdersCard admissionId={selectedAdmission.id} refreshToken={labToken} />
+
+              {/* Legacy diagnostic entries (kept for existing billing history) */}
+              {admDiagnostics.length > 0 && (
+                <Card className="border border-border">
+                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Microscope className="h-4 w-4 text-muted-foreground" /> Earlier Diagnostic Entries ({admDiagnostics.length}) — ₹{admDiagnostics.reduce((s, m) => s + m.cost, 0)}</CardTitle></CardHeader>
+                  <CardContent>
                     <Table>
                       <TableHeader><TableRow className="bg-muted/30"><TableHead>Date</TableHead><TableHead>Test</TableHead><TableHead>Result</TableHead><TableHead className="text-right">Cost</TableHead></TableRow></TableHeader>
                       <TableBody>
@@ -912,9 +915,10 @@ const IPD = () => {
                         ))}
                       </TableBody>
                     </Table>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
+
 
               {/* Bed Transfer History */}
               {admTransfers.length > 0 && (
