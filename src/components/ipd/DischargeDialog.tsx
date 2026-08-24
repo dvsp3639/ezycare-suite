@@ -9,10 +9,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle } from "lucide-react";
 import { istDisplayDate } from "@/lib/datetime";
 import { toast } from "sonner";
 import type { Medicine } from "@/modules/pharmacy/types";
+import type { IpdFinancials } from "@/modules/ipd/dischargeSummary";
 
 export interface DischargeMedicine {
   medicineId?: string | null;
