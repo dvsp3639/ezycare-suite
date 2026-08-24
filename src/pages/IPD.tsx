@@ -1255,29 +1255,69 @@ const IPD = () => {
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Reg. No.</span><span className="font-medium">{adm.registrationNumber}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Age / Gender</span><span>{adm.age}y / {adm.gender}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Contact</span><span>{adm.contactNumber}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Admission Date</span><span>{adm.admissionDate}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Discharge Date</span><span>{viewingDischarge.dischargeDate}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Admission Date</span><span>{adm.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Discharge Date</span><span>{viewingDischarge.dischargeDate ? istDisplayDateTime(viewingDischarge.dischargeDate) : "—"}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Ward / Bed</span><span>{adm.wardName} / {adm.bedNumber}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Doctor</span><span>{adm.admittingDoctor}</span></div>
                 </div>
 
                 <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Clinical Details</h2>
                 <div className="space-y-2 mt-2 text-sm">
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Final Diagnosis</span><span className="font-medium">{viewingDischarge.finalDiagnosis}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Final Diagnosis</span><span className="font-medium whitespace-pre-wrap">{viewingDischarge.finalDiagnosis}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Condition at Discharge</span><span>{viewingDischarge.conditionAtDischarge}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Treatment Summary</span><span>{viewingDischarge.treatmentSummary}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Medications on Discharge</span><span>{viewingDischarge.medicationsOnDischarge}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Treatment Summary</span><span className="whitespace-pre-wrap">{viewingDischarge.treatmentSummary}</span></div>
                 </div>
 
-                {viewingDischarge.followUpDate && (
+                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Discharge Medicines</h2>
+                {((viewingDischarge as any).dischargeMedicines || []).length > 0 ? (
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", marginTop: "8px" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Medicine</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Dose</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Frequency</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Duration</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Instructions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {((viewingDischarge as any).dischargeMedicines as any[]).map((m, i) => (
+                        <tr key={i}>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.name}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.dose || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.duration || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.instructions || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-sm mt-2 whitespace-pre-wrap">{viewingDischarge.medicationsOnDischarge || "No medicines prescribed at discharge"}</p>
+                )}
+
+                {(viewingDischarge.followUpDate || viewingDischarge.followUpInstructions) && (
                   <>
                     <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Follow-Up</h2>
                     <div className="space-y-2 mt-2 text-sm">
-                      <div><span className="text-[10px] text-muted-foreground uppercase block">Follow-up Date</span><span className="font-medium">{viewingDischarge.followUpDate}</span></div>
-                      <div><span className="text-[10px] text-muted-foreground uppercase block">Instructions</span><span>{viewingDischarge.followUpInstructions}</span></div>
+                      <div><span className="text-[10px] text-muted-foreground uppercase block">Follow-up Date</span><span className="font-medium">{viewingDischarge.followUpDate ? istDisplayDate(viewingDischarge.followUpDate) : "—"}</span></div>
+                      <div><span className="text-[10px] text-muted-foreground uppercase block">Instructions</span><span className="whitespace-pre-wrap">{viewingDischarge.followUpInstructions}</span></div>
                     </div>
                   </>
                 )}
+
+                {(viewingDischarge as any).additionalInstructions && (
+                  <>
+                    <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Additional Instructions</h2>
+                    <p className="text-sm mt-2 whitespace-pre-wrap">{(viewingDischarge as any).additionalInstructions}</p>
+                  </>
+                )}
+
+                <div className="mt-4 text-xs text-muted-foreground">
+                  Discharged by: <span className="font-medium text-foreground">{(viewingDischarge as any).dischargedByName || adm.admittingDoctor || "—"}</span>
+                  {(viewingDischarge as any).dischargedAt ? ` • ${istDisplayDateTime((viewingDischarge as any).dischargedAt)}` : ""}
+                </div>
+
 
                 <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Bill Summary</h2>
                 <div className="mt-2 space-y-1 text-sm">
