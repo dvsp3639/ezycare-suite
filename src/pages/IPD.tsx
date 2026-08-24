@@ -43,7 +43,9 @@ import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/
 import { SurgicalCaseDialog, SurgicalCasesCard } from "@/components/ipd/SurgicalCase";
 import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrderDialog";
 import { ipdLabService } from "@/modules/ipd/labs";
-import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
+import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, frequencyLabel, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
+import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
+
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -529,10 +531,11 @@ const IPD = () => {
     additional_instructions: f.additionalInstructions,
     discharge_medicines: f.medicines,
     medications_on_discharge: f.medicines
-      .map((m) => [m.name, m.dose, m.frequency, m.duration, m.instructions].filter(Boolean).join(" — "))
+      .map((m) => [m.name, m.dose, frequencyLabel(m.frequency), m.duration, m.quantity ? `Qty ${m.quantity}` : "", m.instructions].filter(Boolean).join(" — "))
       .join("\n"),
     total_bill: billBreakdown?.grandTotal || 0,
   });
+
 
   const refreshDischargeSummary = async (admissionId: string) => {
     const ds: any = await ipdService.getDischargeSummary(admissionId);
@@ -560,7 +563,30 @@ const IPD = () => {
     if (!selectedAdmission) return;
     setDischarging(true);
     try {
+      // Send discharge medicines to Pharmacy as a clinical order (no stock deduction here)
+      const rxItems = f.medicines.filter((m) => m.name?.trim() && Number(m.quantity) > 0);
+      if (rxItems.length > 0) {
+        try {
+          await prescriptionOrderService.createIpdOrder(
+            selectedAdmission.id,
+            rxItems.map((m) => ({
+              medicineId: m.medicineId || null,
+              medicineName: m.name,
+              dosage: m.dose || "",
+              route: "Oral",
+              frequency: `${frequencyLabel(m.frequency)}${m.frequency ? ` (${m.frequency})` : ""}`,
+              duration: m.duration || "",
+              instructions: [m.instructions, "Discharge medicine"].filter(Boolean).join(" · "),
+              quantity: Number(m.quantity),
+            })),
+          );
+          toast.success(`Discharge medicines sent to Pharmacy (${rxItems.length})`);
+        } catch (e: any) {
+          toast.error(e.message || "Could not send discharge medicines to Pharmacy");
+        }
+      }
       const res = await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: true });
+
       await refetchAdmissions();
       await refreshDischargeSummary(selectedAdmission.id);
       const bedId = selectedAdmission.bedId;
@@ -1278,6 +1304,7 @@ const IPD = () => {
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Dose</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Frequency</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Duration</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Quantity</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Instructions</th>
                       </tr>
                     </thead>
@@ -1286,9 +1313,11 @@ const IPD = () => {
                         <tr key={i}>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.name}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.dose || "—"}</td>
-                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency ? `${frequencyLabel(m.frequency)} (${m.frequency})` : "—"}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.duration || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.quantity || "—"}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.instructions || "—"}</td>
+
                         </tr>
                       ))}
                     </tbody>

@@ -5,17 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X } from "lucide-react";
 import { istDisplayDate } from "@/lib/datetime";
+import { toast } from "sonner";
+import type { Medicine } from "@/modules/pharmacy/types";
 
 export interface DischargeMedicine {
+  medicineId?: string | null;
   name: string;
   dose: string;
   frequency: string;
   duration: string;
+  quantity: number;
+  unit?: string;
   instructions: string;
 }
 
@@ -43,7 +49,34 @@ export const EMPTY_DISCHARGE_FORM: DischargeFormValue = {
 
 export const CONDITION_OPTIONS = ["Stable", "Improved", "Referred", "Against Medical Advice (AMA)", "Other"];
 
-const FREQUENCIES = ["OD", "BD", "TDS", "QID", "HS", "SOS", "STAT"];
+/** Plain-language frequency is primary; the abbreviation is shown as secondary text. */
+export const FREQUENCY_OPTIONS: { code: string; label: string; perDay: number }[] = [
+  { code: "OD", label: "Once daily", perDay: 1 },
+  { code: "BD", label: "Twice daily", perDay: 2 },
+  { code: "TDS", label: "Three times daily", perDay: 3 },
+  { code: "QID", label: "Four times daily", perDay: 4 },
+  { code: "HS", label: "At bedtime", perDay: 1 },
+  { code: "SOS", label: "When required", perDay: 0 },
+  { code: "STAT", label: "Immediately", perDay: 0 },
+];
+
+export const frequencyLabel = (code: string) => FREQUENCY_OPTIONS.find((f) => f.code === code)?.label || code;
+
+const QUICK_QTY = [5, 10, 15, 20, 30];
+
+/** Dose × doses-per-day × days, e.g. 1 tablet × once daily × 5 days = 5. */
+function suggestQuantity(dose: string, frequency: string, duration: string): number {
+  const perDay = FREQUENCY_OPTIONS.find((f) => f.code === frequency)?.perDay ?? 1;
+  const days = parseInt(String(duration || "").replace(/[^0-9]/g, ""), 10);
+  const doseUnits = parseFloat(String(dose || "").replace(/[^0-9.]/g, "")) || 1;
+  if (!perDay || !days || Number.isNaN(days)) return 0;
+  return Math.max(1, Math.min(Math.ceil(doseUnits * perDay * days), 500));
+}
+
+const emptyMed = (): DischargeMedicine => ({
+  medicineId: null, name: "", dose: "1 tablet", frequency: "OD", duration: "5 days", quantity: 5, unit: "", instructions: "",
+});
+
 
 interface PatientInfo {
   patientName: string;
@@ -75,12 +108,18 @@ const Info = ({ label, value }: { label: string; value: string }) => (
 export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
-  const [med, setMed] = useState<DischargeMedicine>({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+  const [med, setMed] = useState<DischargeMedicine>(emptyMed());
+  const [qtyTouched, setQtyTouched] = useState(false);
+  const [editIndex, setEditIndex] = useState<number | null>(null);
+  const [reviewed, setReviewed] = useState(false);
 
   useEffect(() => {
     if (open) {
       setForm({ ...EMPTY_DISCHARGE_FORM, ...(initial || {}) });
-      setMed({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+      setMed(emptyMed());
+      setQtyTouched(false);
+      setEditIndex(null);
+      setReviewed(false);
       setConfirm(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,15 +128,67 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const set = <K extends keyof DischargeFormValue>(k: K, v: DischargeFormValue[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const conditionValid = !!form.conditionAtDischarge && (form.conditionAtDischarge !== "Other" || !!form.conditionOther.trim());
-  const canDischarge = conditionValid && !!form.finalDiagnosis.trim();
+  const medsOk = form.medicines.length === 0 || reviewed;
+  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk;
 
   const today = useMemo(() => istDisplayDate(), []);
 
-  const addMedicine = () => {
-    if (!med.name.trim()) return;
-    setForm((f) => ({ ...f, medicines: [...f.medicines, { ...med, name: med.name.trim() }] }));
-    setMed({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+  /** Keep the suggested quantity in sync until the user overrides it manually. */
+  const updateMed = (patch: Partial<DischargeMedicine>) => {
+    setMed((m) => {
+      const next = { ...m, ...patch };
+      if (!qtyTouched && (patch.dose !== undefined || patch.frequency !== undefined || patch.duration !== undefined)) {
+        const s = suggestQuantity(next.dose, next.frequency, next.duration);
+        if (s) next.quantity = s;
+      }
+      return next;
+    });
   };
+
+  const pickMedicine = (m: Medicine) => {
+    updateMed({
+      medicineId: m.id,
+      name: m.strength ? `${m.name} ${m.strength}` : m.name,
+      unit: m.unit || "",
+    });
+  };
+
+  const isDuplicate = (candidate: DischargeMedicine, ignoreIndex: number | null) =>
+    form.medicines.some((x, i) =>
+      i !== ignoreIndex &&
+      ((candidate.medicineId && x.medicineId === candidate.medicineId) ||
+        x.name.trim().toLowerCase() === candidate.name.trim().toLowerCase()));
+
+  const addMedicine = () => {
+    const name = med.name.trim();
+    if (!name) { toast.error("Select a medicine from the pharmacy list"); return; }
+    if (!med.quantity || med.quantity <= 0) { toast.error("Enter a quantity"); return; }
+    if (isDuplicate(med, editIndex)) { toast.error("This medicine is already added"); return; }
+    setForm((f) => {
+      const meds = [...f.medicines];
+      const entry = { ...med, name };
+      if (editIndex !== null) meds[editIndex] = entry; else meds.push(entry);
+      return { ...f, medicines: meds };
+    });
+    setMed(emptyMed());
+    setQtyTouched(false);
+    setEditIndex(null);
+    setReviewed(false);
+  };
+
+  const editMedicine = (i: number) => {
+    setMed({ ...emptyMed(), ...form.medicines[i] });
+    setEditIndex(i);
+    setQtyTouched(true);
+    setReviewed(false);
+  };
+
+  const removeMedicine = (i: number) => {
+    setForm((f) => ({ ...f, medicines: f.medicines.filter((_, x) => x !== i) }));
+    if (editIndex === i) { setEditIndex(null); setMed(emptyMed()); setQtyTouched(false); }
+    setReviewed(false);
+  };
+
 
   if (!patient) return null;
 
@@ -157,57 +248,145 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
             {/* 5. Discharge medicines */}
             <div className="rounded-lg border border-border p-3 space-y-3">
-              <p className="text-sm font-semibold flex items-center gap-2"><Pill className="h-4 w-4 text-primary" /> Discharge Medicines</p>
+              <p className="text-sm font-semibold flex items-center gap-2">
+                <Pill className="h-4 w-4 text-primary" /> Discharge Medicines
+                {form.medicines.length > 0 && <Badge variant="secondary">{form.medicines.length}</Badge>}
+              </p>
 
-              {form.medicines.length > 0 && (
-                <div className="space-y-1.5">
-                  {form.medicines.map((m, i) => (
-                    <div key={i} className="flex items-start gap-2 p-2 rounded border border-border bg-muted/20 text-sm">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground">{m.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {[m.dose, m.frequency, m.duration].filter(Boolean).join(" • ") || "—"}
-                          {m.instructions ? ` • ${m.instructions}` : ""}
-                        </p>
-                      </div>
-                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => set("medicines", form.medicines.filter((_, x) => x !== i))}>
-                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
+              {/* Add / edit medicine */}
               <div className="grid sm:grid-cols-12 gap-2 items-end">
-                <div className="sm:col-span-4">
-                  <Label className="text-xs">Medicine</Label>
-                  <RxMedicineInput value={med.name} onChange={(name) => setMed((m) => ({ ...m, name }))} placeholder="Search medicine…" />
+                <div className="sm:col-span-5">
+                  <Label className="text-xs">Medicine (from pharmacy)</Label>
+                  <RxMedicineInput
+                    value={med.name}
+                    onChange={(name) => updateMed({ name, medicineId: name ? med.medicineId : null })}
+                    onPick={pickMedicine}
+                    placeholder="Search medicine…"
+                  />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-3">
                   <Label className="text-xs">Dose</Label>
-                  <Input value={med.dose} onChange={(e) => setMed((m) => ({ ...m, dose: e.target.value }))} placeholder="1 tab" />
+                  <Input value={med.dose} onChange={(e) => updateMed({ dose: e.target.value })} placeholder="1 tablet" />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-4">
                   <Label className="text-xs">Frequency</Label>
-                  <Select value={med.frequency} onValueChange={(v) => setMed((m) => ({ ...m, frequency: v }))}>
-                    <SelectTrigger><SelectValue placeholder="BD" /></SelectTrigger>
-                    <SelectContent>{FREQUENCIES.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
+                  <Select value={med.frequency} onValueChange={(v) => updateMed({ frequency: v })}>
+                    <SelectTrigger><SelectValue placeholder="Once daily" /></SelectTrigger>
+                    <SelectContent>
+                      {FREQUENCY_OPTIONS.map((f) => (
+                        <SelectItem key={f.code} value={f.code}>
+                          {f.label} <span className="text-xs text-muted-foreground">({f.code})</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
                   </Select>
                 </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-3">
                   <Label className="text-xs">Duration</Label>
-                  <Input value={med.duration} onChange={(e) => setMed((m) => ({ ...m, duration: e.target.value }))} placeholder="5 days" />
+                  <Input value={med.duration} onChange={(e) => updateMed({ duration: e.target.value })} placeholder="5 days" />
                 </div>
-                <div className="sm:col-span-2">
-                  <Button className="w-full" variant="secondary" onClick={addMedicine} disabled={!med.name.trim()}>
-                    <Plus className="h-4 w-4 mr-1" /> Add
+                <div className="sm:col-span-3">
+                  <Label className="text-xs">Quantity {med.unit ? <span className="text-muted-foreground">({med.unit})</span> : null}</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={med.quantity || ""}
+                    onChange={(e) => { setQtyTouched(true); setMed((m) => ({ ...m, quantity: Number(e.target.value) || 0 })); }}
+                    placeholder="Qty"
+                  />
+                </div>
+                <div className="sm:col-span-6 flex flex-wrap gap-1.5">
+                  {QUICK_QTY.map((q) => (
+                    <Button
+                      key={q}
+                      type="button"
+                      size="sm"
+                      variant={med.quantity === q ? "default" : "outline"}
+                      className="h-8 px-3"
+                      onClick={() => { setQtyTouched(true); setMed((m) => ({ ...m, quantity: q })); }}
+                    >
+                      {q}
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-3"
+                    onClick={() => { setQtyTouched(false); const s = suggestQuantity(med.dose, med.frequency, med.duration); if (s) setMed((m) => ({ ...m, quantity: s })); }}
+                  >
+                    Suggested
                   </Button>
                 </div>
-                <div className="sm:col-span-12">
+                <div className="sm:col-span-9">
                   <Input value={med.instructions} onChange={(e) => setMed((m) => ({ ...m, instructions: e.target.value }))} placeholder="Instructions (after food, at bedtime…)" />
                 </div>
+                <div className="sm:col-span-3 flex gap-2">
+                  <Button className="flex-1" variant="secondary" onClick={addMedicine} disabled={!med.name.trim()}>
+                    {editIndex !== null ? <><Check className="h-4 w-4 mr-1" /> Update</> : <><Plus className="h-4 w-4 mr-1" /> Add Medicine</>}
+                  </Button>
+                  {editIndex !== null && (
+                    <Button variant="ghost" size="icon" onClick={() => { setEditIndex(null); setMed(emptyMed()); setQtyTouched(false); }}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
+
+              {/* Review medicines */}
+              {form.medicines.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Review Medicines</p>
+                  <div className="overflow-x-auto rounded border border-border">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/40 text-xs text-muted-foreground">
+                        <tr>
+                          <th className="text-left p-2">Medicine</th>
+                          <th className="text-left p-2">Dose</th>
+                          <th className="text-left p-2">Frequency</th>
+                          <th className="text-left p-2">Duration</th>
+                          <th className="text-left p-2">Qty</th>
+                          <th className="text-left p-2">Instructions</th>
+                          <th className="p-2" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {form.medicines.map((m, i) => (
+                          <tr key={i} className="border-t border-border">
+                            <td className="p-2 font-medium text-foreground">{m.name}</td>
+                            <td className="p-2">{m.dose || "—"}</td>
+                            <td className="p-2">
+                              {frequencyLabel(m.frequency)}
+                              {m.frequency && <span className="block text-[10px] text-muted-foreground">{m.frequency}</span>}
+                            </td>
+                            <td className="p-2">{m.duration || "—"}</td>
+                            <td className="p-2">{m.quantity || "—"}</td>
+                            <td className="p-2 text-muted-foreground">{m.instructions || "—"}</td>
+                            <td className="p-2 whitespace-nowrap">
+                              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => editMedicine(i)}>
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => removeMedicine(i)}>
+                                <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm cursor-pointer">
+                    <Checkbox checked={reviewed} onCheckedChange={(v) => setReviewed(!!v)} />
+                    <span>Medicines Reviewed — confirm discharge medicines</span>
+                  </label>
+                  <p className="text-[11px] text-muted-foreground">
+                    On discharge these medicines are sent to Pharmacy as an order. Stock is deducted only when Pharmacy dispenses.
+                  </p>
+                </div>
+              )}
             </div>
+
+
 
             {/* 6. Follow-up */}
             <div className="grid sm:grid-cols-2 gap-3">
@@ -236,8 +415,13 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             </div>
           </DialogFooter>
           {!canDischarge && (
-            <p className="text-xs text-muted-foreground -mt-2">Condition at discharge and final diagnosis are required to discharge.</p>
+            <p className="text-xs text-muted-foreground -mt-2">
+              {!conditionValid || !form.finalDiagnosis.trim()
+                ? "Condition at discharge and final diagnosis are required to discharge."
+                : "Tick “Medicines Reviewed” to confirm the discharge medicines."}
+            </p>
           )}
+
         </DialogContent>
       </Dialog>
 
