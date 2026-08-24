@@ -301,43 +301,61 @@ export type Database = {
       bed_transfers: {
         Row: {
           admission_id: string
+          charge_per_day: number | null
           created_at: string
           from_bed: string
+          from_bed_id: string | null
           from_ward: string
+          from_ward_id: string | null
           hospital_id: string
           id: string
+          notes: string | null
           patient_name: string
           reason: string | null
           to_bed: string
+          to_bed_id: string | null
           to_ward: string
+          to_ward_id: string | null
           transfer_date: string
           transferred_by: string | null
         }
         Insert: {
           admission_id: string
+          charge_per_day?: number | null
           created_at?: string
           from_bed: string
+          from_bed_id?: string | null
           from_ward: string
+          from_ward_id?: string | null
           hospital_id: string
           id?: string
+          notes?: string | null
           patient_name: string
           reason?: string | null
           to_bed: string
+          to_bed_id?: string | null
           to_ward: string
+          to_ward_id?: string | null
           transfer_date?: string
           transferred_by?: string | null
         }
         Update: {
           admission_id?: string
+          charge_per_day?: number | null
           created_at?: string
           from_bed?: string
+          from_bed_id?: string | null
           from_ward?: string
+          from_ward_id?: string | null
           hospital_id?: string
           id?: string
+          notes?: string | null
           patient_name?: string
           reason?: string | null
           to_bed?: string
+          to_bed_id?: string | null
           to_ward?: string
+          to_ward_id?: string | null
           transfer_date?: string
           transferred_by?: string | null
         }
@@ -5875,6 +5893,15 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      transfer_ipd_bed: {
+        Args: {
+          _admission_id: string
+          _notes?: string
+          _reason?: string
+          _to_bed_id: string
+        }
+        Returns: Json
+      }
       upsert_prescription_order: {
         Args: { _appointment_id: string; _diagnosis?: string; _items: Json }
         Returns: Json

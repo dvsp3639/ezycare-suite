@@ -205,6 +205,20 @@ export const ipdService = {
     return snakeToCamel(data || []) as BedTransfer[];
   },
 
+  /** Atomic bed transfer: frees old bed, occupies new bed, updates admission, logs history. */
+  async transferBed(params: { admissionId: string; toBedId: string; reason?: string; notes?: string }) {
+    const { data, error } = await supabase.rpc("transfer_ipd_bed" as any, {
+      _admission_id: params.admissionId,
+      _to_bed_id: params.toBedId,
+      _reason: params.reason || null,
+      _notes: params.notes || null,
+    });
+    if (error) throw error;
+    const res = data as any;
+    if (!res?.success) throw new Error(res?.error || "Transfer failed");
+    return res as { ward_id: string; ward_name: string; bed_id: string; bed_number: string; charge_per_day: number };
+  },
+
   async createBedTransfer(transfer: Partial<BedTransfer>): Promise<BedTransfer> {
     const { data, error } = await supabase.from("bed_transfers").insert(camelToSnake(transfer) as any).select().single();
     if (error) throw error;

@@ -139,7 +139,7 @@ const IPD = () => {
       setMedicineEntries(me.map((m: any) => ({ id: m.id, admissionId: m.admissionId, date: m.entryDate, medicineName: m.medicineName, dosage: m.dosage, frequency: m.frequency, quantity: m.quantity, unitPrice: m.unitPrice, total: m.total })));
       setSurgicalEntries(se.map((s: any) => ({ id: s.id, admissionId: s.admissionId, date: s.entryDate, procedureName: s.procedureName, surgeon: s.surgeon, notes: s.notes, cost: s.cost })));
       setDiagnosticEntries(de.map((d: any) => ({ id: d.id, admissionId: d.admissionId, date: d.entryDate, testName: d.testName, cost: d.cost, result: d.result })));
-      setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy })));
+      setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy, notes: t.notes } as any)));
       if (ds) {
         const d = ds as any;
         setDischargeSummaries((prev) => {
@@ -185,7 +185,8 @@ const IPD = () => {
 
   const [addendumParent, setAddendumParent] = useState<NurseNoteRow | null>(null);
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
-  const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "" });
+  const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "", notes: "" });
+  const [transferring, setTransferring] = useState(false);
   const [dischargeForm, setDischargeForm] = useState({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
   const [allocateForm, setAllocateForm] = useState({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
 
@@ -489,27 +490,33 @@ const IPD = () => {
     const destWard = wards.find((w) => w.id === destBed?.wardId);
     if (!destBed || !destWard) return;
 
+    const oldBedId = selectedAdmission.bedId;
+    setTransferring(true);
     try {
-      await ipdService.createBedTransfer({
-        admission_id: selectedAdmission.id, patient_name: selectedAdmission.patientName,
-        from_ward: selectedAdmission.wardName, from_bed: selectedAdmission.bedNumber,
-        to_ward: destWard.name, to_bed: destBed.bedNumber, reason: transferForm.reason,
-        transferred_by: "Current User",
-      } as any);
-      await ipdService.updateBed(selectedAdmission.bedId, { status: "Available", patient_id: null, admission_id: null } as any);
-      await ipdService.updateBed(destBed.id, { status: "Occupied", patient_id: selectedAdmission.patientId, admission_id: selectedAdmission.id } as any);
-      await ipdService.updateAdmission(selectedAdmission.id, { ward_id: destWard.id, ward_name: destWard.name, bed_id: destBed.id, bed_number: destBed.bedNumber } as any);
+      const res = await ipdService.transferBed({
+        admissionId: selectedAdmission.id,
+        toBedId: destBed.id,
+        reason: transferForm.reason,
+        notes: transferForm.notes,
+      });
       setBeds((prev) => prev.map((b) => {
-        if (b.id === selectedAdmission.bedId) return { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined };
+        if (b.id === oldBedId) return { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined };
         if (b.id === destBed.id) return { ...b, status: "Occupied" as BedStatus, patientId: selectedAdmission.patientId, patientName: selectedAdmission.patientName, admissionId: selectedAdmission.id };
         return b;
       }));
-      setAdmissions((prev) => prev.map((a) => a.id === selectedAdmission.id ? { ...a, wardId: destWard.id, wardName: destWard.name, bedId: destBed.id, bedNumber: destBed.bedNumber } : a));
-      setSelectedAdmission((prev) => prev ? { ...prev, wardId: destWard.id, wardName: destWard.name, bedId: destBed.id, bedNumber: destBed.bedNumber } : null);
-      toast.success(`Patient transferred to ${destWard.name} - ${destBed.bedNumber}`);
-    } catch (err: any) { toast.error(err.message || "Transfer failed"); }
-    setShowBedTransferDialog(false);
-    setTransferForm({ toWard: "", toBed: "", reason: "" });
+      const patch = { wardId: res.ward_id, wardName: res.ward_name, bedId: res.bed_id, bedNumber: res.bed_number };
+      setAdmissions((prev) => prev.map((a) => a.id === selectedAdmission.id ? { ...a, ...patch } : a));
+      setSelectedAdmission((prev) => prev ? { ...prev, ...patch } : null);
+      const bt = await ipdService.getBedTransfers(selectedAdmission.id);
+      setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy, notes: t.notes } as any)));
+      toast.success("Patient transferred successfully.");
+      setShowBedTransferDialog(false);
+      setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" });
+    } catch (err: any) {
+      toast.error(err.message || "Transfer failed");
+    } finally {
+      setTransferring(false);
+    }
   };
 
   const handleDischarge = async () => {
@@ -635,9 +642,14 @@ const IPD = () => {
                     <TableCell className="text-xs text-muted-foreground">{adm.admissionDate}</TableCell>
                     <TableCell><Badge variant="outline" className={cn("text-xs", admissionStatusColors[adm.status])}>{adm.status}</Badge></TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setActiveTab("daily-entries"); }}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setActiveTab("daily-entries"); }} title="View">
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
+                      {adm.status !== "Discharged" && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="Transfer Bed" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" }); setShowBedTransferDialog(true); }}>
+                          <ArrowLeftRight className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -724,12 +736,12 @@ const IPD = () => {
                   <CardContent className="pt-4">
                     <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
                       {wardBeds.map((bed) => (
+                        <div key={bed.id} className="relative">
                         <button
-                          key={bed.id}
                           onClick={() => handleBedClick(bed)}
                           disabled={bed.status === "Under Maintenance"}
                           className={cn(
-                            "relative group rounded-xl border-2 p-2.5 text-center transition-all duration-200",
+                            "relative group w-full rounded-xl border-2 p-2.5 text-center transition-all duration-200",
                             "focus:outline-none focus:ring-2 focus:ring-primary/50",
                             bedStatusColors[bed.status],
                             bed.status === "Available" && "hover:scale-110 hover:shadow-lg hover:shadow-success/20 cursor-pointer hover:border-success",
@@ -749,6 +761,24 @@ const IPD = () => {
                             </div>
                           )}
                         </button>
+                        {bed.status === "Occupied" && bed.admissionId && (
+                          <button
+                            type="button"
+                            title="Transfer this patient"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const adm = admissions.find((a) => a.id === bed.admissionId);
+                              if (!adm) { toast.error("Admission not found for this bed"); return; }
+                              setSelectedAdmission(adm);
+                              setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" });
+                              setShowBedTransferDialog(true);
+                            }}
+                            className="absolute -top-1.5 -right-1.5 rounded-full bg-card border border-border shadow p-1 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+                          >
+                            <ArrowLeftRight className="h-3 w-3" />
+                          </button>
+                        )}
+                        </div>
                       ))}
                     </div>
                   </CardContent>
@@ -920,24 +950,38 @@ const IPD = () => {
               )}
 
 
-              {/* Bed Transfer History */}
-              {admTransfers.length > 0 && (
-                <Card className="border border-border">
-                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-info" /> Bed Transfer History</CardTitle></CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      {admTransfers.map((t) => (
-                        <div key={t.id} className="flex items-center gap-3 p-2 rounded-lg bg-muted/30 border border-border text-sm">
+              {/* Bed History */}
+              <Card className="border border-border">
+                <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-info" /> Bed History</CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setShowBedTransferDialog(true)}><ArrowLeftRight className="h-3.5 w-3.5 mr-1" /> Transfer Bed</Button>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-success/5 border border-success/20 text-sm">
+                    <Badge variant="outline" className="text-xs bg-success/10 text-success">Current</Badge>
+                    <span className="font-medium">{selectedAdmission.wardName} → Bed {selectedAdmission.bedNumber}</span>
+                  </div>
+                  {admTransfers.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No bed transfers for this admission.</p>
+                  ) : (
+                    admTransfers.map((t: any) => (
+                      <div key={t.id} className="p-2 rounded-lg bg-muted/30 border border-border text-sm">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <Badge variant="outline" className="text-xs">{t.fromWard} / {t.fromBed}</Badge>
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
                           <Badge variant="outline" className="text-xs bg-primary/10 text-primary">{t.toWard} / {t.toBed}</Badge>
-                          <span className="text-xs text-muted-foreground ml-auto">{t.transferDate} • {t.transferredBy}</span>
+                          <span className="text-xs text-muted-foreground ml-auto">{istDisplayDateTime(t.transferDate)} • {t.transferredBy}</span>
                         </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                        {(t.reason || t.notes) && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {t.reason ? `Reason: ${t.reason}` : ""}{t.reason && t.notes ? " • " : ""}{t.notes || ""}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
             </div>
           )}
         </TabsContent>
@@ -1404,20 +1448,64 @@ const IPD = () => {
 
 
       {/* Bed Transfer Dialog */}
-      <Dialog open={showBedTransferDialog} onOpenChange={setShowBedTransferDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Transfer Bed</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Current: {selectedAdmission?.wardName} / {selectedAdmission?.bedNumber}</p>
-            <div><Label>Destination Bed</Label>
-              <Select value={transferForm.toBed} onValueChange={(v) => setTransferForm({ ...transferForm, toBed: v })}>
-                <SelectTrigger><SelectValue placeholder="Select bed" /></SelectTrigger>
-                <SelectContent>{availableBedsForTransfer.map((b) => <SelectItem key={b.id} value={b.id}>{b.wardName} / {b.bedNumber}</SelectItem>)}</SelectContent>
-              </Select>
+      <Dialog open={showBedTransferDialog} onOpenChange={(o) => { setShowBedTransferDialog(o); if (!o) setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" }); }}>
+        <DialogContent className="max-w-lg max-h-[88vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-primary" /> Transfer Patient</DialogTitle></DialogHeader>
+          {selectedAdmission && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Patient</span><span className="font-medium">{selectedAdmission.patientName}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">IPD / Reg No.</span><span className="font-medium">{selectedAdmission.registrationNumber}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Current Ward</span><span className="font-medium">{selectedAdmission.wardName}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Current Bed</span><span className="font-medium">{selectedAdmission.bedNumber}</span></div>
+              </div>
+
+              <div><Label>Transfer To Ward *</Label>
+                <Select value={transferForm.toWard} onValueChange={(v) => setTransferForm({ ...transferForm, toWard: v, toBed: "" })}>
+                  <SelectTrigger><SelectValue placeholder="Select ward" /></SelectTrigger>
+                  <SelectContent>
+                    {wards.map((w) => {
+                      const free = availableBedsForTransfer.filter((b) => b.wardId === w.id).length;
+                      return <SelectItem key={w.id} value={w.id} disabled={free === 0}>{w.name} — {free} available • ₹{w.chargePerDay}/day</SelectItem>;
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div><Label>Available Bed *</Label>
+                <Select value={transferForm.toBed} onValueChange={(v) => setTransferForm({ ...transferForm, toBed: v })} disabled={!transferForm.toWard}>
+                  <SelectTrigger><SelectValue placeholder={transferForm.toWard ? "Select available bed" : "Select a ward first"} /></SelectTrigger>
+                  <SelectContent>
+                    {availableBedsForTransfer.filter((b) => b.wardId === transferForm.toWard).map((b) => (
+                      <SelectItem key={b.id} value={b.id}>{b.bedNumber}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {transferForm.toBed && (() => {
+                const nb = beds.find((b) => b.id === transferForm.toBed);
+                const nw = wards.find((w) => w.id === nb?.wardId);
+                return (
+                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 flex items-center gap-2 text-sm flex-wrap">
+                    <Badge variant="outline" className="text-xs">{selectedAdmission.wardName} / {selectedAdmission.bedNumber}</Badge>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    <Badge variant="outline" className="text-xs bg-primary/10 text-primary">{nw?.name} / {nb?.bedNumber}</Badge>
+                    <span className="text-xs text-muted-foreground ml-auto">New rate ₹{nw?.chargePerDay || 0}/day from transfer time</span>
+                  </div>
+                );
+              })()}
+
+              <div><Label>Transfer Reason (optional)</Label><Input value={transferForm.reason} onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })} placeholder="e.g. Shifted to ICU" /></div>
+              <div><Label>Notes (optional)</Label><Textarea value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} rows={2} /></div>
             </div>
-            <div><Label>Reason</Label><Textarea value={transferForm.reason} onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })} placeholder="Reason for transfer" rows={2} /></div>
-          </div>
-          <DialogFooter><Button onClick={handleBedTransfer}>Transfer</Button></DialogFooter>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBedTransferDialog(false)}>Cancel</Button>
+            <Button onClick={handleBedTransfer} disabled={!transferForm.toBed || transferring}>
+              {transferring ? "Transferring…" : "Confirm Transfer"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
