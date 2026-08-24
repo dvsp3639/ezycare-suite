@@ -112,6 +112,16 @@ const statusStyles: Record<string, string> = {
   DUE: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
+const ReviewRow = ({ ok, label, detail }: { ok: boolean; label: string; detail: string }) => (
+  <div className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
+    <span className="flex items-center gap-2">
+      {ok ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+      {label}
+    </span>
+    <span className="text-xs text-muted-foreground text-right">{detail}</span>
+  </div>
+);
+
 const Info = ({ label, value }: { label: string; value: string }) => (
   <div>
     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
