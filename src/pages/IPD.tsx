@@ -1061,15 +1061,15 @@ const IPD = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dischargeSummaries.map((ds) => {
+                {dischargeSummaries.filter((d: any) => d.status !== "Draft").map((ds) => {
                   const adm = admissions.find((a) => a.id === ds.admissionId);
                   return (
                     <TableRow key={ds.id}>
                       <TableCell className="font-medium">{adm?.patientName}</TableCell>
                       <TableCell className="text-sm">{ds.finalDiagnosis}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate}</TableCell>
-                      <TableCell className="text-sm font-medium">₹{ds.totalBill.toLocaleString()}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate ? istDisplayDate(ds.dischargeDate) : "—"}</TableCell>
+                      <TableCell className="text-sm font-medium">₹{Number(ds.totalBill || 0).toLocaleString()}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
                       </TableCell>
@@ -1086,8 +1086,9 @@ const IPD = () => {
                     </TableRow>
                   );
                 })}
-                {dischargeSummaries.length === 0 && (
+                {dischargeSummaries.filter((d: any) => d.status !== "Draft").length === 0 && (
                   <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No discharge summaries</TableCell></TableRow>
+
                 )}
               </TableBody>
             </Table>
