@@ -344,7 +344,7 @@ const IPD = () => {
     try {
       const created = await ipdService.createAdmission({
         patient_id: patient.id, patient_name: patient.name,
-        registration_number: patient.registrationNumber, age: patient.dob ? new Date().getFullYear() - new Date(patient.dob).getFullYear() : null,
+        registration_number: patient.registrationNumber, age: patient.age ?? null,
         gender: patient.gender, contact_number: patient.mobile, referred_by: allocateForm.referredBy,
         admitting_doctor: allocateForm.admittingDoctor, department: allocateForm.department || "General Medicine",
         diagnosis: allocateForm.diagnosis || "", ward_id: ward.id, ward_name: ward.name,
@@ -394,7 +394,7 @@ const IPD = () => {
     try {
       const created = await ipdService.createAdmission({
         patient_id: patient.id, patient_name: patient.name,
-        registration_number: patient.registrationNumber, age: patient.dob ? new Date().getFullYear() - new Date(patient.dob).getFullYear() : null,
+        registration_number: patient.registrationNumber, age: patient.age ?? null,
         gender: patient.gender, contact_number: patient.mobile, referred_by: admitForm.referredBy || "",
         admitting_doctor: admitForm.admittingDoctor, department: admitForm.department || "General Medicine",
         diagnosis: admitForm.diagnosis || "", ward_id: ward.id, ward_name: ward.name,
