@@ -240,6 +240,8 @@ const ClinicManagement = () => {
   const [newLabCategory, setNewLabCategory] = useState<LabCategory>("Blood");
   const [selectedLabTests, setSelectedLabTests] = useState<string[]>([]);
   const [labSearch, setLabSearch] = useState("");
+  const [labCatFilter, setLabCatFilter] = useState<string>("All");
+
   const [newLabClinicalNotes, setNewLabClinicalNotes] = useState("");
 
   // Vitals dialog (separate for nurse entry from queue)
