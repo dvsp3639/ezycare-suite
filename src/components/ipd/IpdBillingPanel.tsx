@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,7 @@ import {
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   IndianRupee, Plus, RefreshCw, Printer, Download, Lock, Trash2, Percent,
-  ShieldCheck, History, Wallet, X,
+  ShieldCheck, History, Wallet, X, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
@@ -24,7 +24,7 @@ import { buildIpdBillHtml, downloadIpdBillPdf, type IpdBillDoc } from "@/lib/ipd
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
   ipdBillingService, collectSourceCharges, BILL_CATEGORIES, IPD_PAYMENT_MODES,
-  MODES_NEEDING_REF, type IpdBillBundle, type IpdBillItem,
+  MODES_NEEDING_REF, CHARGE_SOURCES, type ChargeSource, type IpdBillBundle, type IpdBillItem,
 } from "@/modules/ipd/billing";
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -380,6 +380,11 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                     </Button>
                   ) : null}
                 </div>
+                {settledAtSource.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {settledAtSource.length} amount(s) were already collected at the source counter (Pharmacy / Diagnostics / OPD / Day Care) and are adjusted below — the patient is not charged twice.
+                  </p>
+                )}
                 {payments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No advance or payment recorded yet.</p>
                 ) : (
