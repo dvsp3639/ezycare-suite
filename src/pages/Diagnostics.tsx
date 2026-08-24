@@ -77,6 +77,8 @@ interface DisplayLabOrder {
   patientSource?: string;
   sampleId?: string;
   sampleType?: string;
+  testType?: "single" | "panel";
+  parameterCount?: number | null;
   reportId?: string;
   collectedBy?: string;
   sampleCollectedAt?: string | null;
@@ -111,6 +113,8 @@ function mapDbOrder(o: any): DisplayLabOrder {
     patientSource: o.patientSource || "OPD",
     sampleId: o.sampleId || "",
     sampleType: o.sampleType || "",
+    testType: o.testType === "panel" ? "panel" : "single",
+    parameterCount: o.parameterCount ?? null,
     reportId: o.reportId || "",
     collectedBy: o.collectedBy || "",
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
@@ -191,8 +195,8 @@ const Diagnostics = () => {
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [showDayCare, setShowDayCare] = useState(false);
   const [editTest, setEditTest] = useState<LabTestCatalogItem | null>(null);
-  const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "" });
-  const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
+  const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "", testType: "single" as "single" | "panel", sampleType: "", tatHours: "", description: "" });
+  const [testParams, setTestParams] = useState<{ name: string; unit: string; resultType: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
 
   const pendingOrders = useMemo(() =>
     allLabOrders.filter((o) => o.status !== "Completed" && o.status !== "Cancelled"), [allLabOrders]
@@ -386,6 +390,7 @@ const Diagnostics = () => {
         // Auto-generate a PDF report from the entered parameter values
         const pdfBlob = await generateLabReportPdfAsync({
           testName: resultOrder.testName,
+          testType: resultOrder.testType,
           category: resultOrder.category,
           hospital: hospitalProfile,
           config: { ...loadLabReportConfig(), ...(hospitalProfile?.reportConfig || {}) },
@@ -528,50 +533,84 @@ const Diagnostics = () => {
     return matchCat && matchSearch;
   });
 
+  const emptyParam = () => ({ name: "", unit: "", resultType: "numeric", ranges: [{ normalRange: "", sex: "any", minAge: null as number | null, maxAge: null as string | null }] });
+
   const openAddTest = () => {
-    setTestForm({ name: "", category: "Blood", price: "" });
-    setTestParams([{ name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]);
+    setTestForm({ name: "", category: "Blood", price: "", testType: "single", sampleType: "", tatHours: "", description: "" });
+    setTestParams([emptyParam()]);
     setEditTest(null);
     setShowAddTest(true);
   };
 
   const openEditTest = (test: LabTestCatalogItem) => {
-    setTestForm({ name: test.name, category: test.category, price: String(test.price) });
+    setTestForm({
+      name: test.name,
+      category: test.category,
+      price: String(test.price),
+      testType: (test as any).testType === "panel" ? "panel" : "single",
+      sampleType: (test as any).sampleType || "",
+      tatHours: (test as any).tatHours != null ? String((test as any).tatHours) : "",
+      description: (test as any).description || "",
+    });
     setTestParams(
       (test.parameters || []).length > 0
         ? (test.parameters || []).map((p: any) => ({
-            name: p.name, unit: p.unit || "",
+            name: p.name, unit: p.unit || "", resultType: p.resultType || "numeric",
             ranges: (p.ranges || []).map((r: any) => ({
               normalRange: r.normalRange || r.normal_range || "", sex: r.sex || "any", minAge: r.minAge ?? null, maxAge: r.maxAge ?? null,
             })),
           }))
-        : [{ name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]
+        : [emptyParam()]
     );
     setEditTest(test);
     setShowAddTest(true);
   };
 
-  const addParamRow = () => setTestParams((prev) => [...prev, { name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]);
+  const addParamRow = () => setTestParams((prev) => [...prev, emptyParam()]);
   const removeParamRow = (idx: number) => setTestParams((prev) => prev.filter((_, i) => i !== idx));
   const updateParamRow = (idx: number, field: string, value: string) => {
     setTestParams((prev) => prev.map((p, i) => i === idx ? { ...p, [field]: value } : p));
+  };
+  const moveParamRow = (idx: number, dir: -1 | 1) => {
+    setTestParams((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
   };
 
   const handleSaveTest = () => {
     if (!testForm.name.trim()) { toast.error("Test name is required"); return; }
     if (!testForm.price || Number(testForm.price) <= 0) { toast.error("Valid price is required"); return; }
     const validParams = testParams.filter((p) => p.name.trim());
-    const paramsSave = validParams.map((p) => ({
+    if (testForm.testType === "panel" && validParams.length === 0) {
+      toast.error("A panel/profile needs at least one parameter"); return;
+    }
+    const paramsSave = validParams.map((p, pi) => ({
       name: p.name, unit: p.unit,
+      result_type: (p.resultType || "numeric") as any,
+      display_order: pi,
       ranges: p.ranges.filter((r) => r.normalRange.trim()).map((r) => ({
         normal_range: r.normalRange, sex: r.sex || "any", min_age: r.minAge ?? null, max_age: r.maxAge ?? null,
       })),
     }));
 
+    const base = {
+      name: testForm.name,
+      category: testForm.category as any,
+      price: Number(testForm.price),
+      testType: testForm.testType,
+      sampleType: testForm.sampleType || null,
+      tatHours: testForm.tatHours ? Number(testForm.tatHours) : null,
+      description: testForm.description || null,
+    } as any;
+
     if (editTest) {
       updateTestMutation.mutate({
         id: editTest.id,
-        updates: { name: testForm.name, category: testForm.category as any, price: Number(testForm.price) },
+        updates: base,
         parameters: paramsSave,
       }, {
         onSuccess: () => { toast.success(`Test "${testForm.name}" updated`); setShowAddTest(false); },
@@ -579,7 +618,7 @@ const Diagnostics = () => {
       });
     } else {
       createTestMutation.mutate({
-        item: { name: testForm.name, category: testForm.category as any, price: Number(testForm.price) },
+        item: base,
         parameters: paramsSave,
       }, {
         onSuccess: () => { toast.success(`Test "${testForm.name}" added to catalog`); setShowAddTest(false); },
@@ -909,7 +948,16 @@ const Diagnostics = () => {
                 <TableBody>
                   {filteredCatalog.map((test: any) => (
                     <TableRow key={test.id}>
-                      <TableCell className="font-medium text-foreground">{test.name}</TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        <div className="flex items-center gap-2">
+                          <span>{test.name}</span>
+                          {test.testType === "panel" && (
+                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
+                              Panel · {(test.parameters || []).length}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={cn("text-[10px]", labCategoryColors[test.category])}>{test.category}</Badge>
                       </TableCell>
@@ -1139,6 +1187,11 @@ const Diagnostics = () => {
                   <Badge variant="outline" className="text-xs font-mono">{resultOrder.patientRegNo}</Badge>
                   <Badge variant="outline" className="text-xs font-mono">Sample: {resultOrder.sampleId || "—"}</Badge>
                   <Badge variant="outline" className="text-xs">{resultOrder.patientSource || "OPD"} · {resultOrder.sampleType || "—"}</Badge>
+                  {(resultOrder as any).testType === "panel" && (
+                    <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
+                      Panel{(resultOrder as any).parameterCount ? ` · ${(resultOrder as any).parameterCount} parameters` : ""}
+                    </Badge>
+                  )}
                 </div>
               </DialogHeader>
 
@@ -1357,17 +1410,62 @@ const Diagnostics = () => {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Type *</Label>
+                <Select value={testForm.testType} onValueChange={(v) => setTestForm({ ...testForm, testType: v as "single" | "panel" })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="single">Individual Test</SelectItem>
+                    <SelectItem value="panel">Panel / Profile</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Sample Type</Label>
+                <Input value={testForm.sampleType} onChange={(e) => setTestForm({ ...testForm, sampleType: e.target.value })} placeholder="e.g. EDTA Whole Blood" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">TAT (hours)</Label>
+                <Input type="number" value={testForm.tatHours} onChange={(e) => setTestForm({ ...testForm, tatHours: e.target.value })} placeholder="24" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Description</Label>
+                <Input value={testForm.description} onChange={(e) => setTestForm({ ...testForm, description: e.target.value })} placeholder="Optional note" />
+              </div>
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold">Parameters</Label>
+                <Label className="text-sm font-semibold">
+                  Parameters {testForm.testType === "panel" ? "*" : ""}
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                    {testForm.testType === "panel" ? "(billed as one panel)" : "(optional)"}
+                  </span>
+                </Label>
                 <Button size="sm" variant="outline" onClick={addParamRow}><Plus className="h-3.5 w-3.5 mr-1" /> Add</Button>
               </div>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {testParams.map((p, idx) => (
                   <div key={idx} className="border border-border rounded-md p-2 space-y-2">
                     <div className="flex items-center gap-2">
+                      <div className="flex flex-col">
+                        <button type="button" className="text-muted-foreground hover:text-foreground text-[10px] leading-none" onClick={() => moveParamRow(idx, -1)} disabled={idx === 0}>▲</button>
+                        <button type="button" className="text-muted-foreground hover:text-foreground text-[10px] leading-none" onClick={() => moveParamRow(idx, 1)} disabled={idx === testParams.length - 1}>▼</button>
+                      </div>
                       <Input value={p.name} onChange={(e) => updateParamRow(idx, "name", e.target.value)} placeholder="Parameter name" className="text-sm flex-1" />
                       <Input value={p.unit} onChange={(e) => updateParamRow(idx, "unit", e.target.value)} placeholder="Unit" className="text-sm w-20" />
+                      <select
+                        className="h-9 text-xs border border-input rounded bg-background px-1"
+                        value={p.resultType}
+                        onChange={(e) => updateParamRow(idx, "resultType", e.target.value)}
+                      >
+                        <option value="numeric">Numeric</option>
+                        <option value="text">Text</option>
+                        <option value="positive-negative">Pos/Neg</option>
+                      </select>
                       {testParams.length > 1 && (
                         <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => removeParamRow(idx)}>
                           <Trash2 className="h-3.5 w-3.5 text-destructive" />

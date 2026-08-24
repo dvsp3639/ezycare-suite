@@ -25,6 +25,7 @@ export interface LabReportPdfInput {
   hospital?: Partial<HospitalProfile>;
   config?: Partial<LabReportConfig>;
   testName: string;
+  testType?: "single" | "panel";
   category: string;
   patientName: string;
   patientRegNo: string;
@@ -350,11 +351,19 @@ function buildDoc(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(25, 25, 25);
-  doc.text((input.testName || "").toUpperCase(), M + 10, y + 14, { maxWidth: pageWidth - 2 * M - 150 });
+  const isPanel = (input as any).testType === "panel";
+  const titleText = `${(input.testName || "").toUpperCase()}${isPanel ? "  (PANEL / PROFILE)" : ""}`;
+  doc.text(titleText, M + 10, y + 14, { maxWidth: pageWidth - 2 * M - 150 });
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(90);
-  doc.text(`TAT: ${input.turnaroundTime || config.turnaroundTime}`, pageWidth - M - 8, y + 14, { align: "right" });
+  const tatLabel = `TAT: ${input.turnaroundTime || config.turnaroundTime}`;
+  doc.text(
+    isPanel ? `${input.results.length} parameters   •   ${tatLabel}` : tatLabel,
+    pageWidth - M - 8,
+    y + 14,
+    { align: "right" }
+  );
   doc.setTextColor(0);
   y += 26;
 
