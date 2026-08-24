@@ -210,6 +210,20 @@ const IPD = () => {
   const admTransfers = selectedAdmission ? bedTransfers.filter((t) => t.admissionId === selectedAdmission.id) : [];
   const admDischarge = selectedAdmission ? dischargeSummaries.find((d) => d.admissionId === selectedAdmission.id) : undefined;
 
+  // Lab orders raised from this admission (shared Diagnostics engine).
+  const { data: admLabOrders = [] } = useQuery({
+    queryKey: ["ipd", "lab-orders", selectedAdmission?.id, labToken],
+    queryFn: () => ipdLabService.getAdmissionLabOrders(selectedAdmission!.id),
+    enabled: !!selectedAdmission?.id,
+    refetchInterval: 15000,
+  });
+  const orderedLabNames = useMemo(
+    () => new Set((admLabOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
+    [admLabOrders],
+  );
+
+
+
   // Bill calculation
   const billBreakdown = useMemo(() => {
     if (!selectedAdmission) return null;
