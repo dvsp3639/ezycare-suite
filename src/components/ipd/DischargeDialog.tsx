@@ -108,12 +108,18 @@ const Info = ({ label, value }: { label: string; value: string }) => (
 export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
-  const [med, setMed] = useState<DischargeMedicine>({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+  const [med, setMed] = useState<DischargeMedicine>(emptyMed());
+  const [qtyTouched, setQtyTouched] = useState(false);
+  const [editIndex, setEditIndex] = useState<number | null>(null);
+  const [reviewed, setReviewed] = useState(false);
 
   useEffect(() => {
     if (open) {
       setForm({ ...EMPTY_DISCHARGE_FORM, ...(initial || {}) });
-      setMed({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+      setMed(emptyMed());
+      setQtyTouched(false);
+      setEditIndex(null);
+      setReviewed(false);
       setConfirm(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,15 +128,67 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const set = <K extends keyof DischargeFormValue>(k: K, v: DischargeFormValue[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const conditionValid = !!form.conditionAtDischarge && (form.conditionAtDischarge !== "Other" || !!form.conditionOther.trim());
-  const canDischarge = conditionValid && !!form.finalDiagnosis.trim();
+  const medsOk = form.medicines.length === 0 || reviewed;
+  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk;
 
   const today = useMemo(() => istDisplayDate(), []);
 
-  const addMedicine = () => {
-    if (!med.name.trim()) return;
-    setForm((f) => ({ ...f, medicines: [...f.medicines, { ...med, name: med.name.trim() }] }));
-    setMed({ name: "", dose: "", frequency: "", duration: "", instructions: "" });
+  /** Keep the suggested quantity in sync until the user overrides it manually. */
+  const updateMed = (patch: Partial<DischargeMedicine>) => {
+    setMed((m) => {
+      const next = { ...m, ...patch };
+      if (!qtyTouched && (patch.dose !== undefined || patch.frequency !== undefined || patch.duration !== undefined)) {
+        const s = suggestQuantity(next.dose, next.frequency, next.duration);
+        if (s) next.quantity = s;
+      }
+      return next;
+    });
   };
+
+  const pickMedicine = (m: Medicine) => {
+    updateMed({
+      medicineId: m.id,
+      name: m.strength ? `${m.name} ${m.strength}` : m.name,
+      unit: m.unit || "",
+    });
+  };
+
+  const isDuplicate = (candidate: DischargeMedicine, ignoreIndex: number | null) =>
+    form.medicines.some((x, i) =>
+      i !== ignoreIndex &&
+      ((candidate.medicineId && x.medicineId === candidate.medicineId) ||
+        x.name.trim().toLowerCase() === candidate.name.trim().toLowerCase()));
+
+  const addMedicine = () => {
+    const name = med.name.trim();
+    if (!name) { toast.error("Select a medicine from the pharmacy list"); return; }
+    if (!med.quantity || med.quantity <= 0) { toast.error("Enter a quantity"); return; }
+    if (isDuplicate(med, editIndex)) { toast.error("This medicine is already added"); return; }
+    setForm((f) => {
+      const meds = [...f.medicines];
+      const entry = { ...med, name };
+      if (editIndex !== null) meds[editIndex] = entry; else meds.push(entry);
+      return { ...f, medicines: meds };
+    });
+    setMed(emptyMed());
+    setQtyTouched(false);
+    setEditIndex(null);
+    setReviewed(false);
+  };
+
+  const editMedicine = (i: number) => {
+    setMed({ ...emptyMed(), ...form.medicines[i] });
+    setEditIndex(i);
+    setQtyTouched(true);
+    setReviewed(false);
+  };
+
+  const removeMedicine = (i: number) => {
+    setForm((f) => ({ ...f, medicines: f.medicines.filter((_, x) => x !== i) }));
+    if (editIndex === i) { setEditIndex(null); setMed(emptyMed()); setQtyTouched(false); }
+    setReviewed(false);
+  };
+
 
   if (!patient) return null;
 
