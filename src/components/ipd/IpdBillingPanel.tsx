@@ -87,36 +87,75 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showAudit, setShowAudit] = useState(false);
 
   const key = ["ipd", "bill", admission?.id];
-  const { data, isFetching, refetch } = useQuery<IpdBillBundle>({
+  /**
+   * The bill itself always loads on its own (fast, never blocked by a source
+   * module). Charge collection runs afterwards as a background step so a broken
+   * source can never leave the screen stuck on "collecting charges".
+   */
+  const { data, isLoading, error, refetch } = useQuery<IpdBillBundle>({
     queryKey: key,
     enabled: open && !!admission?.id,
-    queryFn: async () => {
-      const bundle = await ipdBillingService.load(admission!.id);
-      if (!bundle.bill.finalizedAt && bundle.bill.status !== "CANCELLED") {
-        const { charges, settlements } = await collectSourceCharges(
-          {
-            id: admission!.id,
-            patientId: admission!.patientId || undefined,
-            patientName: admission!.patientName,
-            registrationNumber: admission!.registrationNumber,
-            admissionDate: admission!.admissionDate,
-            dischargeDate: admission!.dischargeDate,
-            wardName: admission!.wardName,
-            bedNumber: admission!.bedNumber,
-          },
-          { wardChargePerDay },
-        );
-        const res = await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
-        if (res?.added || res?.settled) return ipdBillingService.load(admission!.id);
-      }
-      return bundle;
-    },
+    retry: 1,
+    queryFn: () => ipdBillingService.load(admission!.id),
   });
+
+  const [syncing, setSyncing] = useState(false);
+  const [sourceErrors, setSourceErrors] = useState<Partial<Record<ChargeSource, string>>>({});
+
+  const collect = useCallback(
+    async (only?: readonly ChargeSource[]) => {
+      if (!admission || !data?.bill) return;
+      if (data.bill.finalizedAt || data.bill.status === "CANCELLED") return;
+      setSyncing(true);
+      try {
+        const { charges, settlements, errors } = await collectSourceCharges(
+          {
+            id: admission.id,
+            patientId: admission.patientId || undefined,
+            patientName: admission.patientName,
+            registrationNumber: admission.registrationNumber,
+            admissionDate: admission.admissionDate,
+            dischargeDate: admission.dischargeDate,
+            wardName: admission.wardName,
+            bedNumber: admission.bedNumber,
+          },
+          { wardChargePerDay, only },
+        );
+        setSourceErrors((prev) => {
+          const next = { ...prev };
+          for (const s of only || CHARGE_SOURCES) delete next[s];
+          return { ...next, ...errors };
+        });
+        if (charges.length || settlements.length) {
+          await ipdBillingService.syncCharges(data.bill.id, charges, settlements);
+          await refetch();
+        }
+      } catch (e: any) {
+        toast.error(e?.message || "Could not refresh charges");
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [admission, data?.bill, wardChargePerDay, refetch],
+  );
+
+  // Auto-collect once per opened admission — no manual Sync needed.
+  const collectedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { collectedFor.current = null; return; }
+    const billId = data?.bill?.id;
+    if (!billId || collectedFor.current === billId) return;
+    collectedFor.current = billId;
+    collect();
+  }, [open, data?.bill?.id, collect]);
 
   const bill = data?.bill;
   const items = useMemo(() => (data?.items || []).filter((i) => !i.cancelledAt), [data]);
   const payments = data?.payments || [];
+  const settledAtSource = payments.filter((p) => p.paymentMode?.startsWith("Collected at"));
   const locked = !!bill?.finalizedAt || bill?.status === "CANCELLED";
+  const failedSources = Object.entries(sourceErrors) as [ChargeSource, string][];
+
 
   const grouped = useMemo(() => {
     const map = new Map<string, IpdBillItem[]>();
