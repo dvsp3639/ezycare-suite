@@ -523,26 +523,80 @@ const IPD = () => {
     }
   };
 
-  const handleDischarge = async () => {
-    if (!selectedAdmission || !dischargeForm.finalDiagnosis) { toast.error("Final diagnosis required"); return; }
-    try {
-      await ipdService.createDischargeSummary({
-        admission_id: selectedAdmission.id, condition_at_discharge: dischargeForm.conditionAtDischarge,
-        final_diagnosis: dischargeForm.finalDiagnosis, treatment_summary: dischargeForm.treatmentSummary,
-        follow_up_date: dischargeForm.followUpDate || null, follow_up_instructions: dischargeForm.followUpInstructions,
-        medications_on_discharge: dischargeForm.medicationsOnDischarge,
-        total_bill: billBreakdown?.grandTotal || 0, paid_amount: 0, payment_status: "Pending",
-      } as any);
-      await ipdService.updateAdmission(selectedAdmission.id, { status: "Discharged", discharge_date: new Date().toISOString() } as any);
-      await ipdService.updateBed(selectedAdmission.bedId, { status: "Available", patient_id: null, admission_id: null } as any);
-      await refetchAdmissions();
-      setBeds((prev) => prev.map((b) => b.id === selectedAdmission.bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
-      setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: new Date().toISOString() } : null);
-      toast.success("Patient discharged successfully");
-    } catch (err: any) { toast.error(err.message || "Discharge failed"); }
-    setShowDischargeDialog(false);
-    setDischargeForm({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
+  const dischargePayload = (f: DischargeFormValue) => ({
+    condition_at_discharge: f.conditionAtDischarge === "Other" ? f.conditionOther : f.conditionAtDischarge,
+    final_diagnosis: f.finalDiagnosis,
+    treatment_summary: f.treatmentSummary,
+    follow_up_date: f.followUpDate || "",
+    follow_up_instructions: f.followUpInstructions,
+    additional_instructions: f.additionalInstructions,
+    discharge_medicines: f.medicines,
+    medications_on_discharge: f.medicines
+      .map((m) => [m.name, m.dose, m.frequency, m.duration, m.instructions].filter(Boolean).join(" — "))
+      .join("\n"),
+    total_bill: billBreakdown?.grandTotal || 0,
+  });
+
+  const refreshDischargeSummary = async (admissionId: string) => {
+    const ds: any = await ipdService.getDischargeSummary(admissionId);
+    if (!ds) return;
+    setDischargeSummaries((prev) => {
+      const next = prev.filter((x: any) => x.admissionId !== admissionId);
+      return [...next, ds as any];
+    });
   };
+
+  const handleSaveDischargeDraft = async (f: DischargeFormValue) => {
+    if (!selectedAdmission) return;
+    setDischarging(true);
+    try {
+      await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: false });
+      await refreshDischargeSummary(selectedAdmission.id);
+      setDischargeForm(f);
+      toast.success("Draft saved");
+      setShowDischargeDialog(false);
+    } catch (err: any) { toast.error(err.message || "Could not save draft"); }
+    finally { setDischarging(false); }
+  };
+
+  const handleDischarge = async (f: DischargeFormValue) => {
+    if (!selectedAdmission) return;
+    setDischarging(true);
+    try {
+      const res = await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: true });
+      await refetchAdmissions();
+      await refreshDischargeSummary(selectedAdmission.id);
+      const bedId = selectedAdmission.bedId;
+      setBeds((prev) => prev.map((b) => b.id === bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
+      setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: res.discharge_date } : null);
+      toast.success("Patient discharged successfully");
+      setShowDischargeDialog(false);
+      setDischargeForm(EMPTY_DISCHARGE_FORM);
+    } catch (err: any) { toast.error(err.message || "Discharge failed"); }
+    finally { setDischarging(false); }
+  };
+
+  const openDischargeDialog = () => {
+    const d: any = admDischarge;
+    if (d) {
+      const cond = d.conditionAtDischarge || "";
+      const known = CONDITION_OPTIONS.includes(cond);
+      setDischargeForm({
+        conditionAtDischarge: cond ? (known ? cond : "Other") : "",
+        conditionOther: cond && !known ? cond : "",
+        finalDiagnosis: d.finalDiagnosis || "",
+        treatmentSummary: d.treatmentSummary || "",
+        medicines: (d.dischargeMedicines || []) as DischargeMedicine[],
+        followUpDate: d.followUpDate || "",
+        followUpInstructions: d.followUpInstructions || "",
+        additionalInstructions: d.additionalInstructions || "",
+      });
+    } else {
+      setDischargeForm(EMPTY_DISCHARGE_FORM);
+    }
+    setShowDischargeDialog(true);
+  };
+
 
   const handlePrintDischarge = () => {
     if (!printRef.current) return;
