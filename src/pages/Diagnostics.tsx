@@ -390,6 +390,7 @@ const Diagnostics = () => {
         // Auto-generate a PDF report from the entered parameter values
         const pdfBlob = await generateLabReportPdfAsync({
           testName: resultOrder.testName,
+          testType: resultOrder.testType,
           category: resultOrder.category,
           hospital: hospitalProfile,
           config: { ...loadLabReportConfig(), ...(hospitalProfile?.reportConfig || {}) },

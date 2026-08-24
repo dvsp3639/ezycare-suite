@@ -88,6 +88,7 @@ export const PdfBlobPreview = ({ blob }: { blob: Blob }) => {
 export interface LabReportViewerOrder {
   id: string;
   testName: string;
+  testType?: "single" | "panel";
   category?: string;
   status?: string;
   price?: number;
@@ -156,6 +157,7 @@ export const LabReportViewerDialog = ({
         } else if ((order.results || []).length > 0) {
           blob = await generateLabReportPdfAsync({
             testName: order.testName,
+            testType: (order as any).testType,
             category: order.category || "Blood",
             hospital: hospitalProfile,
             config: { ...loadLabReportConfig(), ...((hospitalProfile as any)?.reportConfig || {}) },
