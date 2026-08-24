@@ -1304,6 +1304,7 @@ const IPD = () => {
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Dose</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Frequency</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Duration</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Quantity</th>
                         <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Instructions</th>
                       </tr>
                     </thead>
@@ -1312,9 +1313,11 @@ const IPD = () => {
                         <tr key={i}>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.name}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.dose || "—"}</td>
-                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency ? `${frequencyLabel(m.frequency)} (${m.frequency})` : "—"}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.duration || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.quantity || "—"}</td>
                           <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.instructions || "—"}</td>
+
                         </tr>
                       ))}
                     </tbody>
