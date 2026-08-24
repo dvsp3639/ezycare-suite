@@ -1609,32 +1609,24 @@ const IPD = () => {
       </Dialog>
 
       {/* Discharge Dialog */}
-      <Dialog open={showDischargeDialog} onOpenChange={setShowDischargeDialog}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Discharge Patient</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Condition at Discharge</Label><Input value={dischargeForm.conditionAtDischarge} onChange={(e) => setDischargeForm({ ...dischargeForm, conditionAtDischarge: e.target.value })} placeholder="Stable, afebrile..." /></div>
-            <div><Label>Final Diagnosis *</Label><Textarea value={dischargeForm.finalDiagnosis} onChange={(e) => setDischargeForm({ ...dischargeForm, finalDiagnosis: e.target.value })} rows={2} /></div>
-            <div><Label>Treatment Summary</Label><Textarea value={dischargeForm.treatmentSummary} onChange={(e) => setDischargeForm({ ...dischargeForm, treatmentSummary: e.target.value })} rows={3} /></div>
-            <div><Label>Follow-up Date</Label><DateInput value={dischargeForm.followUpDate} onChange={(v) => setDischargeForm({ ...dischargeForm, followUpDate: v })} /></div>
-            <div><Label>Follow-up Instructions</Label><Textarea value={dischargeForm.followUpInstructions} onChange={(e) => setDischargeForm({ ...dischargeForm, followUpInstructions: e.target.value })} rows={2} /></div>
-            <div><Label>Medications on Discharge</Label><Textarea value={dischargeForm.medicationsOnDischarge} onChange={(e) => setDischargeForm({ ...dischargeForm, medicationsOnDischarge: e.target.value })} rows={2} /></div>
-            {billBreakdown && (
-              <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                <p className="text-sm font-semibold mb-1">Bill Summary</p>
-                <div className="text-xs space-y-0.5">
-                  <p>Ward ({billBreakdown.days} days): ₹{billBreakdown.wardCharges.toLocaleString()}</p>
-                  <p>Medicines: ₹{billBreakdown.medTotal.toLocaleString()}</p>
-                  <p>Surgical: ₹{billBreakdown.surgTotal.toLocaleString()}</p>
-                  <p>Diagnostics: ₹{billBreakdown.diagTotal.toLocaleString()}</p>
-                  <p className="font-bold text-sm pt-1 border-t border-border">Total: ₹{billBreakdown.grandTotal.toLocaleString()}</p>
-                </div>
-              </div>
-            )}
-          </div>
-          <DialogFooter><Button variant="destructive" onClick={handleDischarge}>Confirm Discharge</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DischargeDialog
+        open={showDischargeDialog}
+        onOpenChange={setShowDischargeDialog}
+        patient={selectedAdmission ? {
+          patientName: selectedAdmission.patientName,
+          registrationNumber: selectedAdmission.registrationNumber,
+          wardName: selectedAdmission.wardName,
+          bedNumber: selectedAdmission.bedNumber,
+          admittingDoctor: selectedAdmission.admittingDoctor,
+          admissionDate: selectedAdmission.admissionDate,
+        } : null}
+        initial={dischargeForm}
+        isDraft={(admDischarge as any)?.status === "Draft"}
+        saving={discharging}
+        onSaveDraft={handleSaveDischargeDraft}
+        onDischarge={handleDischarge}
+      />
+
 
       {/* Bill Dialog */}
       <Dialog open={showBillDialog} onOpenChange={setShowBillDialog}>
