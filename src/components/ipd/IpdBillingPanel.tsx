@@ -377,7 +377,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                 <div className="rounded-lg border border-border p-3 space-y-1 max-h-52 overflow-y-auto">
                   {(data?.audit || []).map((a) => (
                     <div key={a.id} className="text-[11px] text-muted-foreground flex justify-between gap-3">
-                      <span>{a.action.replaceAll("_", " ")}{a.actorName ? ` • ${a.actorName}` : ""}</span>
+                      <span>{a.action.split("_").join(" ")}{a.actorName ? ` • ${a.actorName}` : ""}</span>
                       <span>{istDisplayDateTime(a.createdAt)}</span>
                     </div>
                   ))}
