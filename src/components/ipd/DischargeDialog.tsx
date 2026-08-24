@@ -512,7 +512,9 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <p className="text-xs text-muted-foreground -mt-2">
               {!conditionValid || !form.finalDiagnosis.trim()
                 ? "Condition at discharge and final diagnosis are required to discharge."
-                : "Tick “Medicines Reviewed” to confirm the discharge medicines."}
+                : !summaryOk
+                  ? "Confirm the treatment summary before discharging."
+                  : "Tick “Medicines Reviewed” to confirm the discharge medicines."}
             </p>
           )}
 
