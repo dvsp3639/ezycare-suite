@@ -1239,17 +1239,34 @@ const Diagnostics = () => {
                   <div className="flex items-center justify-between">
                     <Label className="text-sm font-semibold flex items-center gap-1.5">
                       <Beaker className="h-4 w-4" /> Test Parameters
+                      {(resultOrder as any).testType === "panel" && (
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          {resultOrder.testName} · {resultValues.length} parameters
+                        </span>
+                      )}
                     </Label>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setResultValues((prev) => [...prev, { parameter: "", value: "", unit: "", normalRange: "", isAbnormal: false }])
+                      }
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Add Parameter
+                    </Button>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
                     Enter values for the predefined parameters — a PDF report will be generated automatically on save.
                   </p>
-                  <div className="grid grid-cols-[1fr_90px_70px_110px_70px] gap-1.5 text-[10px] font-medium text-muted-foreground px-1">
-                    <span>Parameter</span><span>Value</span><span>Unit</span><span>Normal Range</span><span>Abnormal</span>
+                  <div className="grid grid-cols-[1fr_90px_70px_110px_60px_28px] gap-1.5 text-[10px] font-medium text-muted-foreground px-1">
+                    <span>Parameter</span><span>Result</span><span>Unit</span><span>Reference Range</span><span>Flag</span><span />
                   </div>
                   <div className="space-y-1.5 max-h-[260px] overflow-y-auto">
-                    {resultValues.map((r, idx) => (
-                      <div key={idx} className="grid grid-cols-[1fr_90px_70px_110px_70px] gap-1.5 items-center">
+                    {resultValues.map((r, idx) => {
+                      const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
+                      return (
+                      <div key={idx} className="grid grid-cols-[1fr_90px_70px_110px_60px_28px] gap-1.5 items-center">
                         <Input
                           className="h-8 text-xs"
                           placeholder="Parameter"
@@ -1282,18 +1299,33 @@ const Diagnostics = () => {
                             setResultValues((prev) => prev.map((p, i) => (i === idx ? { ...p, normalRange: e.target.value } : p)))
                           }
                         />
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center justify-center gap-1">
                           <Switch
-                            checked={r.isAbnormal}
+                            checked={r.isAbnormal || cls.isAbnormal}
                             onCheckedChange={(v) =>
                               setResultValues((prev) => prev.map((p, i) => (i === idx ? { ...p, isAbnormal: v } : p)))
                             }
                           />
+                          {cls.isAbnormal && (
+                            <span className={cn("text-[10px] font-semibold", cls.status === "low" ? "text-blue-600" : "text-destructive")}>
+                              {cls.status === "high" ? "H" : cls.status === "low" ? "L" : "A"}
+                            </span>
+                          )}
                         </div>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={() => setResultValues((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
+
               )}
 
               <div className="space-y-2">
