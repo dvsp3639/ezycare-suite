@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,7 @@ import {
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   IndianRupee, Plus, RefreshCw, Printer, Download, Lock, Trash2, Percent,
-  ShieldCheck, History, Wallet, X,
+  ShieldCheck, History, Wallet, X, AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
@@ -24,7 +24,7 @@ import { buildIpdBillHtml, downloadIpdBillPdf, type IpdBillDoc } from "@/lib/ipd
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
   ipdBillingService, collectSourceCharges, BILL_CATEGORIES, IPD_PAYMENT_MODES,
-  MODES_NEEDING_REF, type IpdBillBundle, type IpdBillItem,
+  MODES_NEEDING_REF, CHARGE_SOURCES, type ChargeSource, type IpdBillBundle, type IpdBillItem,
 } from "@/modules/ipd/billing";
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -87,36 +87,75 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showAudit, setShowAudit] = useState(false);
 
   const key = ["ipd", "bill", admission?.id];
-  const { data, isFetching, refetch } = useQuery<IpdBillBundle>({
+  /**
+   * The bill itself always loads on its own (fast, never blocked by a source
+   * module). Charge collection runs afterwards as a background step so a broken
+   * source can never leave the screen stuck on "collecting charges".
+   */
+  const { data, isLoading, error, refetch } = useQuery<IpdBillBundle>({
     queryKey: key,
     enabled: open && !!admission?.id,
-    queryFn: async () => {
-      const bundle = await ipdBillingService.load(admission!.id);
-      if (!bundle.bill.finalizedAt && bundle.bill.status !== "CANCELLED") {
-        const { charges, settlements } = await collectSourceCharges(
-          {
-            id: admission!.id,
-            patientId: admission!.patientId || undefined,
-            patientName: admission!.patientName,
-            registrationNumber: admission!.registrationNumber,
-            admissionDate: admission!.admissionDate,
-            dischargeDate: admission!.dischargeDate,
-            wardName: admission!.wardName,
-            bedNumber: admission!.bedNumber,
-          },
-          { wardChargePerDay },
-        );
-        const res = await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
-        if (res?.added || res?.settled) return ipdBillingService.load(admission!.id);
-      }
-      return bundle;
-    },
+    retry: 1,
+    queryFn: () => ipdBillingService.load(admission!.id),
   });
+
+  const [syncing, setSyncing] = useState(false);
+  const [sourceErrors, setSourceErrors] = useState<Partial<Record<ChargeSource, string>>>({});
+
+  const collect = useCallback(
+    async (only?: readonly ChargeSource[]) => {
+      if (!admission || !data?.bill) return;
+      if (data.bill.finalizedAt || data.bill.status === "CANCELLED") return;
+      setSyncing(true);
+      try {
+        const { charges, settlements, errors } = await collectSourceCharges(
+          {
+            id: admission.id,
+            patientId: admission.patientId || undefined,
+            patientName: admission.patientName,
+            registrationNumber: admission.registrationNumber,
+            admissionDate: admission.admissionDate,
+            dischargeDate: admission.dischargeDate,
+            wardName: admission.wardName,
+            bedNumber: admission.bedNumber,
+          },
+          { wardChargePerDay, only },
+        );
+        setSourceErrors((prev) => {
+          const next = { ...prev };
+          for (const s of only || CHARGE_SOURCES) delete next[s];
+          return { ...next, ...errors };
+        });
+        if (charges.length || settlements.length) {
+          await ipdBillingService.syncCharges(data.bill.id, charges, settlements);
+          await refetch();
+        }
+      } catch (e: any) {
+        toast.error(e?.message || "Could not refresh charges");
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [admission, data?.bill, wardChargePerDay, refetch],
+  );
+
+  // Auto-collect once per opened admission — no manual Sync needed.
+  const collectedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { collectedFor.current = null; return; }
+    const billId = data?.bill?.id;
+    if (!billId || collectedFor.current === billId) return;
+    collectedFor.current = billId;
+    collect();
+  }, [open, data?.bill?.id, collect]);
 
   const bill = data?.bill;
   const items = useMemo(() => (data?.items || []).filter((i) => !i.cancelledAt), [data]);
   const payments = data?.payments || [];
+  const settledAtSource = payments.filter((p) => p.paymentMode?.startsWith("Collected at"));
   const locked = !!bill?.finalizedAt || bill?.status === "CANCELLED";
+  const failedSources = Object.entries(sourceErrors) as [ChargeSource, string][];
+
 
   const grouped = useMemo(() => {
     const map = new Map<string, IpdBillItem[]>();
@@ -204,10 +243,21 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     if (!rows.length) return toast.error("Enter at least one payment amount");
     const missingRef = rows.find((r) => MODES_NEEDING_REF.includes(r.mode) && !r.reference_no);
     if (missingRef) return toast.error(`${missingRef.mode} needs a transaction / reference number`);
+    const total = rows.reduce((s, r) => s + r.amount, 0);
+    let allowExcess = paymentKind === "advance";
+    if (paymentKind === "payment" && bill && total > bill.balanceDue + 0.01) {
+      const excess = total - bill.balanceDue;
+      const keep = window.confirm(
+        `Payment exceeds the current balance by ${money(excess)}. Record the extra amount as an advance?`,
+      );
+      if (!keep) return;
+      allowExcess = true;
+    }
     const ok = await run(
-      () => ipdBillingService.addPayment(bill!.id, paymentKind, rows, paymentKind === "advance"),
+      () => ipdBillingService.addPayment(bill!.id, paymentKind, rows, allowExcess),
       "Payment recorded",
     );
+
     if (ok) { setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
   };
 
@@ -244,10 +294,13 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
               {/* 2. Running charges */}
               <div className="rounded-lg border border-border">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                  <p className="text-sm font-semibold">Running IPD bill</p>
+                  <p className="text-sm font-semibold">
+                    Running IPD bill
+                    {syncing && <span className="ml-2 text-[11px] font-normal text-muted-foreground">refreshing charges…</span>}
+                  </p>
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="ghost" disabled={isFetching || busy} onClick={() => refetch()}>
-                      <RefreshCw className={cn("h-3.5 w-3.5 mr-1", isFetching && "animate-spin")} /> Sync charges
+                    <Button size="sm" variant="ghost" disabled={syncing || isLoading || busy} onClick={() => { refetch(); collect(); }}>
+                      <RefreshCw className={cn("h-3.5 w-3.5 mr-1", (syncing || isLoading) && "animate-spin")} /> Refresh charges
                     </Button>
                     {!locked && (
                       <Button size="sm" variant="outline" onClick={() => setShowCustom(true)}>
@@ -256,11 +309,36 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                     )}
                   </div>
                 </div>
-                {grouped.length === 0 ? (
+
+                {/* Partial failures — other charges stay visible */}
+                {failedSources.length > 0 && (
+                  <div className="mx-3 mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-2 space-y-1">
+                    {failedSources.map(([src]) => (
+                      <div key={src} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1 text-destructive">
+                          <AlertTriangle className="h-3.5 w-3.5" /> {src} charges could not be loaded.
+                        </span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={syncing} onClick={() => collect([src])}>
+                          Retry {src}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {error && !bill ? (
+                  <div className="p-6 text-center text-sm space-y-2">
+                    <p className="text-destructive">The bill could not be opened.</p>
+                    <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
+                  </div>
+                ) : grouped.length === 0 ? (
                   <p className="p-6 text-center text-sm text-muted-foreground">
-                    {isFetching ? "Collecting charges from Pharmacy, Diagnostics, Procedures and Ward…" : "No charges recorded for this admission yet."}
+                    {isLoading || syncing
+                      ? "Collecting charges from Pharmacy, Diagnostics, Procedures and Ward…"
+                      : "No billable charges recorded yet for this admission."}
                   </p>
                 ) : (
+
                   <Accordion type="multiple" className="px-3">
                     {grouped.map((g) => (
                       <AccordionItem key={g.category} value={g.category}>
@@ -313,6 +391,11 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                     </Button>
                   ) : null}
                 </div>
+                {settledAtSource.length > 0 && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {settledAtSource.length} amount(s) were already collected at the source counter (Pharmacy / Diagnostics / OPD / Day Care) and are adjusted below — the patient is not charged twice.
+                  </p>
+                )}
                 {payments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No advance or payment recorded yet.</p>
                 ) : (
@@ -396,8 +479,16 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                 </Button>
                 <Button
                   disabled={busy || !items.length}
-                  onClick={() => {
-                    if (bill.balanceDue > 0 && !window.confirm(`Balance due of ${money(bill.balanceDue)} is unpaid. Finalise anyway?`)) return;
+                  onClick={async () => {
+                    // Always finalise on the latest charges, never on stale data.
+                    await collect();
+                    const fresh = (await refetch()).data?.bill;
+                    const due = fresh?.balanceDue ?? bill.balanceDue;
+                    if (Object.keys(sourceErrors).length) {
+                      toast.error("Some charge sources failed to load. Retry them before finalising.");
+                      return;
+                    }
+                    if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
                     run(() => ipdBillingService.finalize(bill.id), "Final bill generated and locked");
                   }}
                 >

@@ -213,219 +213,266 @@ const dayList = (fromIso: string, toIso: string): string[] => {
   return out.length ? out : [start.toISOString().slice(0, 10)];
 };
 
+/** Charge sources that can be loaded (and retried) independently. */
+export const CHARGE_SOURCES = ["Ward", "Consultation", "Pharmacy", "Diagnostics", "Procedures", "Day Care"] as const;
+export type ChargeSource = (typeof CHARGE_SOURCES)[number];
+
+export interface CollectResult {
+  charges: ChargeSnapshot[];
+  settlements: SettlementSnapshot[];
+  /** Sources that failed — the rest of the bill still loads. */
+  errors: Partial<Record<ChargeSource, string>>;
+}
+
+const errMsg = (e: any) => e?.message || "Could not be loaded";
+
 /**
  * Reads every module that can generate an IPD charge and turns it into
  * transaction snapshots. Already-collected amounts (Pharmacy / Diagnostics /
  * Day Care counters) come back as settlements so the patient is never asked to
  * pay the same money twice.
+ *
+ * Every source is loaded independently: a failing module never blocks the rest
+ * of the bill, it is reported back in `errors` so the UI can offer a retry.
  */
 export async function collectSourceCharges(
   adm: AdmissionBillRef,
-  opts: { wardChargePerDay: number },
-): Promise<{ charges: ChargeSnapshot[]; settlements: SettlementSnapshot[] }> {
+  opts: { wardChargePerDay: number; only?: readonly ChargeSource[] },
+): Promise<CollectResult> {
   const from = adm.admissionDate;
   const to = adm.dischargeDate || new Date().toISOString();
   const fromDay = from.slice(0, 10);
   const toDay = to.slice(0, 10);
 
-  const [labsRes, rxRes, surgRes, apptRes, dcRes] = await Promise.all([
-    supabase
-      .from("lab_orders")
-      .select("id,test_name,category,price,status,payment_status,cancelled_at,created_at")
-      .eq("ipd_admission_id", adm.id),
-    supabase.from("prescription_orders").select("id,pharmacy_order_id,status,prescribed_at").eq("admission_id", adm.id),
-    supabase
-      .from("surgical_cases")
-      .select("id,procedure_name,actual_procedure,estimated_cost,status,planned_at,start_time")
-      .eq("admission_id", adm.id),
-    supabase
-      .from("appointments")
-      .select("id,doctor_name,consultation_fee,payment_status,appointment_date,opd_type")
-      .eq("registration_number", adm.registrationNumber)
-      .gte("appointment_date", fromDay)
-      .lte("appointment_date", toDay),
-    adm.patientId
-      ? supabase
+  const charges: ChargeSnapshot[] = [];
+  const settlements: SettlementSnapshot[] = [];
+  const errors: Partial<Record<ChargeSource, string>> = {};
+  const wants = (s: ChargeSource) => !opts.only || opts.only.includes(s);
+
+  const guard = async (source: ChargeSource, fn: () => Promise<void>) => {
+    if (!wants(source)) return;
+    try {
+      await fn();
+    } catch (e: any) {
+      errors[source] = errMsg(e);
+    }
+  };
+
+  const rows = async (q: any) => {
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data || []) as any[];
+  };
+
+  await Promise.all([
+    // ── Ward / bed: one snapshot per day at the rate in force ──
+    guard("Ward", async () => {
+      if (num(opts.wardChargePerDay) <= 0) return;
+      for (const d of dayList(from, to)) {
+        charges.push({
+          category: "Ward / Bed Charges",
+          description: `${adm.wardName || "Ward"}${adm.bedNumber ? ` — Bed ${adm.bedNumber}` : ""} (${d.split("-").reverse().join("/")})`,
+          source_module: "IPD",
+          source_ref_table: "beds",
+          source_ref_id: `${adm.id}:${d}`,
+          quantity: 1,
+          unit_price: num(opts.wardChargePerDay),
+          total: num(opts.wardChargePerDay),
+          occurred_at: `${d}T00:00:00Z`,
+        });
+      }
+    }),
+
+    // ── Consultations ──
+    guard("Consultation", async () => {
+      const appts = await rows(
+        supabase
+          .from("appointments")
+          .select("id,doctor_name,consultation_fee,payment_status,appointment_date,opd_type,status")
+          .eq("registration_number", adm.registrationNumber)
+          .gte("appointment_date", fromDay)
+          .lte("appointment_date", toDay),
+      );
+      for (const a of appts) {
+        if (num(a.consultation_fee) <= 0) continue;
+        if (String(a.status || "").toLowerCase().includes("cancel")) continue;
+        charges.push({
+          category: "Doctor / Consultation Charges",
+          description: `Consultation — ${a.doctor_name || "Doctor"}${a.opd_type ? ` (${a.opd_type})` : ""}`,
+          source_module: "OPD",
+          source_ref_table: "appointments",
+          source_ref_id: a.id,
+          quantity: 1,
+          unit_price: num(a.consultation_fee),
+          total: num(a.consultation_fee),
+          occurred_at: a.appointment_date,
+        });
+        if (String(a.payment_status || "").toLowerCase() === "paid") {
+          settlements.push({
+            amount: num(a.consultation_fee),
+            mode: "Collected at OPD",
+            reference_no: `appointment:${a.id}`,
+            notes: "Consultation fee already collected in OPD",
+            paid_at: a.appointment_date,
+          });
+        }
+      }
+    }),
+
+    // ── Medicines (itemised from the pharmacy order) ──
+    guard("Pharmacy", async () => {
+      const rxOrders = await rows(
+        supabase.from("prescription_orders").select("id,pharmacy_order_id,status,prescribed_at").eq("admission_id", adm.id),
+      );
+      const poIds = rxOrders.map((o) => o.pharmacy_order_id).filter(Boolean);
+      if (!poIds.length) return;
+      const [pharmacyOrders, poItems] = await Promise.all([
+        rows(supabase.from("pharmacy_orders").select("id,net_amount,discount,amount_paid,payment_status,payment_mode,issue_date,invoice_no,status").in("id", poIds)),
+        rows(supabase.from("pharmacy_order_items").select("id,order_id,medicine_name,quantity,mrp,discount,amount").in("order_id", poIds)),
+      ]);
+      for (const it of poItems) {
+        const amount = num(it.amount);
+        if (amount <= 0) continue;
+        charges.push({
+          category: "Medicines",
+          description: it.medicine_name,
+          source_module: "Pharmacy",
+          source_ref_table: "pharmacy_order_items",
+          source_ref_id: it.id,
+          quantity: num(it.quantity) || 1,
+          unit_price: num(it.mrp),
+          discount: num(it.discount),
+          total: amount,
+        });
+      }
+      for (const po of pharmacyOrders) {
+        const hasItems = poItems.some((i) => i.order_id === po.id);
+        if (!hasItems && num(po.net_amount) > 0) {
+          charges.push({
+            category: "Medicines",
+            description: `Pharmacy bill ${po.invoice_no || ""}`.trim(),
+            source_module: "Pharmacy",
+            source_ref_table: "pharmacy_orders",
+            source_ref_id: po.id,
+            quantity: 1,
+            unit_price: num(po.net_amount),
+            total: num(po.net_amount),
+            occurred_at: po.issue_date,
+          });
+        }
+        if (num(po.amount_paid) > 0) {
+          settlements.push({
+            amount: num(po.amount_paid),
+            mode: `Collected at Pharmacy${po.payment_mode ? ` (${po.payment_mode})` : ""}`,
+            reference_no: `pharmacy_order:${po.id}`,
+            notes: `Pharmacy invoice ${po.invoice_no || po.id.slice(0, 8)}`,
+            paid_at: po.issue_date,
+          });
+        }
+      }
+    }),
+
+    // ── Diagnostics ──
+    guard("Diagnostics", async () => {
+      const labs = await rows(
+        supabase
+          .from("lab_orders")
+          .select("id,test_name,category,price,status,payment_status,cancelled_at,created_at")
+          .eq("ipd_admission_id", adm.id),
+      );
+      for (const l of labs.filter((x) => !x.cancelled_at)) {
+        if (num(l.price) <= 0) continue;
+        charges.push({
+          category: "Diagnostics / Laboratory",
+          description: `${l.test_name}${l.category ? ` (${l.category})` : ""}`,
+          source_module: "Diagnostics",
+          source_ref_table: "lab_orders",
+          source_ref_id: l.id,
+          quantity: 1,
+          unit_price: num(l.price),
+          total: num(l.price),
+          occurred_at: l.created_at,
+        });
+        if (String(l.payment_status || "").toLowerCase() === "paid") {
+          settlements.push({
+            amount: num(l.price),
+            mode: "Collected at Diagnostics",
+            reference_no: `lab_order:${l.id}`,
+            notes: `Lab test ${l.test_name}`,
+            paid_at: l.created_at,
+          });
+        }
+      }
+    }),
+
+    // ── Procedures / surgery ──
+    guard("Procedures", async () => {
+      const cases = await rows(
+        supabase
+          .from("surgical_cases")
+          .select("id,procedure_name,actual_procedure,estimated_cost,status,planned_at,start_time")
+          .eq("admission_id", adm.id),
+      );
+      for (const c of cases) {
+        if (String(c.status || "").toLowerCase() === "cancelled" || num(c.estimated_cost) <= 0) continue;
+        charges.push({
+          category: "Surgical / Procedure Charges",
+          description: c.actual_procedure || c.procedure_name,
+          source_module: "Procedures",
+          source_ref_table: "surgical_cases",
+          source_ref_id: c.id,
+          quantity: 1,
+          unit_price: num(c.estimated_cost),
+          total: num(c.estimated_cost),
+          occurred_at: c.start_time || c.planned_at,
+        });
+      }
+    }),
+
+    // ── Day care performed during the stay ──
+    guard("Day Care", async () => {
+      if (!adm.patientId) return;
+      const sessions = await rows(
+        supabase
           .from("daycare_sessions")
           .select("id,session_date")
           .eq("patient_id", adm.patientId)
           .gte("session_date", fromDay)
-          .lte("session_date", toDay)
-      : Promise.resolve({ data: [] } as any),
+          .lte("session_date", toDay),
+      );
+      const dcIds = sessions.map((s) => s.id);
+      if (!dcIds.length) return;
+      const bills = await rows(
+        supabase.from("daycare_bills").select("id,session_id,grand_total,amount_paid,payment_status,created_at").in("session_id", dcIds),
+      );
+      for (const b of bills) {
+        if (num(b.grand_total) <= 0) continue;
+        charges.push({
+          category: "Other Charges",
+          description: "Day Care services",
+          source_module: "Day Care",
+          source_ref_table: "daycare_bills",
+          source_ref_id: b.id,
+          quantity: 1,
+          unit_price: num(b.grand_total),
+          total: num(b.grand_total),
+          occurred_at: b.created_at,
+        });
+        if (num(b.amount_paid) > 0) {
+          settlements.push({
+            amount: num(b.amount_paid),
+            mode: "Collected at Day Care",
+            reference_no: `daycare_bill:${b.id}`,
+            paid_at: b.created_at,
+          });
+        }
+      }
+    }),
   ]);
 
-  const rxOrders = ((rxRes as any).data || []) as any[];
-  const poIds = rxOrders.map((o) => o.pharmacy_order_id).filter(Boolean);
-  const dcIds = (((dcRes as any).data || []) as any[]).map((s) => s.id);
-
-  const [poRes, poItemsRes, dcBillRes] = await Promise.all([
-    poIds.length
-      ? supabase.from("pharmacy_orders").select("id,net_amount,discount,amount_paid,payment_status,payment_mode,issue_date,invoice_no").in("id", poIds)
-      : Promise.resolve({ data: [] } as any),
-    poIds.length
-      ? supabase.from("pharmacy_order_items").select("id,order_id,medicine_name,quantity,mrp,discount,amount").in("order_id", poIds)
-      : Promise.resolve({ data: [] } as any),
-    dcIds.length
-      ? supabase.from("daycare_bills").select("id,session_id,grand_total,amount_paid,payment_status,created_at").in("session_id", dcIds)
-      : Promise.resolve({ data: [] } as any),
-  ]);
-
-  const charges: ChargeSnapshot[] = [];
-  const settlements: SettlementSnapshot[] = [];
-
-  // ── Ward / bed: one snapshot per day at the rate in force ──
-  if (num(opts.wardChargePerDay) > 0) {
-    for (const d of dayList(from, to)) {
-      charges.push({
-        category: "Ward / Bed Charges",
-        description: `${adm.wardName || "Ward"}${adm.bedNumber ? ` — Bed ${adm.bedNumber}` : ""} (${d.split("-").reverse().join("/")})`,
-        source_module: "IPD",
-        source_ref_table: "beds",
-        source_ref_id: `${adm.id}:${d}`,
-        quantity: 1,
-        unit_price: num(opts.wardChargePerDay),
-        total: num(opts.wardChargePerDay),
-        occurred_at: `${d}T00:00:00Z`,
-      });
-    }
-  }
-
-  // ── Consultations ──
-  for (const a of ((apptRes as any).data || []) as any[]) {
-    if (num(a.consultation_fee) <= 0) continue;
-    charges.push({
-      category: "Doctor / Consultation Charges",
-      description: `Consultation — ${a.doctor_name || "Doctor"}${a.opd_type ? ` (${a.opd_type})` : ""}`,
-      source_module: "OPD",
-      source_ref_table: "appointments",
-      source_ref_id: a.id,
-      quantity: 1,
-      unit_price: num(a.consultation_fee),
-      total: num(a.consultation_fee),
-      occurred_at: a.appointment_date,
-    });
-    if (String(a.payment_status || "").toLowerCase() === "paid") {
-      settlements.push({
-        amount: num(a.consultation_fee),
-        mode: "Collected at OPD",
-        reference_no: `appointment:${a.id}`,
-        notes: "Consultation fee already collected in OPD",
-        paid_at: a.appointment_date,
-      });
-    }
-  }
-
-  // ── Medicines (itemised from the pharmacy order) ──
-  const poItems = ((poItemsRes as any).data || []) as any[];
-  const pharmacyOrders = ((poRes as any).data || []) as any[];
-  for (const it of poItems) {
-    const amount = num(it.amount);
-    if (amount <= 0) continue;
-    charges.push({
-      category: "Medicines",
-      description: it.medicine_name,
-      source_module: "Pharmacy",
-      source_ref_table: "pharmacy_order_items",
-      source_ref_id: it.id,
-      quantity: num(it.quantity) || 1,
-      unit_price: num(it.mrp),
-      discount: num(it.discount),
-      total: amount,
-    });
-  }
-  for (const po of pharmacyOrders) {
-    const hasItems = poItems.some((i) => i.order_id === po.id);
-    if (!hasItems && num(po.net_amount) > 0) {
-      charges.push({
-        category: "Medicines",
-        description: `Pharmacy bill ${po.invoice_no || ""}`.trim(),
-        source_module: "Pharmacy",
-        source_ref_table: "pharmacy_orders",
-        source_ref_id: po.id,
-        quantity: 1,
-        unit_price: num(po.net_amount),
-        total: num(po.net_amount),
-        occurred_at: po.issue_date,
-      });
-    }
-    if (num(po.amount_paid) > 0) {
-      settlements.push({
-        amount: num(po.amount_paid),
-        mode: `Collected at Pharmacy${po.payment_mode ? ` (${po.payment_mode})` : ""}`,
-        reference_no: `pharmacy_order:${po.id}`,
-        notes: `Pharmacy invoice ${po.invoice_no || po.id.slice(0, 8)}`,
-        paid_at: po.issue_date,
-      });
-    }
-  }
-
-  // ── Diagnostics ──
-  for (const l of (((labsRes as any).data || []) as any[]).filter((x) => !x.cancelled_at)) {
-    if (num(l.price) <= 0) continue;
-    charges.push({
-      category: "Diagnostics / Laboratory",
-      description: `${l.test_name}${l.category ? ` (${l.category})` : ""}`,
-      source_module: "Diagnostics",
-      source_ref_table: "lab_orders",
-      source_ref_id: l.id,
-      quantity: 1,
-      unit_price: num(l.price),
-      total: num(l.price),
-      occurred_at: l.created_at,
-    });
-    if (String(l.payment_status || "").toLowerCase() === "paid") {
-      settlements.push({
-        amount: num(l.price),
-        mode: "Collected at Diagnostics",
-        reference_no: `lab_order:${l.id}`,
-        notes: `Lab test ${l.test_name}`,
-        paid_at: l.created_at,
-      });
-    }
-  }
-
-  // ── Procedures / surgery ──
-  for (const c of ((surgRes as any).data || []) as any[]) {
-    if (String(c.status || "").toLowerCase() === "cancelled" || num(c.estimated_cost) <= 0) continue;
-    charges.push({
-      category: "Surgical / Procedure Charges",
-      description: c.actual_procedure || c.procedure_name,
-      source_module: "Procedures",
-      source_ref_table: "surgical_cases",
-      source_ref_id: c.id,
-      quantity: 1,
-      unit_price: num(c.estimated_cost),
-      total: num(c.estimated_cost),
-      occurred_at: c.start_time || c.planned_at,
-    });
-  }
-
-  // ── Day care performed during the stay ──
-  for (const b of ((dcBillRes as any).data || []) as any[]) {
-    if (num(b.grand_total) <= 0) continue;
-    charges.push({
-      category: "Other Charges",
-      description: "Day Care services",
-      source_module: "Day Care",
-      source_ref_table: "daycare_bills",
-      source_ref_id: b.id,
-      quantity: 1,
-      unit_price: num(b.grand_total),
-      total: num(b.grand_total),
-      occurred_at: b.created_at,
-    });
-    if (num(b.amount_paid) > 0) {
-      settlements.push({
-        amount: num(b.amount_paid),
-        mode: "Collected at Day Care",
-        reference_no: `daycare_bill:${b.id}`,
-        paid_at: b.created_at,
-      });
-    }
-  }
-
-  return { charges, settlements };
+  return { charges, settlements, errors };
 }
+
 
 const rpc = async (fn: string, args: Record<string, any>) => {
   const { data, error } = await supabase.rpc(fn as any, args);
