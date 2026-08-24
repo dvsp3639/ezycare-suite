@@ -1184,7 +1184,7 @@ const Diagnostics = () => {
                   <Badge variant="outline" className="text-xs">{resultOrder.patientSource || "OPD"} · {resultOrder.sampleType || "—"}</Badge>
                   {(resultOrder as any).testType === "panel" && (
                     <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
-                      Panel · {(resultOrder as any).parameterCount || resultRows.length} parameters
+                      Panel{(resultOrder as any).parameterCount ? ` · ${(resultOrder as any).parameterCount} parameters` : ""}
                     </Badge>
                   )}
                 </div>
