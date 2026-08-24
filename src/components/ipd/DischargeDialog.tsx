@@ -125,14 +125,24 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const [qtyTouched, setQtyTouched] = useState(false);
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [summaryConfirmed, setSummaryConfirmed] = useState(false);
+  const [autoDrafted, setAutoDrafted] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY_DISCHARGE_FORM, ...(initial || {}) });
+      const base = { ...EMPTY_DISCHARGE_FORM, ...(initial || {}) };
+      let drafted = false;
+      if (!base.treatmentSummary?.trim() && generateSummary) {
+        const draft = generateSummary();
+        if (draft) { base.treatmentSummary = draft; drafted = true; }
+      }
+      setForm(base);
+      setAutoDrafted(drafted);
       setMed(emptyMed());
       setQtyTouched(false);
       setEditIndex(null);
       setReviewed(false);
+      setSummaryConfirmed(false);
       setConfirm(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,9 +150,20 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
   const set = <K extends keyof DischargeFormValue>(k: K, v: DischargeFormValue[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  const regenerate = () => {
+    if (!generateSummary) return;
+    const draft = generateSummary();
+    if (!draft) { toast.info("No IPD records available to generate a summary yet"); return; }
+    set("treatmentSummary", draft);
+    setAutoDrafted(true);
+    setSummaryConfirmed(false);
+    toast.success("Treatment summary regenerated from IPD records");
+  };
+
   const conditionValid = !!form.conditionAtDischarge && (form.conditionAtDischarge !== "Other" || !!form.conditionOther.trim());
   const medsOk = form.medicines.length === 0 || reviewed;
-  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk;
+  const summaryOk = !form.treatmentSummary.trim() || summaryConfirmed;
+  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk && summaryOk;
 
   const today = useMemo(() => istDisplayDate(), []);
 
