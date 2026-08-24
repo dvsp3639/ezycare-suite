@@ -3014,42 +3014,78 @@ export type Database = {
         Row: {
           admission_id: string
           bp: string | null
+          care_details: string | null
+          care_provided: string[]
           created_at: string
+          created_by: string | null
+          doctor_instructions: string | null
+          doctor_notified: boolean
           hospital_id: string
           id: string
           note_date: string
           note_time: string | null
           notes: string | null
+          notification_reason: string | null
+          notification_time: string | null
+          notified_doctor: string | null
           nurse: string
+          oxygen_support: string | null
+          pain_score: number | null
+          parent_note_id: string | null
           pulse: string | null
+          respiratory_rate: string | null
           spo2: string | null
           temp: string | null
         }
         Insert: {
           admission_id: string
           bp?: string | null
+          care_details?: string | null
+          care_provided?: string[]
           created_at?: string
+          created_by?: string | null
+          doctor_instructions?: string | null
+          doctor_notified?: boolean
           hospital_id: string
           id?: string
           note_date?: string
           note_time?: string | null
           notes?: string | null
+          notification_reason?: string | null
+          notification_time?: string | null
+          notified_doctor?: string | null
           nurse: string
+          oxygen_support?: string | null
+          pain_score?: number | null
+          parent_note_id?: string | null
           pulse?: string | null
+          respiratory_rate?: string | null
           spo2?: string | null
           temp?: string | null
         }
         Update: {
           admission_id?: string
           bp?: string | null
+          care_details?: string | null
+          care_provided?: string[]
           created_at?: string
+          created_by?: string | null
+          doctor_instructions?: string | null
+          doctor_notified?: boolean
           hospital_id?: string
           id?: string
           note_date?: string
           note_time?: string | null
           notes?: string | null
+          notification_reason?: string | null
+          notification_time?: string | null
+          notified_doctor?: string | null
           nurse?: string
+          oxygen_support?: string | null
+          pain_score?: number | null
+          parent_note_id?: string | null
           pulse?: string | null
+          respiratory_rate?: string | null
           spo2?: string | null
           temp?: string | null
         }
@@ -3066,6 +3102,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nurse_notes_parent_note_id_fkey"
+            columns: ["parent_note_id"]
+            isOneToOne: false
+            referencedRelation: "nurse_notes"
             referencedColumns: ["id"]
           },
         ]
