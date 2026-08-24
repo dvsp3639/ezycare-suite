@@ -1,6 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type PrescriptionOrderStatus = "Pending" | "Dispensed" | "Completed" | "Cancelled";
+export type PrescriptionOrderStatus =
+  | "Pending"
+  | "Accepted"
+  | "Partially Dispensed"
+  | "Dispensed"
+  | "Completed"
+  | "Cancelled";
 export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
 export interface PrescriptionOrderItem {
@@ -8,10 +14,12 @@ export interface PrescriptionOrderItem {
   medicineId: string | null;
   medicineName: string;
   dosage: string;
+  route: string;
   frequency: string;
   duration: string;
   instructions: string;
   quantity: number;
+  quantityDispensed: number;
   /** Per-line status — a single out-of-stock medicine can be cancelled without touching the rest. */
   status: PrescriptionOrderItemStatus;
   cancelReason: string;
@@ -23,6 +31,8 @@ export interface PrescriptionOrder {
   id: string;
   appointmentId: string | null;
   daycareSessionId: string | null;
+  admissionId: string | null;
+  wardBed: string;
   source: string;
   patientId: string | null;
   patientName: string;
@@ -31,14 +41,19 @@ export interface PrescriptionOrder {
   age: number | null;
   gender: string;
   doctorName: string;
+  orderedByName: string;
   diagnosis: string;
   status: PrescriptionOrderStatus;
   prescribedAt: string;
+  acceptedAt: string | null;
   dispensedAt: string | null;
   completedAt: string | null;
+  dispensedByName: string;
+  cancelReason: string;
   pharmacyOrderId: string | null;
   items: PrescriptionOrderItem[];
 }
+
 
 /** Per-day dose count derived from the doctor's frequency label. */
 const FREQ_PER_DAY: Record<string, number> = {
