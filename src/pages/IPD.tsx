@@ -177,7 +177,6 @@ const IPD = () => {
   const [showCustomInstruction, setShowCustomInstruction] = useState(false);
 
   const [addendumParent, setAddendumParent] = useState<NurseNoteRow | null>(null);
-  const [medForm, setMedForm] = useState({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
   const [surgForm, setSurgForm] = useState({ procedureName: "", surgeon: "", notes: "", cost: 0 });
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
   const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "" });
@@ -448,21 +447,6 @@ const IPD = () => {
   };
 
 
-  const handleAddMedicine = async () => {
-    if (!selectedAdmission || !medForm.medicineName) { toast.error("Medicine name required"); return; }
-    try {
-      await ipdService.createMedicineEntry({
-        admission_id: selectedAdmission.id, entry_date: istDateStr(),
-        medicine_name: medForm.medicineName, dosage: medForm.dosage, frequency: medForm.frequency,
-        quantity: medForm.quantity, unit_price: medForm.unitPrice, total: medForm.quantity * medForm.unitPrice,
-      } as any);
-      const me = await ipdService.getMedicineEntries(selectedAdmission.id);
-      setMedicineEntries(me.map((m: any) => ({ id: m.id, admissionId: m.admissionId, date: m.entryDate, medicineName: m.medicineName, dosage: m.dosage, frequency: m.frequency, quantity: m.quantity, unitPrice: m.unitPrice, total: m.total })));
-      toast.success("Medicine entry added");
-    } catch (err: any) { toast.error(err.message || "Failed"); }
-    setShowMedicineDialog(false);
-    setMedForm({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
-  };
 
   const handleAddSurgical = async () => {
     if (!selectedAdmission || !surgForm.procedureName) { toast.error("Procedure name required"); return; }
