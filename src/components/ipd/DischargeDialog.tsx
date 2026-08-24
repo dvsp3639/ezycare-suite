@@ -386,7 +386,7 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               )}
             </div>
 
-            </div>
+
 
             {/* 6. Follow-up */}
             <div className="grid sm:grid-cols-2 gap-3">
