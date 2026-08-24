@@ -756,6 +756,24 @@ const IPD = () => {
                             </div>
                           )}
                         </button>
+                        {bed.status === "Occupied" && bed.admissionId && (
+                          <button
+                            type="button"
+                            title="Transfer this patient"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const adm = admissions.find((a) => a.id === bed.admissionId);
+                              if (!adm) { toast.error("Admission not found for this bed"); return; }
+                              setSelectedAdmission(adm);
+                              setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" });
+                              setShowBedTransferDialog(true);
+                            }}
+                            className="absolute -top-1.5 -right-1.5 rounded-full bg-card border border-border shadow p-1 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+                          >
+                            <ArrowLeftRight className="h-3 w-3" />
+                          </button>
+                        )}
+                        </div>
                       ))}
                     </div>
                   </CardContent>
