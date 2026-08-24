@@ -155,7 +155,9 @@ export const prescriptionOrderService = {
     return data as { order_id: string | null; status: string; updated: boolean };
   },
 
-  async list(statuses: PrescriptionOrderStatus[] = ["Pending", "Dispensed"]): Promise<PrescriptionOrder[]> {
+  async list(
+    statuses: PrescriptionOrderStatus[] = ["Pending", "Accepted", "Partially Dispensed", "Dispensed"],
+  ): Promise<PrescriptionOrder[]> {
     const { data, error } = await (supabase as any)
       .from("prescription_orders")
       .select("*, prescription_order_items(*)")
