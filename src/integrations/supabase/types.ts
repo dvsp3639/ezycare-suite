@@ -3536,6 +3536,8 @@ export type Database = {
           medicine_name: string
           order_id: string
           quantity: number
+          quantity_dispensed: number
+          route: string | null
           status: string
         }
         Insert: {
@@ -3554,6 +3556,8 @@ export type Database = {
           medicine_name: string
           order_id: string
           quantity?: number
+          quantity_dispensed?: number
+          route?: string | null
           status?: string
         }
         Update: {
@@ -3572,6 +3576,8 @@ export type Database = {
           medicine_name?: string
           order_id?: string
           quantity?: number
+          quantity_dispensed?: number
+          route?: string | null
           status?: string
         }
         Relationships: [
@@ -3593,16 +3599,27 @@ export type Database = {
       }
       prescription_orders: {
         Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          admission_id: string | null
           appointment_id: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cancelled_by_name: string | null
           completed_at: string | null
           created_at: string
           daycare_session_id: string | null
           diagnosis: string | null
           dispensed_at: string | null
+          dispensed_by: string | null
+          dispensed_by_name: string | null
           doctor_name: string
           hospital_id: string
           id: string
           mobile: string | null
+          ordered_by: string | null
+          ordered_by_name: string | null
           patient_id: string | null
           patient_name: string
           pharmacy_order_id: string | null
@@ -3611,18 +3628,30 @@ export type Database = {
           source: string
           status: string
           updated_at: string
+          ward_bed: string | null
         }
         Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          admission_id?: string | null
           appointment_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           completed_at?: string | null
           created_at?: string
           daycare_session_id?: string | null
           diagnosis?: string | null
           dispensed_at?: string | null
+          dispensed_by?: string | null
+          dispensed_by_name?: string | null
           doctor_name?: string
           hospital_id: string
           id?: string
           mobile?: string | null
+          ordered_by?: string | null
+          ordered_by_name?: string | null
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
@@ -3631,18 +3660,30 @@ export type Database = {
           source?: string
           status?: string
           updated_at?: string
+          ward_bed?: string | null
         }
         Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          admission_id?: string | null
           appointment_id?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           completed_at?: string | null
           created_at?: string
           daycare_session_id?: string | null
           diagnosis?: string | null
           dispensed_at?: string | null
+          dispensed_by?: string | null
+          dispensed_by_name?: string | null
           doctor_name?: string
           hospital_id?: string
           id?: string
           mobile?: string | null
+          ordered_by?: string | null
+          ordered_by_name?: string | null
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
@@ -3651,8 +3692,16 @@ export type Database = {
           source?: string
           status?: string
           updated_at?: string
+          ward_bed?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "prescription_orders_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "prescription_orders_appointment_id_fkey"
             columns: ["appointment_id"]
@@ -5358,6 +5407,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_prescription_order: { Args: { _order_id: string }; Returns: Json }
       allocate_vendor_advance: {
         Args: { _amount: number; _bill_id: string; _vendor_id: string }
         Returns: Json
@@ -5405,12 +5455,20 @@ export type Database = {
             }
             Returns: Json
           }
+      cancel_ipd_medication_order: {
+        Args: { _order_id: string; _reason: string }
+        Returns: Json
+      }
       cancel_prescription_order_item: {
         Args: { _item_id: string; _reason: string }
         Returns: Json
       }
       complete_prescription_order: {
         Args: { _order_id: string; _pharmacy_order_id?: string }
+        Returns: Json
+      }
+      create_ipd_medication_order: {
+        Args: { _admission_id: string; _items: Json }
         Returns: Json
       }
       create_pharmacy_sale: {
@@ -5556,6 +5614,10 @@ export type Database = {
       record_medicine_pick: {
         Args: { _medicine_id: string; _query?: string }
         Returns: undefined
+      }
+      record_prescription_dispense: {
+        Args: { _items: Json; _order_id: string; _pharmacy_order_id?: string }
+        Returns: Json
       }
       record_rx_correction: {
         Args: {

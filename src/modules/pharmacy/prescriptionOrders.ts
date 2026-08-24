@@ -1,6 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type PrescriptionOrderStatus = "Pending" | "Dispensed" | "Completed" | "Cancelled";
+export type PrescriptionOrderStatus =
+  | "Pending"
+  | "Accepted"
+  | "Partially Dispensed"
+  | "Dispensed"
+  | "Completed"
+  | "Cancelled";
 export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
 export interface PrescriptionOrderItem {
@@ -8,10 +14,12 @@ export interface PrescriptionOrderItem {
   medicineId: string | null;
   medicineName: string;
   dosage: string;
+  route: string;
   frequency: string;
   duration: string;
   instructions: string;
   quantity: number;
+  quantityDispensed: number;
   /** Per-line status — a single out-of-stock medicine can be cancelled without touching the rest. */
   status: PrescriptionOrderItemStatus;
   cancelReason: string;
@@ -23,6 +31,8 @@ export interface PrescriptionOrder {
   id: string;
   appointmentId: string | null;
   daycareSessionId: string | null;
+  admissionId: string | null;
+  wardBed: string;
   source: string;
   patientId: string | null;
   patientName: string;
@@ -31,14 +41,19 @@ export interface PrescriptionOrder {
   age: number | null;
   gender: string;
   doctorName: string;
+  orderedByName: string;
   diagnosis: string;
   status: PrescriptionOrderStatus;
   prescribedAt: string;
+  acceptedAt: string | null;
   dispensedAt: string | null;
   completedAt: string | null;
+  dispensedByName: string;
+  cancelReason: string;
   pharmacyOrderId: string | null;
   items: PrescriptionOrderItem[];
 }
+
 
 /** Per-day dose count derived from the doctor's frequency label. */
 const FREQ_PER_DAY: Record<string, number> = {
@@ -65,6 +80,8 @@ function mapOrder(row: any): PrescriptionOrder {
     id: row.id,
     appointmentId: row.appointment_id,
     daycareSessionId: row.daycare_session_id ?? null,
+    admissionId: row.admission_id ?? null,
+    wardBed: row.ward_bed || "",
     source: row.source || (row.daycare_session_id ? "Day Care" : "OPD"),
     patientId: row.patient_id,
     patientName: row.patient_name || "",
@@ -73,26 +90,33 @@ function mapOrder(row: any): PrescriptionOrder {
     age: row.__age ?? null,
     gender: row.__gender || "",
     doctorName: row.doctor_name || "",
+    orderedByName: row.ordered_by_name || "",
     diagnosis: row.diagnosis || "",
     status: (row.status || "Pending") as PrescriptionOrderStatus,
     prescribedAt: row.prescribed_at,
+    acceptedAt: row.accepted_at || null,
     dispensedAt: row.dispensed_at,
     completedAt: row.completed_at,
+    dispensedByName: row.dispensed_by_name || "",
+    cancelReason: row.cancel_reason || "",
     pharmacyOrderId: row.pharmacy_order_id,
     items: (row.prescription_order_items || []).map((i: any) => ({
       id: i.id,
       medicineId: i.medicine_id,
       medicineName: i.medicine_name,
       dosage: i.dosage || "",
+      route: i.route || "",
       frequency: i.frequency || "",
       duration: i.duration || "",
       instructions: i.instructions || "",
       quantity: Number(i.quantity) || 1,
+      quantityDispensed: Number(i.quantity_dispensed) || 0,
       status: (i.status || "Pending") as PrescriptionOrderItemStatus,
       cancelReason: i.cancel_reason || "",
       cancelledAt: i.cancelled_at || null,
       cancelledByName: i.cancelled_by_name || "",
     })),
+
   };
 }
 
@@ -131,7 +155,9 @@ export const prescriptionOrderService = {
     return data as { order_id: string | null; status: string; updated: boolean };
   },
 
-  async list(statuses: PrescriptionOrderStatus[] = ["Pending", "Dispensed"]): Promise<PrescriptionOrder[]> {
+  async list(
+    statuses: PrescriptionOrderStatus[] = ["Pending", "Accepted", "Partially Dispensed", "Dispensed"],
+  ): Promise<PrescriptionOrder[]> {
     const { data, error } = await (supabase as any)
       .from("prescription_orders")
       .select("*, prescription_order_items(*)")
@@ -155,6 +181,83 @@ export const prescriptionOrderService = {
       const p = byReg.get(r.registration_number);
       return mapOrder({ ...r, __age: p?.age ?? null, __gender: p?.gender || "", mobile: r.mobile || p?.mobile || "" });
     });
+  },
+
+  /** All medication orders raised for one IPD admission (any status). */
+  async listForAdmission(admissionId: string): Promise<PrescriptionOrder[]> {
+    const { data, error } = await (supabase as any)
+      .from("prescription_orders")
+      .select("*, prescription_order_items(*)")
+      .eq("admission_id", admissionId)
+      .order("prescribed_at", { ascending: false });
+    if (error) throw error;
+    return (data || []).map((r: any) => mapOrder(r));
+  },
+
+  /** Ward-side: raise a medication order for an admitted patient. Clinical only — no stock, no billing. */
+  async createIpdOrder(
+    admissionId: string,
+    items: {
+      medicineId?: string | null;
+      medicineName: string;
+      dosage?: string;
+      route?: string;
+      frequency?: string;
+      duration?: string;
+      instructions?: string;
+      quantity: number;
+    }[],
+  ) {
+    const payload = items
+      .filter((i) => (i.medicineName || "").trim() && Number(i.quantity) > 0)
+      .map((i) => ({
+        medicine_id: i.medicineId || null,
+        medicine_name: i.medicineName.trim(),
+        dosage: i.dosage || "",
+        route: i.route || "",
+        frequency: i.frequency || "",
+        duration: i.duration || "",
+        instructions: i.instructions || "",
+        quantity: Number(i.quantity),
+      }));
+    const { data, error } = await (supabase as any).rpc("create_ipd_medication_order", {
+      _admission_id: admissionId,
+      _items: payload,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string; items: number };
+  },
+
+  /** Ward-side cancellation — allowed only while the order is still Pending in pharmacy. */
+  async cancelIpdOrder(orderId: string, reason: string) {
+    const { data, error } = await (supabase as any).rpc("cancel_ipd_medication_order", {
+      _order_id: orderId,
+      _reason: reason,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string };
+  },
+
+  /** Pharmacy acknowledges the order — it can no longer be cancelled from the ward. */
+  async accept(orderId: string) {
+    const { data, error } = await (supabase as any).rpc("accept_prescription_order", { _order_id: orderId });
+    if (error) throw error;
+    return data as { order_id: string; status: string; changed: boolean };
+  },
+
+  /** Records what was actually dispensed (supports partial dispensing across visits). */
+  async recordDispense(
+    orderId: string,
+    items: { itemId: string; quantity: number }[],
+    pharmacyOrderId?: string,
+  ) {
+    const { data, error } = await (supabase as any).rpc("record_prescription_dispense", {
+      _order_id: orderId,
+      _items: items.map((i) => ({ item_id: i.itemId, quantity: i.quantity })),
+      _pharmacy_order_id: pharmacyOrderId || null,
+    });
+    if (error) throw error;
+    return data as { order_id: string; status: string; pending_qty: number; changed: boolean };
   },
 
   /** Marks the order dispensed+completed exactly once (guards duplicate stock deduction). */

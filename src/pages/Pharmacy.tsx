@@ -237,6 +237,8 @@ const Pharmacy = () => {
 
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
   const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    // Pharmacy acknowledgement — locks ward-side cancellation for IPD orders.
+    prescriptionOrderService.accept(order.id).then(() => setRxQueueToken((t) => t + 1)).catch(() => {});
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
     // Prescription order details take precedence so age / gender / doctor are never blank.
     setSelectedPatient({
@@ -251,20 +253,26 @@ const Pharmacy = () => {
       diagnosis: order.diagnosis || patient?.diagnosis || "",
     } as ClinicPatient);
     // Cancelled (e.g. out-of-stock) lines are never dispensed, billed or deducted.
-    const items: PharmacyOrderItem[] = order.items.filter((pi) => pi.status !== "Cancelled").map((pi) => {
-      const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
-      const qty = pi.quantity || 1;
-      return {
-        medicineId: med?.id ?? "",
-        medicineName: med?.name ?? pi.medicineName,
-        batchNo: med?.batchNo ?? "",
-        quantity: qty,
-        mrp: med?.mrp ?? 0,
-        discount: 0,
-        gstPercent: med?.gstPercent ?? 12,
-        amount: (med?.mrp ?? 0) * qty,
-      };
-    });
+    const items: PharmacyOrderItem[] = order.items
+      .filter((pi) => pi.status !== "Cancelled")
+      .map((pi) => {
+        const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
+        // Only the remaining quantity is loaded — supports partial dispensing across visits.
+        const remaining = Math.max((pi.quantity || 1) - (pi.quantityDispensed || 0), 0);
+        const available = Math.max(Number(med?.stock ?? 0), 0);
+        const qty = Math.max(Math.min(remaining, available || remaining), 0);
+        return {
+          medicineId: med?.id ?? "",
+          medicineName: med?.name ?? pi.medicineName,
+          batchNo: med?.batchNo ?? "",
+          quantity: qty,
+          mrp: med?.mrp ?? 0,
+          discount: 0,
+          gstPercent: med?.gstPercent ?? 12,
+          amount: (med?.mrp ?? 0) * qty,
+        };
+      })
+      .filter((i) => i.quantity > 0);
     const missing = items.filter((i) => !i.medicineId).map((i) => i.medicineName);
     setActiveRxOrder(order);
     setOrderItems(items);
@@ -434,7 +442,26 @@ const Pharmacy = () => {
       // Close the doctor's prescription order once — guarded server-side against double dispensing
       if (activeRxOrder && !isReturn) {
         try {
-          await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          if (activeRxOrder.source === "IPD") {
+            // IPD supports partial dispensing: record exactly what left the counter.
+            const dispensed = activeRxOrder.items
+              .filter((ri) => ri.status !== "Cancelled")
+              .map((ri) => {
+                const line = orderItems.find(
+                  (ci) =>
+                    (ri.medicineId && ci.medicineId === ri.medicineId) ||
+                    ci.medicineName.toLowerCase() === ri.medicineName.toLowerCase(),
+                );
+                return { itemId: ri.id, quantity: line?.quantity ?? 0 };
+              })
+              .filter((d) => d.quantity > 0);
+            const res = await prescriptionOrderService.recordDispense(activeRxOrder.id, dispensed, (created as any)?.id);
+            if (res?.status === "Partially Dispensed") {
+              toast.info("Partially dispensed — remaining quantity stays pending for this admission");
+            }
+          } else {
+            await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          }
           setActiveRxOrder(null);
           setRxQueueToken((t) => t + 1);
         } catch (e) { console.warn("prescription order completion failed", e); }

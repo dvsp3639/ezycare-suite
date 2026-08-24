@@ -87,7 +87,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold text-sm text-foreground">Prescription &amp; Day Care Orders</h2>
+          <h2 className="font-semibold text-sm text-foreground">Prescription, Day Care &amp; IPD Orders</h2>
           <Badge variant="secondary" className="text-[10px]">{orders.length} pending</Badge>
         </div>
         <Button size="sm" variant="ghost" onClick={load} disabled={loading}>
@@ -115,6 +115,11 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   {o.source === "Day Care" && (
                     <Badge variant="outline" className="ml-2 text-[10px] border-info/40 text-info">Day Care</Badge>
                   )}
+                  {o.source === "IPD" && (
+                    <Badge variant="outline" className="ml-2 text-[10px] border-primary/40 text-primary">
+                      IPD{o.wardBed ? ` · ${o.wardBed}` : ""}
+                    </Badge>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>{o.age != null ? `${o.age} yrs` : "—"} · {o.gender || "—"}</span>
@@ -125,7 +130,13 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   {o.items.some((i) => i.status === "Cancelled") && (
                     <span className="text-destructive">· {o.items.filter((i) => i.status === "Cancelled").length} cancelled</span>
                   )}
+                  {o.status === "Partially Dispensed" && (
+                    <span className="text-amber-600">
+                      · pending {o.items.reduce((s, i) => s + Math.max(i.quantity - i.quantityDispensed, 0), 0)} unit(s)
+                    </span>
+                  )}
                 </p>
+
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={o.status === "Pending" ? "secondary" : "default"} className="text-[10px]">{o.status}</Badge>
@@ -167,9 +178,11 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   <TableRow>
                     <TableHead>Medicine</TableHead>
                     <TableHead>Dosage</TableHead>
+                    <TableHead>Route</TableHead>
                     <TableHead>Frequency</TableHead>
                     <TableHead>Duration</TableHead>
                     <TableHead className="text-right">Qty</TableHead>
+                    <TableHead className="text-right">Dispensed</TableHead>
                     <TableHead className="text-right">Stock</TableHead>
                     <TableHead className="text-right">Action</TableHead>
                   </TableRow>
@@ -195,9 +208,11 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                           )}
                         </TableCell>
                         <TableCell className="text-xs">{i.dosage || "—"}</TableCell>
+                        <TableCell className="text-xs">{i.route || "—"}</TableCell>
                         <TableCell className="text-xs">{i.frequency || "—"}</TableCell>
                         <TableCell className="text-xs">{i.duration || "—"}</TableCell>
                         <TableCell className="text-xs text-right">{i.quantity}</TableCell>
+                        <TableCell className="text-xs text-right">{i.quantityDispensed}</TableCell>
                         <TableCell className={cn("text-xs text-right", (short || outOfStock) && "text-destructive font-medium")}>
                           {outOfStock ? (
                             <Badge variant="destructive" className="text-[10px]">Out of Stock</Badge>

@@ -39,6 +39,7 @@ import {
   type VisitTemplate,
 } from "@/modules/ipd/visitTemplates";
 import { NurseNoteDialog, NurseNotesCard, type NurseNoteRow } from "@/components/ipd/NurseNoteDialog";
+import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/ipd/IpdMedicationOrderDialog";
 
 
 
@@ -150,6 +151,7 @@ const IPD = () => {
   const [showDoctorNoteDialog, setShowDoctorNoteDialog] = useState(false);
   const [showNurseNoteDialog, setShowNurseNoteDialog] = useState(false);
   const [showMedicineDialog, setShowMedicineDialog] = useState(false);
+  const [medOrderToken, setMedOrderToken] = useState(0);
   const [showSurgicalDialog, setShowSurgicalDialog] = useState(false);
   const [showDiagnosticDialog, setShowDiagnosticDialog] = useState(false);
   const [showBedTransferDialog, setShowBedTransferDialog] = useState(false);
@@ -175,7 +177,6 @@ const IPD = () => {
   const [showCustomInstruction, setShowCustomInstruction] = useState(false);
 
   const [addendumParent, setAddendumParent] = useState<NurseNoteRow | null>(null);
-  const [medForm, setMedForm] = useState({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
   const [surgForm, setSurgForm] = useState({ procedureName: "", surgeon: "", notes: "", cost: 0 });
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
   const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "" });
@@ -446,21 +447,6 @@ const IPD = () => {
   };
 
 
-  const handleAddMedicine = async () => {
-    if (!selectedAdmission || !medForm.medicineName) { toast.error("Medicine name required"); return; }
-    try {
-      await ipdService.createMedicineEntry({
-        admission_id: selectedAdmission.id, entry_date: istDateStr(),
-        medicine_name: medForm.medicineName, dosage: medForm.dosage, frequency: medForm.frequency,
-        quantity: medForm.quantity, unit_price: medForm.unitPrice, total: medForm.quantity * medForm.unitPrice,
-      } as any);
-      const me = await ipdService.getMedicineEntries(selectedAdmission.id);
-      setMedicineEntries(me.map((m: any) => ({ id: m.id, admissionId: m.admissionId, date: m.entryDate, medicineName: m.medicineName, dosage: m.dosage, frequency: m.frequency, quantity: m.quantity, unitPrice: m.unitPrice, total: m.total })));
-      toast.success("Medicine entry added");
-    } catch (err: any) { toast.error(err.message || "Failed"); }
-    setShowMedicineDialog(false);
-    setMedForm({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
-  };
 
   const handleAddSurgical = async () => {
     if (!selectedAdmission || !surgForm.procedureName) { toast.error("Procedure name required"); return; }
@@ -795,7 +781,7 @@ const IPD = () => {
                     <div className="flex gap-2 flex-wrap">
                       <Button size="sm" variant="outline" onClick={openDoctorNoteDialog}><Stethoscope className="h-3.5 w-3.5 mr-1" /> Doctor Note</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowNurseNoteDialog(true)}><ClipboardList className="h-3.5 w-3.5 mr-1" /> Nurse Note</Button>
-                      <Button size="sm" variant="outline" onClick={() => setShowMedicineDialog(true)}><Pill className="h-3.5 w-3.5 mr-1" /> Medicine</Button>
+                      <Button size="sm" variant="outline" onClick={() => setShowMedicineDialog(true)}><Pill className="h-3.5 w-3.5 mr-1" /> Medicine Order</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowSurgicalDialog(true)}><Scissors className="h-3.5 w-3.5 mr-1" /> Surgical</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowDiagnosticDialog(true)}><Microscope className="h-3.5 w-3.5 mr-1" /> Diagnostic</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowBedTransferDialog(true)}><ArrowLeftRight className="h-3.5 w-3.5 mr-1" /> Transfer</Button>
@@ -861,11 +847,14 @@ const IPD = () => {
               />
 
 
-              {/* Medicine Entries */}
-              <Card className="border border-border">
-                <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Pill className="h-4 w-4 text-success" /> Medicine Entries ({admMedicines.length}) — ₹{admMedicines.reduce((s, m) => s + m.total, 0)}</CardTitle></CardHeader>
-                <CardContent>
-                  {admMedicines.length === 0 ? <p className="text-sm text-muted-foreground">No medicines added</p> : (
+              {/* Medication Orders (ward → pharmacy) */}
+              <IpdMedicationOrdersCard admissionId={selectedAdmission.id} refreshToken={medOrderToken} />
+
+              {/* Legacy medicine entries (kept for existing billing history) */}
+              {admMedicines.length > 0 && (
+                <Card className="border border-border">
+                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Pill className="h-4 w-4 text-muted-foreground" /> Earlier Medicine Entries ({admMedicines.length}) — ₹{admMedicines.reduce((s, m) => s + m.total, 0)}</CardTitle></CardHeader>
+                  <CardContent>
                     <Table>
                       <TableHeader><TableRow className="bg-muted/30"><TableHead>Date</TableHead><TableHead>Medicine</TableHead><TableHead>Dosage</TableHead><TableHead>Freq</TableHead><TableHead>Qty</TableHead><TableHead>Price</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
                       <TableBody>
@@ -874,9 +863,10 @@ const IPD = () => {
                         ))}
                       </TableBody>
                     </Table>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
+
 
               {/* Surgical Entries */}
               <Card className="border border-border">
@@ -1336,28 +1326,19 @@ const IPD = () => {
       )}
 
 
-      {/* Medicine Dialog */}
-      <Dialog open={showMedicineDialog} onOpenChange={setShowMedicineDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Medicine Entry</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Medicine Name</Label><Input value={medForm.medicineName} onChange={(e) => setMedForm({ ...medForm, medicineName: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Dosage</Label><Input value={medForm.dosage} onChange={(e) => setMedForm({ ...medForm, dosage: e.target.value })} placeholder="500mg" /></div>
-              <div><Label>Frequency</Label>
-                <Select value={medForm.frequency} onValueChange={(v) => setMedForm({ ...medForm, frequency: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="OD">OD</SelectItem><SelectItem value="BD">BD</SelectItem><SelectItem value="TDS">TDS</SelectItem><SelectItem value="QID">QID</SelectItem><SelectItem value="SOS">SOS</SelectItem><SelectItem value="STAT">STAT</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div><Label>Quantity</Label><Input type="number" value={medForm.quantity} onChange={(e) => setMedForm({ ...medForm, quantity: +e.target.value })} /></div>
-              <div><Label>Unit Price (₹)</Label><Input type="number" value={medForm.unitPrice} onChange={(e) => setMedForm({ ...medForm, unitPrice: +e.target.value })} /></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Total: ₹{medForm.quantity * medForm.unitPrice}</p>
-          </div>
-          <DialogFooter><Button onClick={handleAddMedicine}>Add Medicine</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Medication Order Dialog (ward → pharmacy) */}
+      {selectedAdmission && (
+        <IpdMedicationOrderDialog
+          open={showMedicineDialog}
+          onOpenChange={setShowMedicineDialog}
+          admissionId={selectedAdmission.id}
+          patientLabel={`${selectedAdmission.patientName} · ${selectedAdmission.registrationNumber}`}
+          wardBed={`${selectedAdmission.wardName} / Bed ${selectedAdmission.bedNumber}`}
+          doctorName={selectedAdmission.admittingDoctor}
+          onSaved={() => setMedOrderToken((t) => t + 1)}
+        />
+      )}
+
 
       {/* Surgical Dialog */}
       <Dialog open={showSurgicalDialog} onOpenChange={setShowSurgicalDialog}>
