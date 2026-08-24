@@ -243,10 +243,21 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     if (!rows.length) return toast.error("Enter at least one payment amount");
     const missingRef = rows.find((r) => MODES_NEEDING_REF.includes(r.mode) && !r.reference_no);
     if (missingRef) return toast.error(`${missingRef.mode} needs a transaction / reference number`);
+    const total = rows.reduce((s, r) => s + r.amount, 0);
+    let allowExcess = paymentKind === "advance";
+    if (paymentKind === "payment" && bill && total > bill.balanceDue + 0.01) {
+      const excess = total - bill.balanceDue;
+      const keep = window.confirm(
+        `Payment exceeds the current balance by ${money(excess)}. Record the extra amount as an advance?`,
+      );
+      if (!keep) return;
+      allowExcess = true;
+    }
     const ok = await run(
-      () => ipdBillingService.addPayment(bill!.id, paymentKind, rows, paymentKind === "advance"),
+      () => ipdBillingService.addPayment(bill!.id, paymentKind, rows, allowExcess),
       "Payment recorded",
     );
+
     if (ok) { setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
   };
 
