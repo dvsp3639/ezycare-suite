@@ -528,50 +528,84 @@ const Diagnostics = () => {
     return matchCat && matchSearch;
   });
 
+  const emptyParam = () => ({ name: "", unit: "", resultType: "numeric", ranges: [{ normalRange: "", sex: "any", minAge: null as number | null, maxAge: null as string | null }] });
+
   const openAddTest = () => {
-    setTestForm({ name: "", category: "Blood", price: "" });
-    setTestParams([{ name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]);
+    setTestForm({ name: "", category: "Blood", price: "", testType: "single", sampleType: "", tatHours: "", description: "" });
+    setTestParams([emptyParam()]);
     setEditTest(null);
     setShowAddTest(true);
   };
 
   const openEditTest = (test: LabTestCatalogItem) => {
-    setTestForm({ name: test.name, category: test.category, price: String(test.price) });
+    setTestForm({
+      name: test.name,
+      category: test.category,
+      price: String(test.price),
+      testType: (test as any).testType === "panel" ? "panel" : "single",
+      sampleType: (test as any).sampleType || "",
+      tatHours: (test as any).tatHours != null ? String((test as any).tatHours) : "",
+      description: (test as any).description || "",
+    });
     setTestParams(
       (test.parameters || []).length > 0
         ? (test.parameters || []).map((p: any) => ({
-            name: p.name, unit: p.unit || "",
+            name: p.name, unit: p.unit || "", resultType: p.resultType || "numeric",
             ranges: (p.ranges || []).map((r: any) => ({
               normalRange: r.normalRange || r.normal_range || "", sex: r.sex || "any", minAge: r.minAge ?? null, maxAge: r.maxAge ?? null,
             })),
           }))
-        : [{ name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]
+        : [emptyParam()]
     );
     setEditTest(test);
     setShowAddTest(true);
   };
 
-  const addParamRow = () => setTestParams((prev) => [...prev, { name: "", unit: "", ranges: [{ normalRange: "", sex: "any", minAge: null, maxAge: null }] }]);
+  const addParamRow = () => setTestParams((prev) => [...prev, emptyParam()]);
   const removeParamRow = (idx: number) => setTestParams((prev) => prev.filter((_, i) => i !== idx));
   const updateParamRow = (idx: number, field: string, value: string) => {
     setTestParams((prev) => prev.map((p, i) => i === idx ? { ...p, [field]: value } : p));
+  };
+  const moveParamRow = (idx: number, dir: -1 | 1) => {
+    setTestParams((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return next;
+    });
   };
 
   const handleSaveTest = () => {
     if (!testForm.name.trim()) { toast.error("Test name is required"); return; }
     if (!testForm.price || Number(testForm.price) <= 0) { toast.error("Valid price is required"); return; }
     const validParams = testParams.filter((p) => p.name.trim());
-    const paramsSave = validParams.map((p) => ({
+    if (testForm.testType === "panel" && validParams.length === 0) {
+      toast.error("A panel/profile needs at least one parameter"); return;
+    }
+    const paramsSave = validParams.map((p, pi) => ({
       name: p.name, unit: p.unit,
+      result_type: (p.resultType || "numeric") as any,
+      display_order: pi,
       ranges: p.ranges.filter((r) => r.normalRange.trim()).map((r) => ({
         normal_range: r.normalRange, sex: r.sex || "any", min_age: r.minAge ?? null, max_age: r.maxAge ?? null,
       })),
     }));
 
+    const base = {
+      name: testForm.name,
+      category: testForm.category as any,
+      price: Number(testForm.price),
+      testType: testForm.testType,
+      sampleType: testForm.sampleType || null,
+      tatHours: testForm.tatHours ? Number(testForm.tatHours) : null,
+      description: testForm.description || null,
+    } as any;
+
     if (editTest) {
       updateTestMutation.mutate({
         id: editTest.id,
-        updates: { name: testForm.name, category: testForm.category as any, price: Number(testForm.price) },
+        updates: base,
         parameters: paramsSave,
       }, {
         onSuccess: () => { toast.success(`Test "${testForm.name}" updated`); setShowAddTest(false); },
@@ -579,7 +613,7 @@ const Diagnostics = () => {
       });
     } else {
       createTestMutation.mutate({
-        item: { name: testForm.name, category: testForm.category as any, price: Number(testForm.price) },
+        item: base,
         parameters: paramsSave,
       }, {
         onSuccess: () => { toast.success(`Test "${testForm.name}" added to catalog`); setShowAddTest(false); },
