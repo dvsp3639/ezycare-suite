@@ -731,8 +731,8 @@ const IPD = () => {
                   <CardContent className="pt-4">
                     <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
                       {wardBeds.map((bed) => (
+                        <div key={bed.id} className="relative">
                         <button
-                          key={bed.id}
                           onClick={() => handleBedClick(bed)}
                           disabled={bed.status === "Under Maintenance"}
                           className={cn(
