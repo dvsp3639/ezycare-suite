@@ -479,8 +479,16 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                 </Button>
                 <Button
                   disabled={busy || !items.length}
-                  onClick={() => {
-                    if (bill.balanceDue > 0 && !window.confirm(`Balance due of ${money(bill.balanceDue)} is unpaid. Finalise anyway?`)) return;
+                  onClick={async () => {
+                    // Always finalise on the latest charges, never on stale data.
+                    await collect();
+                    const fresh = (await refetch()).data?.bill;
+                    const due = fresh?.balanceDue ?? bill.balanceDue;
+                    if (Object.keys(sourceErrors).length) {
+                      toast.error("Some charge sources failed to load. Retry them before finalising.");
+                      return;
+                    }
+                    if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
                     run(() => ipdBillingService.finalize(bill.id), "Final bill generated and locked");
                   }}
                 >
