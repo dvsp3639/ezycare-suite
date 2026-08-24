@@ -5,17 +5,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X } from "lucide-react";
 import { istDisplayDate } from "@/lib/datetime";
+import { toast } from "sonner";
+import type { Medicine } from "@/modules/pharmacy/types";
 
 export interface DischargeMedicine {
+  medicineId?: string | null;
   name: string;
   dose: string;
   frequency: string;
   duration: string;
+  quantity: number;
+  unit?: string;
   instructions: string;
 }
 
@@ -43,7 +49,34 @@ export const EMPTY_DISCHARGE_FORM: DischargeFormValue = {
 
 export const CONDITION_OPTIONS = ["Stable", "Improved", "Referred", "Against Medical Advice (AMA)", "Other"];
 
-const FREQUENCIES = ["OD", "BD", "TDS", "QID", "HS", "SOS", "STAT"];
+/** Plain-language frequency is primary; the abbreviation is shown as secondary text. */
+export const FREQUENCY_OPTIONS: { code: string; label: string; perDay: number }[] = [
+  { code: "OD", label: "Once daily", perDay: 1 },
+  { code: "BD", label: "Twice daily", perDay: 2 },
+  { code: "TDS", label: "Three times daily", perDay: 3 },
+  { code: "QID", label: "Four times daily", perDay: 4 },
+  { code: "HS", label: "At bedtime", perDay: 1 },
+  { code: "SOS", label: "When required", perDay: 0 },
+  { code: "STAT", label: "Immediately", perDay: 0 },
+];
+
+export const frequencyLabel = (code: string) => FREQUENCY_OPTIONS.find((f) => f.code === code)?.label || code;
+
+const QUICK_QTY = [5, 10, 15, 20, 30];
+
+/** Dose × doses-per-day × days, e.g. 1 tablet × once daily × 5 days = 5. */
+function suggestQuantity(dose: string, frequency: string, duration: string): number {
+  const perDay = FREQUENCY_OPTIONS.find((f) => f.code === frequency)?.perDay ?? 1;
+  const days = parseInt(String(duration || "").replace(/[^0-9]/g, ""), 10);
+  const doseUnits = parseFloat(String(dose || "").replace(/[^0-9.]/g, "")) || 1;
+  if (!perDay || !days || Number.isNaN(days)) return 0;
+  return Math.max(1, Math.min(Math.ceil(doseUnits * perDay * days), 500));
+}
+
+const emptyMed = (): DischargeMedicine => ({
+  medicineId: null, name: "", dose: "1 tablet", frequency: "OD", duration: "5 days", quantity: 5, unit: "", instructions: "",
+});
+
 
 interface PatientInfo {
   patientName: string;
