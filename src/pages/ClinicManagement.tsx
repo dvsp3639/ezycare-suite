@@ -1589,32 +1589,61 @@ const ClinicManagement = () => {
                           placeholder="Type to search tests (e.g. CBC, sugar, thyroid)..."
                           className="h-9 text-xs"
                         />
-                        {labSearch.trim().length > 0 && (
-                          <div className="max-h-56 overflow-y-auto border border-border rounded-md bg-popover divide-y divide-border">
-                            {labTestCatalog
-                              .filter((t: any) => t.name.toLowerCase().includes(labSearch.trim().toLowerCase()))
-                              .slice()
-                              .sort((a: any, b: any) => (Number(!!b.isFavorite) - Number(!!a.isFavorite)) || a.name.localeCompare(b.name))
-                              .slice(0, 50)
-                              .map((t: any) => {
-                                const checked = selectedLabTests.includes(t.name);
-                                return (
-                                  <button
-                                    type="button"
-                                    key={t.id}
-                                    onClick={() => setSelectedLabTests((prev) => (checked ? prev.filter((n) => n !== t.name) : [...prev, t.name]))}
-                                    className={cn("w-full text-left px-3 py-2 text-xs flex items-center justify-between hover:bg-accent", checked && "bg-accent/60")}
-                                  >
-                                    <span>{t.isFavorite ? "⭐ " : ""}{t.name}</span>
-                                    <span className="text-muted-foreground">{t.price ? `₹${t.price}` : ""}{checked ? " ✓" : ""}</span>
-                                  </button>
-                                );
-                              })}
-                            {labTestCatalog.filter((t: any) => t.name.toLowerCase().includes(labSearch.trim().toLowerCase())).length === 0 && (
-                              <div className="px-3 py-2 text-xs text-muted-foreground">No tests found</div>
-                            )}
-                          </div>
-                        )}
+                        {labSearch.trim().length > 0 && (() => {
+                          const q = labSearch.trim().toLowerCase();
+                          const matches = labTestCatalog
+                            .filter((t: any) => t.name.toLowerCase().includes(q))
+                            .slice()
+                            .sort((a: any, b: any) => (Number(!!b.isFavorite) - Number(!!a.isFavorite)) || a.name.localeCompare(b.name));
+                          const panels = matches.filter((t: any) => t.testType === "panel").slice(0, 25);
+                          const singles = matches.filter((t: any) => t.testType !== "panel").slice(0, 50);
+                          const renderRow = (t: any, isPanel: boolean) => {
+                            const checked = selectedLabTests.includes(t.name);
+                            const count = (t.parameters || []).length;
+                            return (
+                              <button
+                                type="button"
+                                key={t.id}
+                                onClick={() => setSelectedLabTests((prev) => (checked ? prev.filter((n) => n !== t.name) : [...prev, t.name]))}
+                                className={cn("w-full text-left px-3 py-2 text-xs flex items-start justify-between gap-2 hover:bg-accent", checked && "bg-accent/60")}
+                              >
+                                <span className="min-w-0">
+                                  <span className="flex items-center gap-1.5 flex-wrap">
+                                    {isPanel && <span aria-hidden>🩸</span>}
+                                    <span className="font-medium">{t.isFavorite ? "⭐ " : ""}{t.name}</span>
+                                    {isPanel && (
+                                      <Badge variant="outline" className="text-[9px] border-primary/30 text-primary bg-primary/5">Panel</Badge>
+                                    )}
+                                  </span>
+                                  <span className="block text-[10px] text-muted-foreground">
+                                    {t.category}{isPanel && count > 0 ? ` • includes ${count} parameters` : ""}
+                                  </span>
+                                </span>
+                                <span className="text-muted-foreground whitespace-nowrap">{t.price ? `₹${t.price}` : ""}{checked ? " ✓" : ""}</span>
+                              </button>
+                            );
+                          };
+                          return (
+                            <div className="max-h-56 overflow-y-auto border border-border rounded-md bg-popover divide-y divide-border">
+                              {panels.length > 0 && (
+                                <>
+                                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground bg-muted/50">Panels / Profiles</div>
+                                  {panels.map((t: any) => renderRow(t, true))}
+                                </>
+                              )}
+                              {singles.length > 0 && (
+                                <>
+                                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground bg-muted/50">Individual Tests</div>
+                                  {singles.map((t: any) => renderRow(t, false))}
+                                </>
+                              )}
+                              {matches.length === 0 && (
+                                <div className="px-3 py-2 text-xs text-muted-foreground">No tests found</div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs text-muted-foreground">Clinical Notes (optional)</Label>
