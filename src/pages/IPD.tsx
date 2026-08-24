@@ -41,6 +41,9 @@ import {
 import { NurseNoteDialog, NurseNotesCard, type NurseNoteRow } from "@/components/ipd/NurseNoteDialog";
 import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/ipd/IpdMedicationOrderDialog";
 import { SurgicalCaseDialog, SurgicalCasesCard } from "@/components/ipd/SurgicalCase";
+import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrderDialog";
+import { ipdLabService } from "@/modules/ipd/labs";
+import { useQuery } from "@tanstack/react-query";
 
 
 
