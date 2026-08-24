@@ -1411,20 +1411,64 @@ const IPD = () => {
 
 
       {/* Bed Transfer Dialog */}
-      <Dialog open={showBedTransferDialog} onOpenChange={setShowBedTransferDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Transfer Bed</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Current: {selectedAdmission?.wardName} / {selectedAdmission?.bedNumber}</p>
-            <div><Label>Destination Bed</Label>
-              <Select value={transferForm.toBed} onValueChange={(v) => setTransferForm({ ...transferForm, toBed: v })}>
-                <SelectTrigger><SelectValue placeholder="Select bed" /></SelectTrigger>
-                <SelectContent>{availableBedsForTransfer.map((b) => <SelectItem key={b.id} value={b.id}>{b.wardName} / {b.bedNumber}</SelectItem>)}</SelectContent>
-              </Select>
+      <Dialog open={showBedTransferDialog} onOpenChange={(o) => { setShowBedTransferDialog(o); if (!o) setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" }); }}>
+        <DialogContent className="max-w-lg max-h-[88vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-primary" /> Transfer Patient</DialogTitle></DialogHeader>
+          {selectedAdmission && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Patient</span><span className="font-medium">{selectedAdmission.patientName}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">IPD / Reg No.</span><span className="font-medium">{selectedAdmission.registrationNumber}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Current Ward</span><span className="font-medium">{selectedAdmission.wardName}</span></div>
+                <div><span className="text-[10px] uppercase text-muted-foreground block">Current Bed</span><span className="font-medium">{selectedAdmission.bedNumber}</span></div>
+              </div>
+
+              <div><Label>Transfer To Ward *</Label>
+                <Select value={transferForm.toWard} onValueChange={(v) => setTransferForm({ ...transferForm, toWard: v, toBed: "" })}>
+                  <SelectTrigger><SelectValue placeholder="Select ward" /></SelectTrigger>
+                  <SelectContent>
+                    {wards.map((w) => {
+                      const free = availableBedsForTransfer.filter((b) => b.wardId === w.id).length;
+                      return <SelectItem key={w.id} value={w.id} disabled={free === 0}>{w.name} — {free} available • ₹{w.chargePerDay}/day</SelectItem>;
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div><Label>Available Bed *</Label>
+                <Select value={transferForm.toBed} onValueChange={(v) => setTransferForm({ ...transferForm, toBed: v })} disabled={!transferForm.toWard}>
+                  <SelectTrigger><SelectValue placeholder={transferForm.toWard ? "Select available bed" : "Select a ward first"} /></SelectTrigger>
+                  <SelectContent>
+                    {availableBedsForTransfer.filter((b) => b.wardId === transferForm.toWard).map((b) => (
+                      <SelectItem key={b.id} value={b.id}>{b.bedNumber}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {transferForm.toBed && (() => {
+                const nb = beds.find((b) => b.id === transferForm.toBed);
+                const nw = wards.find((w) => w.id === nb?.wardId);
+                return (
+                  <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 flex items-center gap-2 text-sm flex-wrap">
+                    <Badge variant="outline" className="text-xs">{selectedAdmission.wardName} / {selectedAdmission.bedNumber}</Badge>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                    <Badge variant="outline" className="text-xs bg-primary/10 text-primary">{nw?.name} / {nb?.bedNumber}</Badge>
+                    <span className="text-xs text-muted-foreground ml-auto">New rate ₹{nw?.chargePerDay || 0}/day from transfer time</span>
+                  </div>
+                );
+              })()}
+
+              <div><Label>Transfer Reason (optional)</Label><Input value={transferForm.reason} onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })} placeholder="e.g. Shifted to ICU" /></div>
+              <div><Label>Notes (optional)</Label><Textarea value={transferForm.notes} onChange={(e) => setTransferForm({ ...transferForm, notes: e.target.value })} rows={2} /></div>
             </div>
-            <div><Label>Reason</Label><Textarea value={transferForm.reason} onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })} placeholder="Reason for transfer" rows={2} /></div>
-          </div>
-          <DialogFooter><Button onClick={handleBedTransfer}>Transfer</Button></DialogFooter>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBedTransferDialog(false)}>Cancel</Button>
+            <Button onClick={handleBedTransfer} disabled={!transferForm.toBed || transferring}>
+              {transferring ? "Transferring…" : "Confirm Transfer"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
