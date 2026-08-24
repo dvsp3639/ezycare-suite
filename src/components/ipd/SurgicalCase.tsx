@@ -229,10 +229,17 @@ function ChecklistDialog({ open, onOpenChange, title, description, items, state,
         </DialogHeader>
         <div className="space-y-2">
           {items.map((i) => (
-            <label key={i.key} className="flex items-start gap-3 p-2 rounded-lg border border-border hover:bg-muted/40 cursor-pointer">
-              <Checkbox checked={!!checked[i.key]} onCheckedChange={(v) => setChecked((c) => ({ ...c, [i.key]: !!v }))} />
+            <div
+              key={i.key}
+              role="button"
+              tabIndex={0}
+              onClick={() => setChecked((c) => ({ ...c, [i.key]: !c[i.key] }))}
+              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setChecked((c) => ({ ...c, [i.key]: !c[i.key] })); } }}
+              className="flex items-start gap-3 p-2 rounded-lg border border-border hover:bg-muted/40 cursor-pointer"
+            >
+              <Checkbox className="pointer-events-none mt-0.5" checked={!!checked[i.key]} />
               <span className="text-sm text-foreground">{i.label}{i.required && <span className="text-destructive"> *</span>}</span>
-            </label>
+            </div>
           ))}
           <div>
             <Label className="text-xs">Notes</Label>
