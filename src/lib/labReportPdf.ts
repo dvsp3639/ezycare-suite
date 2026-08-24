@@ -25,6 +25,7 @@ export interface LabReportPdfInput {
   hospital?: Partial<HospitalProfile>;
   config?: Partial<LabReportConfig>;
   testName: string;
+  testType?: "single" | "panel";
   category: string;
   patientName: string;
   patientRegNo: string;
