@@ -46,6 +46,8 @@ import { ipdLabService } from "@/modules/ipd/labs";
 import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, frequencyLabel, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
 import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
 import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, type IpdFinancials } from "@/modules/ipd/dischargeSummary";
+import { IpdBillingPanel } from "@/components/ipd/IpdBillingPanel";
+
 
 
 import { useQuery } from "@tanstack/react-query";
@@ -1731,24 +1733,15 @@ const IPD = () => {
       />
 
 
-      {/* Bill Dialog */}
-      <Dialog open={showBillDialog} onOpenChange={setShowBillDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Bill Summary — {selectedAdmission?.patientName}</DialogTitle></DialogHeader>
-          {billBreakdown ? (
-            <div className="space-y-3">
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm"><span>Ward Charges ({billBreakdown.days} days)</span><span className="font-medium">₹{billBreakdown.wardCharges.toLocaleString()}</span></div>
-                <div className="flex justify-between text-sm"><span>Medicines</span><span className="font-medium">₹{billBreakdown.medTotal.toLocaleString()}</span></div>
-                <div className="flex justify-between text-sm"><span>Surgical Procedures</span><span className="font-medium">₹{billBreakdown.surgTotal.toLocaleString()}</span></div>
-                <div className="flex justify-between text-sm"><span>Diagnostics</span><span className="font-medium">₹{billBreakdown.diagTotal.toLocaleString()}</span></div>
-                <div className="border-t border-border pt-2 flex justify-between text-base font-bold"><span>Grand Total</span><span>₹{billBreakdown.grandTotal.toLocaleString()}</span></div>
-              </div>
-            </div>
-          ) : <p className="text-sm text-muted-foreground">No admission selected</p>}
-          <DialogFooter><Button variant="outline" onClick={() => setShowBillDialog(false)}>Close</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* IPD Billing workspace */}
+      <IpdBillingPanel
+        open={showBillDialog}
+        onOpenChange={setShowBillDialog}
+        admission={selectedAdmission as any}
+        wardChargePerDay={wards.find((w) => w.id === selectedAdmission?.wardId)?.chargePerDay || 0}
+        profile={hospitalProfile}
+      />
+
     </div>
   );
 };

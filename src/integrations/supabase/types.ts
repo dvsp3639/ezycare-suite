@@ -2247,6 +2247,293 @@ export type Database = {
           },
         ]
       }
+      ipd_bill_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          bill_id: string
+          created_at: string
+          details: Json
+          hospital_id: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          bill_id: string
+          created_at?: string
+          details?: Json
+          hospital_id: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          bill_id?: string
+          created_at?: string
+          details?: Json
+          hospital_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_bill_audit_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_bill_items: {
+        Row: {
+          bill_id: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          category: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          description: string
+          discount: number
+          hospital_id: string
+          id: string
+          is_custom: boolean
+          note: string | null
+          occurred_at: string
+          quantity: number
+          source_module: string
+          source_ref_id: string | null
+          source_ref_table: string | null
+          tax_amount: number
+          tax_rate: number
+          total: number
+          unit_price: number
+        }
+        Insert: {
+          bill_id: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          category: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description: string
+          discount?: number
+          hospital_id: string
+          id?: string
+          is_custom?: boolean
+          note?: string | null
+          occurred_at?: string
+          quantity?: number
+          source_module?: string
+          source_ref_id?: string | null
+          source_ref_table?: string | null
+          tax_amount?: number
+          tax_rate?: number
+          total?: number
+          unit_price?: number
+        }
+        Update: {
+          bill_id?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          description?: string
+          discount?: number
+          hospital_id?: string
+          id?: string
+          is_custom?: boolean
+          note?: string | null
+          occurred_at?: string
+          quantity?: number
+          source_module?: string
+          source_ref_id?: string | null
+          source_ref_table?: string | null
+          tax_amount?: number
+          tax_rate?: number
+          total?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_bill_items_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_bill_payments: {
+        Row: {
+          amount: number
+          bill_id: string
+          created_at: string
+          hospital_id: string
+          id: string
+          kind: string
+          notes: string | null
+          paid_at: string
+          payment_mode: string
+          received_by: string | null
+          received_by_name: string | null
+          reference_no: string | null
+        }
+        Insert: {
+          amount: number
+          bill_id: string
+          created_at?: string
+          hospital_id: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          paid_at?: string
+          payment_mode: string
+          received_by?: string | null
+          received_by_name?: string | null
+          reference_no?: string | null
+        }
+        Update: {
+          amount?: number
+          bill_id?: string
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          paid_at?: string
+          payment_mode?: string
+          received_by?: string | null
+          received_by_name?: string | null
+          reference_no?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_bill_payments_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_bills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_bills: {
+        Row: {
+          admission_id: string
+          advance_total: number
+          balance_due: number
+          bill_no: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          discount_amount: number
+          discount_approved_by: string | null
+          discount_at: string | null
+          discount_by: string | null
+          discount_by_name: string | null
+          discount_reason: string | null
+          discount_type: string | null
+          discount_value: number
+          finalized_at: string | null
+          finalized_by: string | null
+          finalized_by_name: string | null
+          gross_total: number
+          hospital_id: string
+          id: string
+          net_total: number
+          notes: string | null
+          paid_total: number
+          refund_due: number
+          status: string
+          tax_amount: number
+          tax_rate: number
+          updated_at: string
+        }
+        Insert: {
+          admission_id: string
+          advance_total?: number
+          balance_due?: number
+          bill_no?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          discount_amount?: number
+          discount_approved_by?: string | null
+          discount_at?: string | null
+          discount_by?: string | null
+          discount_by_name?: string | null
+          discount_reason?: string | null
+          discount_type?: string | null
+          discount_value?: number
+          finalized_at?: string | null
+          finalized_by?: string | null
+          finalized_by_name?: string | null
+          gross_total?: number
+          hospital_id: string
+          id?: string
+          net_total?: number
+          notes?: string | null
+          paid_total?: number
+          refund_due?: number
+          status?: string
+          tax_amount?: number
+          tax_rate?: number
+          updated_at?: string
+        }
+        Update: {
+          admission_id?: string
+          advance_total?: number
+          balance_due?: number
+          bill_no?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          discount_amount?: number
+          discount_approved_by?: string | null
+          discount_at?: string | null
+          discount_by?: string | null
+          discount_by_name?: string | null
+          discount_reason?: string | null
+          discount_type?: string | null
+          discount_value?: number
+          finalized_at?: string | null
+          finalized_by?: string | null
+          finalized_by_name?: string | null
+          gross_total?: number
+          hospital_id?: string
+          id?: string
+          net_total?: number
+          notes?: string | null
+          paid_total?: number
+          refund_due?: number
+          status?: string
+          tax_amount?: number
+          tax_rate?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_bills_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: true
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lab_id_counters: {
         Row: {
           counter: number
@@ -5812,6 +6099,65 @@ export type Database = {
       hospital_reg_prefix: { Args: { _hospital_id: string }; Returns: string }
       import_purchase_invoice: {
         Args: { _audit?: Json; _invoice: Json; _items: Json; _supplier: Json }
+        Returns: Json
+      }
+      ipd_actor_name: { Args: never; Returns: string }
+      ipd_bill_add_custom_item: {
+        Args: {
+          _bill_id: string
+          _category: string
+          _description: string
+          _note: string
+          _quantity: number
+          _unit_price: number
+        }
+        Returns: Json
+      }
+      ipd_bill_add_payment: {
+        Args: {
+          _allow_excess: boolean
+          _bill_id: string
+          _kind: string
+          _splits: Json
+        }
+        Returns: Json
+      }
+      ipd_bill_cancel: {
+        Args: { _bill_id: string; _reason: string }
+        Returns: Json
+      }
+      ipd_bill_finalize: { Args: { _bill_id: string }; Returns: Json }
+      ipd_bill_get_or_create: { Args: { _admission_id: string }; Returns: Json }
+      ipd_bill_log: {
+        Args: {
+          _action: string
+          _bill_id: string
+          _details: Json
+          _hospital_id: string
+        }
+        Returns: undefined
+      }
+      ipd_bill_recalc: { Args: { _bill_id: string }; Returns: Json }
+      ipd_bill_remove_item: {
+        Args: { _item_id: string; _reason: string }
+        Returns: Json
+      }
+      ipd_bill_set_discount: {
+        Args: {
+          _approved_by: string
+          _bill_id: string
+          _reason: string
+          _type: string
+          _value: number
+        }
+        Returns: Json
+      }
+      ipd_bill_set_tax: {
+        Args: { _bill_id: string; _tax_rate: number }
+        Returns: Json
+      }
+      ipd_bill_sync_charges: {
+        Args: { _bill_id: string; _items: Json; _settlements: Json }
         Returns: Json
       }
       next_lab_id: {

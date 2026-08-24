@@ -1,0 +1,11 @@
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_get_or_create(uuid) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_sync_charges(uuid, jsonb) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_add_custom_item(uuid, text, text, numeric, numeric, text) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_remove_item(uuid, text) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_set_discount(uuid, text, numeric, text, text) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_add_payment(uuid, text, jsonb, boolean) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_finalize(uuid) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_cancel(uuid, text) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_set_tax(uuid, numeric) FROM anon;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_recalc(uuid) FROM authenticated;
+REVOKE EXECUTE ON FUNCTION public.ipd_bill_log(uuid, uuid, text, jsonb) FROM authenticated;
