@@ -1252,10 +1252,15 @@ export type Database = {
       }
       discharge_summaries: {
         Row: {
+          additional_instructions: string | null
           admission_id: string
           condition_at_discharge: string | null
           created_at: string
           discharge_date: string
+          discharge_medicines: Json
+          discharged_at: string | null
+          discharged_by: string | null
+          discharged_by_name: string | null
           final_diagnosis: string | null
           follow_up_date: string | null
           follow_up_instructions: string | null
@@ -1264,14 +1269,20 @@ export type Database = {
           medications_on_discharge: string | null
           paid_amount: number | null
           payment_status: string | null
+          status: string
           total_bill: number | null
           treatment_summary: string | null
         }
         Insert: {
+          additional_instructions?: string | null
           admission_id: string
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
+          discharge_medicines?: Json
+          discharged_at?: string | null
+          discharged_by?: string | null
+          discharged_by_name?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -1280,14 +1291,20 @@ export type Database = {
           medications_on_discharge?: string | null
           paid_amount?: number | null
           payment_status?: string | null
+          status?: string
           total_bill?: number | null
           treatment_summary?: string | null
         }
         Update: {
+          additional_instructions?: string | null
           admission_id?: string
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
+          discharge_medicines?: Json
+          discharged_at?: string | null
+          discharged_by?: string | null
+          discharged_by_name?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -1296,6 +1313,7 @@ export type Database = {
           medications_on_discharge?: string | null
           paid_amount?: number | null
           payment_status?: string | null
+          status?: string
           total_bill?: number | null
           treatment_summary?: string | null
         }
@@ -5889,6 +5907,10 @@ export type Database = {
       }
       review_stock_adjustment: {
         Args: { _adjustment_id: string; _approve: boolean; _notes: string }
+        Returns: Json
+      }
+      save_ipd_discharge: {
+        Args: { _admission_id: string; _finalize?: boolean; _payload: Json }
         Returns: Json
       }
       show_limit: { Args: never; Returns: number }

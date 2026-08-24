@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { istDateStr, istDisplayDateTime } from "@/lib/datetime";
+import { istDateStr, istDisplayDate, istDisplayDateTime } from "@/lib/datetime";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,8 @@ import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/
 import { SurgicalCaseDialog, SurgicalCasesCard } from "@/components/ipd/SurgicalCase";
 import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrderDialog";
 import { ipdLabService } from "@/modules/ipd/labs";
+import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
+
 import { useQuery } from "@tanstack/react-query";
 
 
@@ -142,12 +144,9 @@ const IPD = () => {
       setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy, notes: t.notes } as any)));
       if (ds) {
         const d = ds as any;
-        setDischargeSummaries((prev) => {
-          const exists = prev.find((x: any) => x.id === d.id);
-          if (exists) return prev;
-          return [...prev, { id: d.id, admissionId: d.admissionId, dischargeDate: d.dischargeDate, conditionAtDischarge: d.conditionAtDischarge, finalDiagnosis: d.finalDiagnosis, treatmentSummary: d.treatmentSummary, followUpDate: d.followUpDate, followUpInstructions: d.followUpInstructions, medicationsOnDischarge: d.medicationsOnDischarge, totalBill: d.totalBill, paidAmount: d.paidAmount, paymentStatus: d.paymentStatus }];
-        });
+        setDischargeSummaries((prev) => [...prev.filter((x: any) => x.admissionId !== d.admissionId), d]);
       }
+
     }).catch(console.error);
   }, [selectedAdmission?.id]);
 
@@ -187,7 +186,9 @@ const IPD = () => {
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
   const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "", notes: "" });
   const [transferring, setTransferring] = useState(false);
-  const [dischargeForm, setDischargeForm] = useState({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
+  const [dischargeForm, setDischargeForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
+  const [discharging, setDischarging] = useState(false);
+
   const [allocateForm, setAllocateForm] = useState({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
 
   // ──── Computed ────
@@ -519,26 +520,80 @@ const IPD = () => {
     }
   };
 
-  const handleDischarge = async () => {
-    if (!selectedAdmission || !dischargeForm.finalDiagnosis) { toast.error("Final diagnosis required"); return; }
-    try {
-      await ipdService.createDischargeSummary({
-        admission_id: selectedAdmission.id, condition_at_discharge: dischargeForm.conditionAtDischarge,
-        final_diagnosis: dischargeForm.finalDiagnosis, treatment_summary: dischargeForm.treatmentSummary,
-        follow_up_date: dischargeForm.followUpDate || null, follow_up_instructions: dischargeForm.followUpInstructions,
-        medications_on_discharge: dischargeForm.medicationsOnDischarge,
-        total_bill: billBreakdown?.grandTotal || 0, paid_amount: 0, payment_status: "Pending",
-      } as any);
-      await ipdService.updateAdmission(selectedAdmission.id, { status: "Discharged", discharge_date: new Date().toISOString() } as any);
-      await ipdService.updateBed(selectedAdmission.bedId, { status: "Available", patient_id: null, admission_id: null } as any);
-      await refetchAdmissions();
-      setBeds((prev) => prev.map((b) => b.id === selectedAdmission.bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
-      setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: new Date().toISOString() } : null);
-      toast.success("Patient discharged successfully");
-    } catch (err: any) { toast.error(err.message || "Discharge failed"); }
-    setShowDischargeDialog(false);
-    setDischargeForm({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
+  const dischargePayload = (f: DischargeFormValue) => ({
+    condition_at_discharge: f.conditionAtDischarge === "Other" ? f.conditionOther : f.conditionAtDischarge,
+    final_diagnosis: f.finalDiagnosis,
+    treatment_summary: f.treatmentSummary,
+    follow_up_date: f.followUpDate || "",
+    follow_up_instructions: f.followUpInstructions,
+    additional_instructions: f.additionalInstructions,
+    discharge_medicines: f.medicines,
+    medications_on_discharge: f.medicines
+      .map((m) => [m.name, m.dose, m.frequency, m.duration, m.instructions].filter(Boolean).join(" — "))
+      .join("\n"),
+    total_bill: billBreakdown?.grandTotal || 0,
+  });
+
+  const refreshDischargeSummary = async (admissionId: string) => {
+    const ds: any = await ipdService.getDischargeSummary(admissionId);
+    if (!ds) return;
+    setDischargeSummaries((prev) => {
+      const next = prev.filter((x: any) => x.admissionId !== admissionId);
+      return [...next, ds as any];
+    });
   };
+
+  const handleSaveDischargeDraft = async (f: DischargeFormValue) => {
+    if (!selectedAdmission) return;
+    setDischarging(true);
+    try {
+      await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: false });
+      await refreshDischargeSummary(selectedAdmission.id);
+      setDischargeForm(f);
+      toast.success("Draft saved");
+      setShowDischargeDialog(false);
+    } catch (err: any) { toast.error(err.message || "Could not save draft"); }
+    finally { setDischarging(false); }
+  };
+
+  const handleDischarge = async (f: DischargeFormValue) => {
+    if (!selectedAdmission) return;
+    setDischarging(true);
+    try {
+      const res = await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: true });
+      await refetchAdmissions();
+      await refreshDischargeSummary(selectedAdmission.id);
+      const bedId = selectedAdmission.bedId;
+      setBeds((prev) => prev.map((b) => b.id === bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
+      setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: res.discharge_date } : null);
+      toast.success("Patient discharged successfully");
+      setShowDischargeDialog(false);
+      setDischargeForm(EMPTY_DISCHARGE_FORM);
+    } catch (err: any) { toast.error(err.message || "Discharge failed"); }
+    finally { setDischarging(false); }
+  };
+
+  const openDischargeDialog = () => {
+    const d: any = admDischarge;
+    if (d) {
+      const cond = d.conditionAtDischarge || "";
+      const known = CONDITION_OPTIONS.includes(cond);
+      setDischargeForm({
+        conditionAtDischarge: cond ? (known ? cond : "Other") : "",
+        conditionOther: cond && !known ? cond : "",
+        finalDiagnosis: d.finalDiagnosis || "",
+        treatmentSummary: d.treatmentSummary || "",
+        medicines: (d.dischargeMedicines || []) as DischargeMedicine[],
+        followUpDate: d.followUpDate || "",
+        followUpInstructions: d.followUpInstructions || "",
+        additionalInstructions: d.additionalInstructions || "",
+      });
+    } else {
+      setDischargeForm(EMPTY_DISCHARGE_FORM);
+    }
+    setShowDischargeDialog(true);
+  };
+
 
   const handlePrintDischarge = () => {
     if (!printRef.current) return;
@@ -821,7 +876,10 @@ const IPD = () => {
                       <Button size="sm" variant="outline" onClick={() => setShowDiagnosticDialog(true)}><Microscope className="h-3.5 w-3.5 mr-1" /> Diagnostic</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowBedTransferDialog(true)}><ArrowLeftRight className="h-3.5 w-3.5 mr-1" /> Transfer</Button>
                       {selectedAdmission.status === "Active" && (
-                        <Button size="sm" variant="destructive" onClick={() => setShowDischargeDialog(true)}><FileText className="h-3.5 w-3.5 mr-1" /> Discharge</Button>
+                        <Button size="sm" variant="destructive" onClick={openDischargeDialog}>
+                          <FileText className="h-3.5 w-3.5 mr-1" />
+                          {(admDischarge as any)?.status === "Draft" ? "Continue Discharge" : "Discharge"}
+                        </Button>
                       )}
                       <Button size="sm" variant="secondary" onClick={() => setShowBillDialog(true)}><Receipt className="h-3.5 w-3.5 mr-1" /> Bill</Button>
                     </div>
@@ -830,7 +888,8 @@ const IPD = () => {
               </Card>
 
               {/* Discharge Summary Card (if discharged) */}
-              {admDischarge && (
+              {admDischarge && (admDischarge as any).status !== "Draft" && (
+
                 <Card className="border-2 border-info/30 bg-info/5">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2"><Receipt className="h-4 w-4 text-info" /> Discharge Summary</CardTitle>
@@ -1002,15 +1061,15 @@ const IPD = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dischargeSummaries.map((ds) => {
+                {dischargeSummaries.filter((d: any) => d.status !== "Draft").map((ds) => {
                   const adm = admissions.find((a) => a.id === ds.admissionId);
                   return (
                     <TableRow key={ds.id}>
                       <TableCell className="font-medium">{adm?.patientName}</TableCell>
                       <TableCell className="text-sm">{ds.finalDiagnosis}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate}</TableCell>
-                      <TableCell className="text-sm font-medium">₹{ds.totalBill.toLocaleString()}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate ? istDisplayDate(ds.dischargeDate) : "—"}</TableCell>
+                      <TableCell className="text-sm font-medium">₹{Number(ds.totalBill || 0).toLocaleString()}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
                       </TableCell>
@@ -1027,8 +1086,9 @@ const IPD = () => {
                     </TableRow>
                   );
                 })}
-                {dischargeSummaries.length === 0 && (
+                {dischargeSummaries.filter((d: any) => d.status !== "Draft").length === 0 && (
                   <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No discharge summaries</TableCell></TableRow>
+
                 )}
               </TableBody>
             </Table>
@@ -1196,29 +1256,69 @@ const IPD = () => {
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Reg. No.</span><span className="font-medium">{adm.registrationNumber}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Age / Gender</span><span>{adm.age}y / {adm.gender}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Contact</span><span>{adm.contactNumber}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Admission Date</span><span>{adm.admissionDate}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Discharge Date</span><span>{viewingDischarge.dischargeDate}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Admission Date</span><span>{adm.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Discharge Date</span><span>{viewingDischarge.dischargeDate ? istDisplayDateTime(viewingDischarge.dischargeDate) : "—"}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Ward / Bed</span><span>{adm.wardName} / {adm.bedNumber}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Doctor</span><span>{adm.admittingDoctor}</span></div>
                 </div>
 
                 <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Clinical Details</h2>
                 <div className="space-y-2 mt-2 text-sm">
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Final Diagnosis</span><span className="font-medium">{viewingDischarge.finalDiagnosis}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Final Diagnosis</span><span className="font-medium whitespace-pre-wrap">{viewingDischarge.finalDiagnosis}</span></div>
                   <div><span className="text-[10px] text-muted-foreground uppercase block">Condition at Discharge</span><span>{viewingDischarge.conditionAtDischarge}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Treatment Summary</span><span>{viewingDischarge.treatmentSummary}</span></div>
-                  <div><span className="text-[10px] text-muted-foreground uppercase block">Medications on Discharge</span><span>{viewingDischarge.medicationsOnDischarge}</span></div>
+                  <div><span className="text-[10px] text-muted-foreground uppercase block">Treatment Summary</span><span className="whitespace-pre-wrap">{viewingDischarge.treatmentSummary}</span></div>
                 </div>
 
-                {viewingDischarge.followUpDate && (
+                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Discharge Medicines</h2>
+                {((viewingDischarge as any).dischargeMedicines || []).length > 0 ? (
+                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", marginTop: "8px" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Medicine</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Dose</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Frequency</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Duration</th>
+                        <th style={{ border: "1px solid #ddd", padding: "6px 8px", textAlign: "left" }}>Instructions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {((viewingDischarge as any).dischargeMedicines as any[]).map((m, i) => (
+                        <tr key={i}>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.name}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.dose || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.frequency || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.duration || "—"}</td>
+                          <td style={{ border: "1px solid #ddd", padding: "6px 8px" }}>{m.instructions || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-sm mt-2 whitespace-pre-wrap">{viewingDischarge.medicationsOnDischarge || "No medicines prescribed at discharge"}</p>
+                )}
+
+                {(viewingDischarge.followUpDate || viewingDischarge.followUpInstructions) && (
                   <>
                     <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Follow-Up</h2>
                     <div className="space-y-2 mt-2 text-sm">
-                      <div><span className="text-[10px] text-muted-foreground uppercase block">Follow-up Date</span><span className="font-medium">{viewingDischarge.followUpDate}</span></div>
-                      <div><span className="text-[10px] text-muted-foreground uppercase block">Instructions</span><span>{viewingDischarge.followUpInstructions}</span></div>
+                      <div><span className="text-[10px] text-muted-foreground uppercase block">Follow-up Date</span><span className="font-medium">{viewingDischarge.followUpDate ? istDisplayDate(viewingDischarge.followUpDate) : "—"}</span></div>
+                      <div><span className="text-[10px] text-muted-foreground uppercase block">Instructions</span><span className="whitespace-pre-wrap">{viewingDischarge.followUpInstructions}</span></div>
                     </div>
                   </>
                 )}
+
+                {(viewingDischarge as any).additionalInstructions && (
+                  <>
+                    <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Additional Instructions</h2>
+                    <p className="text-sm mt-2 whitespace-pre-wrap">{(viewingDischarge as any).additionalInstructions}</p>
+                  </>
+                )}
+
+                <div className="mt-4 text-xs text-muted-foreground">
+                  Discharged by: <span className="font-medium text-foreground">{(viewingDischarge as any).dischargedByName || adm.admittingDoctor || "—"}</span>
+                  {(viewingDischarge as any).dischargedAt ? ` • ${istDisplayDateTime((viewingDischarge as any).dischargedAt)}` : ""}
+                </div>
+
 
                 <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Bill Summary</h2>
                 <div className="mt-2 space-y-1 text-sm">
@@ -1227,8 +1327,9 @@ const IPD = () => {
                   <div className="flex justify-between py-1 border-b border-border"><span>Surgical ({bill.surgs.length} procedures)</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
                   <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
                   <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Grand Total</span><span>₹{bill.grandTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{viewingDischarge.paidAmount.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - viewingDischarge.paidAmount) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - viewingDischarge.paidAmount).toLocaleString()}</span></div>
+                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{Number(viewingDischarge.paidAmount || 0).toLocaleString()}</span></div>
+                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - Number(viewingDischarge.paidAmount || 0)) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - Number(viewingDischarge.paidAmount || 0)).toLocaleString()}</span></div>
+
                 </div>
               </div>
             );
@@ -1510,32 +1611,24 @@ const IPD = () => {
       </Dialog>
 
       {/* Discharge Dialog */}
-      <Dialog open={showDischargeDialog} onOpenChange={setShowDischargeDialog}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Discharge Patient</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Condition at Discharge</Label><Input value={dischargeForm.conditionAtDischarge} onChange={(e) => setDischargeForm({ ...dischargeForm, conditionAtDischarge: e.target.value })} placeholder="Stable, afebrile..." /></div>
-            <div><Label>Final Diagnosis *</Label><Textarea value={dischargeForm.finalDiagnosis} onChange={(e) => setDischargeForm({ ...dischargeForm, finalDiagnosis: e.target.value })} rows={2} /></div>
-            <div><Label>Treatment Summary</Label><Textarea value={dischargeForm.treatmentSummary} onChange={(e) => setDischargeForm({ ...dischargeForm, treatmentSummary: e.target.value })} rows={3} /></div>
-            <div><Label>Follow-up Date</Label><DateInput value={dischargeForm.followUpDate} onChange={(v) => setDischargeForm({ ...dischargeForm, followUpDate: v })} /></div>
-            <div><Label>Follow-up Instructions</Label><Textarea value={dischargeForm.followUpInstructions} onChange={(e) => setDischargeForm({ ...dischargeForm, followUpInstructions: e.target.value })} rows={2} /></div>
-            <div><Label>Medications on Discharge</Label><Textarea value={dischargeForm.medicationsOnDischarge} onChange={(e) => setDischargeForm({ ...dischargeForm, medicationsOnDischarge: e.target.value })} rows={2} /></div>
-            {billBreakdown && (
-              <div className="p-3 rounded-lg bg-muted/30 border border-border">
-                <p className="text-sm font-semibold mb-1">Bill Summary</p>
-                <div className="text-xs space-y-0.5">
-                  <p>Ward ({billBreakdown.days} days): ₹{billBreakdown.wardCharges.toLocaleString()}</p>
-                  <p>Medicines: ₹{billBreakdown.medTotal.toLocaleString()}</p>
-                  <p>Surgical: ₹{billBreakdown.surgTotal.toLocaleString()}</p>
-                  <p>Diagnostics: ₹{billBreakdown.diagTotal.toLocaleString()}</p>
-                  <p className="font-bold text-sm pt-1 border-t border-border">Total: ₹{billBreakdown.grandTotal.toLocaleString()}</p>
-                </div>
-              </div>
-            )}
-          </div>
-          <DialogFooter><Button variant="destructive" onClick={handleDischarge}>Confirm Discharge</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DischargeDialog
+        open={showDischargeDialog}
+        onOpenChange={setShowDischargeDialog}
+        patient={selectedAdmission ? {
+          patientName: selectedAdmission.patientName,
+          registrationNumber: selectedAdmission.registrationNumber,
+          wardName: selectedAdmission.wardName,
+          bedNumber: selectedAdmission.bedNumber,
+          admittingDoctor: selectedAdmission.admittingDoctor,
+          admissionDate: selectedAdmission.admissionDate,
+        } : null}
+        initial={dischargeForm}
+        isDraft={(admDischarge as any)?.status === "Draft"}
+        saving={discharging}
+        onSaveDraft={handleSaveDischargeDraft}
+        onDischarge={handleDischarge}
+      />
+
 
       {/* Bill Dialog */}
       <Dialog open={showBillDialog} onOpenChange={setShowBillDialog}>

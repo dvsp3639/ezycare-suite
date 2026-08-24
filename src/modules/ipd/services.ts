@@ -194,6 +194,20 @@ export const ipdService = {
     return snakeToCamel(data) as DischargeSummary;
   },
 
+  /** Save (draft) or finalise a discharge. Finalising also frees the bed and closes the admission atomically. */
+  async saveDischarge(params: { admissionId: string; payload: Record<string, any>; finalize: boolean }) {
+    const { data, error } = await supabase.rpc("save_ipd_discharge" as any, {
+      _admission_id: params.admissionId,
+      _payload: params.payload,
+      _finalize: params.finalize,
+    });
+    if (error) throw error;
+    const res = data as any;
+    if (!res?.success) throw new Error(res?.error || "Discharge failed");
+    return res as { id: string; status: string; discharge_date: string; discharged_by_name: string | null };
+  },
+
+
   // ─── Bed Transfers ───
   async getBedTransfers(admissionId: string): Promise<BedTransfer[]> {
     const { data, error } = await supabase
