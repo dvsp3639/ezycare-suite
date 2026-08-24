@@ -927,24 +927,38 @@ const IPD = () => {
               )}
 
 
-              {/* Bed Transfer History */}
-              {admTransfers.length > 0 && (
-                <Card className="border border-border">
-                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-info" /> Bed Transfer History</CardTitle></CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      {admTransfers.map((t) => (
-                        <div key={t.id} className="flex items-center gap-3 p-2 rounded-lg bg-muted/30 border border-border text-sm">
+              {/* Bed History */}
+              <Card className="border border-border">
+                <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
+                  <CardTitle className="text-sm flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-info" /> Bed History</CardTitle>
+                  <Button size="sm" variant="outline" onClick={() => setShowBedTransferDialog(true)}><ArrowLeftRight className="h-3.5 w-3.5 mr-1" /> Transfer Bed</Button>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-success/5 border border-success/20 text-sm">
+                    <Badge variant="outline" className="text-xs bg-success/10 text-success">Current</Badge>
+                    <span className="font-medium">{selectedAdmission.wardName} → Bed {selectedAdmission.bedNumber}</span>
+                  </div>
+                  {admTransfers.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No bed transfers for this admission.</p>
+                  ) : (
+                    admTransfers.map((t: any) => (
+                      <div key={t.id} className="p-2 rounded-lg bg-muted/30 border border-border text-sm">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <Badge variant="outline" className="text-xs">{t.fromWard} / {t.fromBed}</Badge>
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
                           <Badge variant="outline" className="text-xs bg-primary/10 text-primary">{t.toWard} / {t.toBed}</Badge>
-                          <span className="text-xs text-muted-foreground ml-auto">{t.transferDate} • {t.transferredBy}</span>
+                          <span className="text-xs text-muted-foreground ml-auto">{istDisplayDateTime(t.transferDate)} • {t.transferredBy}</span>
                         </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                        {(t.reason || t.notes) && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {t.reason ? `Reason: ${t.reason}` : ""}{t.reason && t.notes ? " • " : ""}{t.notes || ""}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
             </div>
           )}
         </TabsContent>
