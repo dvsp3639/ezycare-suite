@@ -253,20 +253,26 @@ const Pharmacy = () => {
       diagnosis: order.diagnosis || patient?.diagnosis || "",
     } as ClinicPatient);
     // Cancelled (e.g. out-of-stock) lines are never dispensed, billed or deducted.
-    const items: PharmacyOrderItem[] = order.items.filter((pi) => pi.status !== "Cancelled").map((pi) => {
-      const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
-      const qty = pi.quantity || 1;
-      return {
-        medicineId: med?.id ?? "",
-        medicineName: med?.name ?? pi.medicineName,
-        batchNo: med?.batchNo ?? "",
-        quantity: qty,
-        mrp: med?.mrp ?? 0,
-        discount: 0,
-        gstPercent: med?.gstPercent ?? 12,
-        amount: (med?.mrp ?? 0) * qty,
-      };
-    });
+    const items: PharmacyOrderItem[] = order.items
+      .filter((pi) => pi.status !== "Cancelled")
+      .map((pi) => {
+        const med = (pi.medicineId && allMedicines.find((m) => m.id === pi.medicineId)) || findMedicineByName(pi.medicineName);
+        // Only the remaining quantity is loaded — supports partial dispensing across visits.
+        const remaining = Math.max((pi.quantity || 1) - (pi.quantityDispensed || 0), 0);
+        const available = Math.max(Number(med?.stock ?? 0), 0);
+        const qty = Math.max(Math.min(remaining, available || remaining), 0);
+        return {
+          medicineId: med?.id ?? "",
+          medicineName: med?.name ?? pi.medicineName,
+          batchNo: med?.batchNo ?? "",
+          quantity: qty,
+          mrp: med?.mrp ?? 0,
+          discount: 0,
+          gstPercent: med?.gstPercent ?? 12,
+          amount: (med?.mrp ?? 0) * qty,
+        };
+      })
+      .filter((i) => i.quantity > 0);
     const missing = items.filter((i) => !i.medicineId).map((i) => i.medicineName);
     setActiveRxOrder(order);
     setOrderItems(items);
