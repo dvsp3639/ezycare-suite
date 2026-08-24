@@ -490,27 +490,33 @@ const IPD = () => {
     const destWard = wards.find((w) => w.id === destBed?.wardId);
     if (!destBed || !destWard) return;
 
+    const oldBedId = selectedAdmission.bedId;
+    setTransferring(true);
     try {
-      await ipdService.createBedTransfer({
-        admission_id: selectedAdmission.id, patient_name: selectedAdmission.patientName,
-        from_ward: selectedAdmission.wardName, from_bed: selectedAdmission.bedNumber,
-        to_ward: destWard.name, to_bed: destBed.bedNumber, reason: transferForm.reason,
-        transferred_by: "Current User",
-      } as any);
-      await ipdService.updateBed(selectedAdmission.bedId, { status: "Available", patient_id: null, admission_id: null } as any);
-      await ipdService.updateBed(destBed.id, { status: "Occupied", patient_id: selectedAdmission.patientId, admission_id: selectedAdmission.id } as any);
-      await ipdService.updateAdmission(selectedAdmission.id, { ward_id: destWard.id, ward_name: destWard.name, bed_id: destBed.id, bed_number: destBed.bedNumber } as any);
+      const res = await ipdService.transferBed({
+        admissionId: selectedAdmission.id,
+        toBedId: destBed.id,
+        reason: transferForm.reason,
+        notes: transferForm.notes,
+      });
       setBeds((prev) => prev.map((b) => {
-        if (b.id === selectedAdmission.bedId) return { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined };
+        if (b.id === oldBedId) return { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined };
         if (b.id === destBed.id) return { ...b, status: "Occupied" as BedStatus, patientId: selectedAdmission.patientId, patientName: selectedAdmission.patientName, admissionId: selectedAdmission.id };
         return b;
       }));
-      setAdmissions((prev) => prev.map((a) => a.id === selectedAdmission.id ? { ...a, wardId: destWard.id, wardName: destWard.name, bedId: destBed.id, bedNumber: destBed.bedNumber } : a));
-      setSelectedAdmission((prev) => prev ? { ...prev, wardId: destWard.id, wardName: destWard.name, bedId: destBed.id, bedNumber: destBed.bedNumber } : null);
-      toast.success(`Patient transferred to ${destWard.name} - ${destBed.bedNumber}`);
-    } catch (err: any) { toast.error(err.message || "Transfer failed"); }
-    setShowBedTransferDialog(false);
-    setTransferForm({ toWard: "", toBed: "", reason: "" });
+      const patch = { wardId: res.ward_id, wardName: res.ward_name, bedId: res.bed_id, bedNumber: res.bed_number };
+      setAdmissions((prev) => prev.map((a) => a.id === selectedAdmission.id ? { ...a, ...patch } : a));
+      setSelectedAdmission((prev) => prev ? { ...prev, ...patch } : null);
+      const bt = await ipdService.getBedTransfers(selectedAdmission.id);
+      setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy, notes: t.notes } as any)));
+      toast.success("Patient transferred successfully.");
+      setShowBedTransferDialog(false);
+      setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" });
+    } catch (err: any) {
+      toast.error(err.message || "Transfer failed");
+    } finally {
+      setTransferring(false);
+    }
   };
 
   const handleDischarge = async () => {
