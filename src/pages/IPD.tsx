@@ -863,11 +863,14 @@ const IPD = () => {
               />
 
 
-              {/* Medicine Entries */}
-              <Card className="border border-border">
-                <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Pill className="h-4 w-4 text-success" /> Medicine Entries ({admMedicines.length}) — ₹{admMedicines.reduce((s, m) => s + m.total, 0)}</CardTitle></CardHeader>
-                <CardContent>
-                  {admMedicines.length === 0 ? <p className="text-sm text-muted-foreground">No medicines added</p> : (
+              {/* Medication Orders (ward → pharmacy) */}
+              <IpdMedicationOrdersCard admissionId={selectedAdmission.id} refreshToken={medOrderToken} />
+
+              {/* Legacy medicine entries (kept for existing billing history) */}
+              {admMedicines.length > 0 && (
+                <Card className="border border-border">
+                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Pill className="h-4 w-4 text-muted-foreground" /> Earlier Medicine Entries ({admMedicines.length}) — ₹{admMedicines.reduce((s, m) => s + m.total, 0)}</CardTitle></CardHeader>
+                  <CardContent>
                     <Table>
                       <TableHeader><TableRow className="bg-muted/30"><TableHead>Date</TableHead><TableHead>Medicine</TableHead><TableHead>Dosage</TableHead><TableHead>Freq</TableHead><TableHead>Qty</TableHead><TableHead>Price</TableHead><TableHead className="text-right">Total</TableHead></TableRow></TableHeader>
                       <TableBody>
@@ -876,9 +879,10 @@ const IPD = () => {
                         ))}
                       </TableBody>
                     </Table>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
+
 
               {/* Surgical Entries */}
               <Card className="border border-border">
