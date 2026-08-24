@@ -43,6 +43,8 @@ import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/
 import { SurgicalCaseDialog, SurgicalCasesCard } from "@/components/ipd/SurgicalCase";
 import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrderDialog";
 import { ipdLabService } from "@/modules/ipd/labs";
+import { DischargeDialog, EMPTY_DISCHARGE_FORM, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
+
 import { useQuery } from "@tanstack/react-query";
 
 
