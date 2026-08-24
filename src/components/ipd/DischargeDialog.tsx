@@ -274,10 +274,35 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               <Textarea rows={3} value={form.finalDiagnosis} onChange={(e) => set("finalDiagnosis", e.target.value)} placeholder="Final diagnosis at discharge" />
             </div>
 
-            {/* 4. Treatment summary */}
-            <div>
-              <Label>Treatment Summary</Label>
-              <Textarea rows={4} value={form.treatmentSummary} onChange={(e) => set("treatmentSummary", e.target.value)} placeholder="Course in hospital, treatment given, procedures, response…" />
+            {/* 4. Treatment summary — auto-drafted from IPD records */}
+            <div className="rounded-lg border border-border p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold">Treatment Summary</Label>
+                  {autoDrafted && <Badge variant="secondary" className="text-[10px]">Generated from IPD records</Badge>}
+                </div>
+                {generateSummary && (
+                  <Button type="button" size="sm" variant="outline" className="h-7" onClick={regenerate}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1" /> Regenerate
+                  </Button>
+                )}
+              </div>
+              <Textarea
+                rows={10}
+                value={form.treatmentSummary}
+                onChange={(e) => { set("treatmentSummary", e.target.value); setSummaryConfirmed(false); }}
+                placeholder="Course in hospital, treatment given, procedures, response…"
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Drafted only from records that exist for this admission. Review, edit or add before confirming — the doctor remains responsible for the final summary.
+              </p>
+              {!!form.treatmentSummary.trim() && (
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox checked={summaryConfirmed} onCheckedChange={(v) => setSummaryConfirmed(!!v)} />
+                  <span>Summary reviewed &amp; confirmed</span>
+                </label>
+              )}
             </div>
 
             {/* 5. Discharge medicines */}
