@@ -185,7 +185,8 @@ const IPD = () => {
 
   const [addendumParent, setAddendumParent] = useState<NurseNoteRow | null>(null);
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
-  const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "" });
+  const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "", notes: "" });
+  const [transferring, setTransferring] = useState(false);
   const [dischargeForm, setDischargeForm] = useState({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
   const [allocateForm, setAllocateForm] = useState({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
 
