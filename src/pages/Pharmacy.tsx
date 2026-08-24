@@ -237,6 +237,8 @@ const Pharmacy = () => {
 
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
   const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    // Pharmacy acknowledgement — locks ward-side cancellation for IPD orders.
+    prescriptionOrderService.accept(order.id).then(() => setRxQueueToken((t) => t + 1)).catch(() => {});
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
     // Prescription order details take precedence so age / gender / doctor are never blank.
     setSelectedPatient({
