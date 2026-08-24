@@ -18,11 +18,20 @@ export const diagnosticsService = {
     const hospitalTests = (data || []).map((d: any) => ({
       ...snakeToCamel(d),
       isMaster: false,
-      parameters: (d.lab_test_parameters || []).map((p: any) => ({
+      testType: d.test_type === "panel" ? "panel" : "single",
+      sampleType: d.sample_type || "",
+      tatHours: d.tat_hours ?? null,
+      description: d.description || "",
+      parameters: (d.lab_test_parameters || [])
+        .slice()
+        .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0))
+        .map((p: any) => ({
         id: p.id,
         testId: p.test_id,
         name: p.name,
         unit: p.unit || "",
+        resultType: p.result_type || "numeric",
+        displayOrder: p.display_order ?? 0,
         ranges: (p.lab_test_parameter_ranges || []).map((r: any) => ({
           id: r.id,
           parameterId: r.parameter_id,
@@ -57,12 +66,18 @@ export const diagnosticsService = {
           price: Number(ov?.price ?? m.price ?? 0),
           isFavorite: !!ov?.is_favorite,
           isMaster: true,
+          testType: m.test_type === "panel" ? "panel" : "single",
+          sampleType: m.sample_type || "",
+          tatHours: m.tat_hours ?? null,
+          description: m.description || "",
           created_at: m.created_at,
           parameters: (m.parameters || []).map((p: any, pi: number) => ({
             id: `${m.id}-p${pi}`,
             testId: m.id,
             name: p.name,
             unit: p.unit || "",
+            resultType: p.result_type || "numeric",
+            displayOrder: p.display_order ?? pi,
             ranges: (p.ranges || []).map((r: any, ri: number) => ({
               id: `${m.id}-p${pi}-r${ri}`,
               parameterId: `${m.id}-p${pi}`,
@@ -113,6 +128,10 @@ export const diagnosticsService = {
         category: updates?.category ?? master.category,
         price: updates?.price ?? master.price ?? 0,
         is_favorite: updates?.isFavorite ?? false,
+        test_type: updates?.testType ?? master.test_type ?? "single",
+        sample_type: updates?.sampleType ?? master.sample_type ?? null,
+        tat_hours: updates?.tatHours ?? master.tat_hours ?? null,
+        description: updates?.description ?? master.description ?? null,
       } as any)
       .select()
       .single();
@@ -120,9 +139,11 @@ export const diagnosticsService = {
 
     const params: ParameterSaveInput[] =
       parameters ??
-      ((master.parameters || []) as any[]).map((p: any) => ({
+      ((master.parameters || []) as any[]).map((p: any, pi: number) => ({
         name: p.name,
         unit: p.unit || "",
+        result_type: p.result_type || "numeric",
+        display_order: p.display_order ?? pi,
         ranges: (p.ranges || []).map((r: any) => ({
           sex: r.sex || "any",
           min_age: r.min_age ?? null,
@@ -198,10 +219,17 @@ export const diagnosticsService = {
     if (params.length === 0) return;
 
     // Insert parameters one at a time to get IDs back for ranges
-    for (const p of params) {
+    for (let pi = 0; pi < params.length; pi += 1) {
+      const p = params[pi];
       const { data: paramData, error: paramError } = await supabase
         .from("lab_test_parameters")
-        .insert({ test_id: testId, name: p.name, unit: p.unit || "" } as any)
+        .insert({
+          test_id: testId,
+          name: p.name,
+          unit: p.unit || "",
+          result_type: (p as any).result_type || "numeric",
+          display_order: (p as any).display_order ?? pi,
+        } as any)
         .select()
         .single();
       if (paramError) throw paramError;

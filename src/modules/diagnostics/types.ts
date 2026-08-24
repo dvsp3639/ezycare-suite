@@ -9,11 +9,16 @@ export interface ParameterRange {
   normal_range: string;
 }
 
+export type ResultType = "numeric" | "text" | "positive-negative";
+
 export interface LabTestParameter {
   id: string;
   test_id: string;
   name: string;
   unit: string;
+  /** how the value is captured in result entry */
+  resultType?: ResultType;
+  displayOrder?: number;
   ranges: ParameterRange[];
 }
 
@@ -23,6 +28,11 @@ export interface LabTestCatalogItem {
   name: string;
   category: "Blood" | "Urine" | "Radiology" | "Serology";
   price: number;
+  /** "single" = individual test, "panel" = panel/profile containing parameters */
+  testType?: "single" | "panel";
+  sampleType?: string;
+  tatHours?: number | null;
+  description?: string;
   isFavorite?: boolean;
   /** true when the test comes from the shared master library (not hospital-owned) */
   isMaster?: boolean;
@@ -36,6 +46,8 @@ export interface LabOrder {
   appointment_id: string | null;
   test_name: string;
   category: string;
+  test_type?: "single" | "panel";
+  parameter_count?: number;
   priority: "Routine" | "Urgent";
   status: "Ordered" | "Sample Collected" | "In Progress" | "Completed" | "Cancelled";
   cancelled_at?: string | null;
@@ -89,5 +101,7 @@ export type LabOrderInsert = Omit<LabOrder, "id" | "created_at" | "hospital_id" 
 export interface ParameterSaveInput {
   name: string;
   unit: string;
+  result_type?: ResultType;
+  display_order?: number;
   ranges: Omit<ParameterRange, "id" | "parameter_id">[];
 }

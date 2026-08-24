@@ -50,6 +50,10 @@ export interface LabOrder {
   id: string;
   testName: string;
   category: LabCategory;
+  /** "panel" when the ordered item is a panel/profile with multiple parameters */
+  testType?: "single" | "panel";
+  parameterCount?: number;
+  sampleType?: string;
   priority: "Routine" | "Urgent";
   status: "Ordered" | "Sample Collected" | "In Progress" | "Completed";
   price: number;
