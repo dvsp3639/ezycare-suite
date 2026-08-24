@@ -1379,17 +1379,29 @@ const IPD = () => {
       )}
 
 
-      {/* Diagnostic Dialog */}
-      <Dialog open={showDiagnosticDialog} onOpenChange={setShowDiagnosticDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Diagnostic Entry</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Test Name</Label><Input value={diagForm.testName} onChange={(e) => setDiagForm({ ...diagForm, testName: e.target.value })} /></div>
-            <div><Label>Cost (₹)</Label><Input type="number" value={diagForm.cost} onChange={(e) => setDiagForm({ ...diagForm, cost: +e.target.value })} /></div>
-          </div>
-          <DialogFooter><Button onClick={handleAddDiagnostic}>Add Diagnostic</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Diagnostics order dialog (shared Diagnostics catalog) */}
+      {selectedAdmission && (
+        <IpdLabOrderDialog
+          open={showDiagnosticDialog}
+          onOpenChange={setShowDiagnosticDialog}
+          ctx={{
+            admissionId: selectedAdmission.id,
+            hospitalId,
+            patientName: selectedAdmission.patientName,
+            registrationNumber: selectedAdmission.registrationNumber,
+            age: selectedAdmission.age ?? null,
+            gender: selectedAdmission.gender || null,
+            mobile: selectedAdmission.contactNumber || null,
+            wardName: selectedAdmission.wardName,
+            bedNumber: selectedAdmission.bedNumber,
+            doctorName: selectedAdmission.admittingDoctor,
+          }}
+          actorName={profile?.full_name || "Staff"}
+          alreadyOrdered={orderedLabNames}
+          onSaved={() => setLabToken((t) => t + 1)}
+        />
+      )}
+
 
       {/* Bed Transfer Dialog */}
       <Dialog open={showBedTransferDialog} onOpenChange={setShowBedTransferDialog}>
