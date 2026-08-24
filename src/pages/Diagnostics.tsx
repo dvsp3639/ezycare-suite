@@ -1391,17 +1391,62 @@ const Diagnostics = () => {
               </div>
             </div>
 
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Type *</Label>
+                <Select value={testForm.testType} onValueChange={(v) => setTestForm({ ...testForm, testType: v as "single" | "panel" })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="single">Individual Test</SelectItem>
+                    <SelectItem value="panel">Panel / Profile</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Sample Type</Label>
+                <Input value={testForm.sampleType} onChange={(e) => setTestForm({ ...testForm, sampleType: e.target.value })} placeholder="e.g. EDTA Whole Blood" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">TAT (hours)</Label>
+                <Input type="number" value={testForm.tatHours} onChange={(e) => setTestForm({ ...testForm, tatHours: e.target.value })} placeholder="24" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Description</Label>
+                <Input value={testForm.description} onChange={(e) => setTestForm({ ...testForm, description: e.target.value })} placeholder="Optional note" />
+              </div>
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold">Parameters</Label>
+                <Label className="text-sm font-semibold">
+                  Parameters {testForm.testType === "panel" ? "*" : ""}
+                  <span className="ml-1 text-[10px] font-normal text-muted-foreground">
+                    {testForm.testType === "panel" ? "(billed as one panel)" : "(optional)"}
+                  </span>
+                </Label>
                 <Button size="sm" variant="outline" onClick={addParamRow}><Plus className="h-3.5 w-3.5 mr-1" /> Add</Button>
               </div>
               <div className="space-y-3 max-h-[300px] overflow-y-auto">
                 {testParams.map((p, idx) => (
                   <div key={idx} className="border border-border rounded-md p-2 space-y-2">
                     <div className="flex items-center gap-2">
+                      <div className="flex flex-col">
+                        <button type="button" className="text-muted-foreground hover:text-foreground text-[10px] leading-none" onClick={() => moveParamRow(idx, -1)} disabled={idx === 0}>▲</button>
+                        <button type="button" className="text-muted-foreground hover:text-foreground text-[10px] leading-none" onClick={() => moveParamRow(idx, 1)} disabled={idx === testParams.length - 1}>▼</button>
+                      </div>
                       <Input value={p.name} onChange={(e) => updateParamRow(idx, "name", e.target.value)} placeholder="Parameter name" className="text-sm flex-1" />
                       <Input value={p.unit} onChange={(e) => updateParamRow(idx, "unit", e.target.value)} placeholder="Unit" className="text-sm w-20" />
+                      <select
+                        className="h-9 text-xs border border-input rounded bg-background px-1"
+                        value={p.resultType}
+                        onChange={(e) => updateParamRow(idx, "resultType", e.target.value)}
+                      >
+                        <option value="numeric">Numeric</option>
+                        <option value="text">Text</option>
+                        <option value="positive-negative">Pos/Neg</option>
+                      </select>
                       {testParams.length > 1 && (
                         <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => removeParamRow(idx)}>
                           <Trash2 className="h-3.5 w-3.5 text-destructive" />
