@@ -1714,6 +1714,9 @@ const IPD = () => {
         } : null}
         initial={dischargeForm}
         isDraft={(admDischarge as any)?.status === "Draft"}
+        financials={dischargeFinancials}
+        financialsLoading={dischargeCtxLoading}
+        generateSummary={generateTreatmentSummary}
         saving={discharging}
         onSaveDraft={handleSaveDischargeDraft}
         onDischarge={handleDischarge}
