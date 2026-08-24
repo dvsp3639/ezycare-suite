@@ -561,7 +561,30 @@ const IPD = () => {
     if (!selectedAdmission) return;
     setDischarging(true);
     try {
+      // Send discharge medicines to Pharmacy as a clinical order (no stock deduction here)
+      const rxItems = f.medicines.filter((m) => m.name?.trim() && Number(m.quantity) > 0);
+      if (rxItems.length > 0) {
+        try {
+          await prescriptionOrderService.createIpdOrder(
+            selectedAdmission.id,
+            rxItems.map((m) => ({
+              medicineId: m.medicineId || null,
+              medicineName: m.name,
+              dosage: m.dose || "",
+              route: "Oral",
+              frequency: `${frequencyLabel(m.frequency)}${m.frequency ? ` (${m.frequency})` : ""}`,
+              duration: m.duration || "",
+              instructions: [m.instructions, "Discharge medicine"].filter(Boolean).join(" · "),
+              quantity: Number(m.quantity),
+            })),
+          );
+          toast.success(`Discharge medicines sent to Pharmacy (${rxItems.length})`);
+        } catch (e: any) {
+          toast.error(e.message || "Could not send discharge medicines to Pharmacy");
+        }
+      }
       const res = await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: true });
+
       await refetchAdmissions();
       await refreshDischargeSummary(selectedAdmission.id);
       const bedId = selectedAdmission.bedId;
