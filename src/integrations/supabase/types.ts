@@ -2257,6 +2257,7 @@ export type Database = {
           order_source: string
           ordered_at: string
           ordered_by: string
+          parameter_count: number
           patient_address: string | null
           patient_age: number | null
           patient_gender: string | null
@@ -2278,6 +2279,7 @@ export type Database = {
           sample_type: string
           status: string
           test_name: string
+          test_type: string
         }
         Insert: {
           appointment_id?: string | null
@@ -2295,6 +2297,7 @@ export type Database = {
           order_source?: string
           ordered_at?: string
           ordered_by: string
+          parameter_count?: number
           patient_address?: string | null
           patient_age?: number | null
           patient_gender?: string | null
@@ -2316,6 +2319,7 @@ export type Database = {
           sample_type?: string
           status?: string
           test_name: string
+          test_type?: string
         }
         Update: {
           appointment_id?: string | null
@@ -2333,6 +2337,7 @@ export type Database = {
           order_source?: string
           ordered_at?: string
           ordered_by?: string
+          parameter_count?: number
           patient_address?: string | null
           patient_age?: number | null
           patient_gender?: string | null
@@ -2354,6 +2359,7 @@ export type Database = {
           sample_type?: string
           status?: string
           test_name?: string
+          test_type?: string
         }
         Relationships: [
           {
@@ -2431,29 +2437,41 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          description: string | null
           hospital_id: string
           id: string
           is_favorite: boolean
           name: string
           price: number
+          sample_type: string | null
+          tat_hours: number | null
+          test_type: string
         }
         Insert: {
           category?: string
           created_at?: string
+          description?: string | null
           hospital_id: string
           id?: string
           is_favorite?: boolean
           name: string
           price?: number
+          sample_type?: string | null
+          tat_hours?: number | null
+          test_type?: string
         }
         Update: {
           category?: string
           created_at?: string
+          description?: string | null
           hospital_id?: string
           id?: string
           is_favorite?: boolean
           name?: string
           price?: number
+          sample_type?: string | null
+          tat_hours?: number | null
+          test_type?: string
         }
         Relationships: [
           {
@@ -2469,31 +2487,43 @@ export type Database = {
         Row: {
           category: string
           created_at: string
+          description: string | null
           id: string
           is_active: boolean
           name: string
           parameters: Json
           price: number
+          sample_type: string | null
+          tat_hours: number | null
+          test_type: string
           updated_at: string
         }
         Insert: {
           category: string
           created_at?: string
+          description?: string | null
           id?: string
           is_active?: boolean
           name: string
           parameters?: Json
           price?: number
+          sample_type?: string | null
+          tat_hours?: number | null
+          test_type?: string
           updated_at?: string
         }
         Update: {
           category?: string
           created_at?: string
+          description?: string | null
           id?: string
           is_active?: boolean
           name?: string
           parameters?: Json
           price?: number
+          sample_type?: string | null
+          tat_hours?: number | null
+          test_type?: string
           updated_at?: string
         }
         Relationships: []
@@ -2548,23 +2578,29 @@ export type Database = {
       }
       lab_test_parameters: {
         Row: {
+          display_order: number
           hospital_id: string
           id: string
           name: string
+          result_type: string
           test_id: string
           unit: string | null
         }
         Insert: {
+          display_order?: number
           hospital_id: string
           id?: string
           name: string
+          result_type?: string
           test_id: string
           unit?: string | null
         }
         Update: {
+          display_order?: number
           hospital_id?: string
           id?: string
           name?: string
+          result_type?: string
           test_id?: string
           unit?: string | null
         }
