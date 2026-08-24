@@ -115,6 +115,11 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   {o.source === "Day Care" && (
                     <Badge variant="outline" className="ml-2 text-[10px] border-info/40 text-info">Day Care</Badge>
                   )}
+                  {o.source === "IPD" && (
+                    <Badge variant="outline" className="ml-2 text-[10px] border-primary/40 text-primary">
+                      IPD{o.wardBed ? ` · ${o.wardBed}` : ""}
+                    </Badge>
+                  )}
                 </p>
                 <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                   <span>{o.age != null ? `${o.age} yrs` : "—"} · {o.gender || "—"}</span>
@@ -125,7 +130,13 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                   {o.items.some((i) => i.status === "Cancelled") && (
                     <span className="text-destructive">· {o.items.filter((i) => i.status === "Cancelled").length} cancelled</span>
                   )}
+                  {o.status === "Partially Dispensed" && (
+                    <span className="text-amber-600">
+                      · pending {o.items.reduce((s, i) => s + Math.max(i.quantity - i.quantityDispensed, 0), 0)} unit(s)
+                    </span>
+                  )}
                 </p>
+
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant={o.status === "Pending" ? "secondary" : "default"} className="text-[10px]">{o.status}</Badge>
