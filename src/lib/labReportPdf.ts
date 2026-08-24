@@ -370,8 +370,11 @@ function buildDoc(
   // ─── RESULTS TABLE ───
   const hasTrend = config.showTrend && input.results.some((r) => r.previousValue);
   const head = hasTrend
-    ? [["Test", "Result", "Previous", "Unit", "Reference Range"]]
-    : [["Test", "Result", "Unit", "Reference Range"]];
+    ? [["Test / Parameter", "Result", "Previous", "Unit", "Reference Range", "Flag"]]
+    : [["Test / Parameter", "Result", "Unit", "Reference Range", "Flag"]];
+
+  const flagLabel = (status: string, abnormal: boolean) =>
+    status === "high" ? "High (H)" : status === "low" ? "Low (L)" : abnormal ? "Abnormal (A)" : "Normal";
 
   const body = input.results.map((r) => {
     const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
@@ -384,6 +387,7 @@ function buildDoc(
       ...(hasTrend ? [r.previousValue || "—"] : []),
       r.unit || "—",
       r.normalRange || "—",
+      flagLabel(cls.status, cls.isAbnormal),
     ];
     return row;
   });
@@ -404,12 +408,14 @@ function buildDoc(
       if (!r) return;
       const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
       const resultColIdx = 1;
-      if (cls.isAbnormal && data.column.index === resultColIdx) {
+      const flagColIdx = data.table.columns.length - 1;
+      if (cls.isAbnormal && (data.column.index === resultColIdx || data.column.index === flagColIdx)) {
         data.cell.styles.fontStyle = "bold";
         data.cell.styles.textColor = statusRgb(cls.status);
       }
     },
   });
+
   let cursorY = ((doc as any).lastAutoTable?.finalY ?? y) + 14;
 
   // ─── Clinical interpretation + remarks ───
