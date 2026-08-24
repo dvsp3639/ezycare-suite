@@ -77,6 +77,8 @@ interface DisplayLabOrder {
   patientSource?: string;
   sampleId?: string;
   sampleType?: string;
+  testType?: "single" | "panel";
+  parameterCount?: number | null;
   reportId?: string;
   collectedBy?: string;
   sampleCollectedAt?: string | null;
