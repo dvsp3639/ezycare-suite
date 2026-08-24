@@ -736,7 +736,7 @@ const IPD = () => {
                           onClick={() => handleBedClick(bed)}
                           disabled={bed.status === "Under Maintenance"}
                           className={cn(
-                            "relative group rounded-xl border-2 p-2.5 text-center transition-all duration-200",
+                            "relative group w-full rounded-xl border-2 p-2.5 text-center transition-all duration-200",
                             "focus:outline-none focus:ring-2 focus:ring-primary/50",
                             bedStatusColors[bed.status],
                             bed.status === "Available" && "hover:scale-110 hover:shadow-lg hover:shadow-success/20 cursor-pointer hover:border-success",
