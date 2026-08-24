@@ -94,9 +94,22 @@ interface Props {
   initial?: Partial<DischargeFormValue>;
   isDraft?: boolean;
   saving?: boolean;
+  /** Read-only financial summary computed from existing billing records. */
+  financials?: IpdFinancials | null;
+  financialsLoading?: boolean;
+  /** Builds a treatment-summary draft from the patient's actual IPD records. */
+  generateSummary?: () => string;
   onSaveDraft: (v: DischargeFormValue) => void;
   onDischarge: (v: DischargeFormValue) => void;
 }
+
+const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+const statusStyles: Record<string, string> = {
+  PAID: "bg-success/10 text-success border-success/30",
+  "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
+  DUE: "bg-destructive/10 text-destructive border-destructive/30",
+};
 
 const Info = ({ label, value }: { label: string; value: string }) => (
   <div>
