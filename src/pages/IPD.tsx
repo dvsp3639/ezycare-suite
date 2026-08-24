@@ -41,6 +41,9 @@ import {
 import { NurseNoteDialog, NurseNotesCard, type NurseNoteRow } from "@/components/ipd/NurseNoteDialog";
 import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/ipd/IpdMedicationOrderDialog";
 import { SurgicalCaseDialog, SurgicalCasesCard } from "@/components/ipd/SurgicalCase";
+import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrderDialog";
+import { ipdLabService } from "@/modules/ipd/labs";
+import { useQuery } from "@tanstack/react-query";
 
 
 
@@ -157,6 +160,7 @@ const IPD = () => {
   const [showSurgicalDialog, setShowSurgicalDialog] = useState(false);
   const [surgicalToken, setSurgicalToken] = useState(0);
   const [showDiagnosticDialog, setShowDiagnosticDialog] = useState(false);
+  const [labToken, setLabToken] = useState(0);
   const [showBedTransferDialog, setShowBedTransferDialog] = useState(false);
   const [showDischargeDialog, setShowDischargeDialog] = useState(false);
   const [showBillDialog, setShowBillDialog] = useState(false);
@@ -205,6 +209,20 @@ const IPD = () => {
   const admDiagnostics = selectedAdmission ? diagnosticEntries.filter((d) => d.admissionId === selectedAdmission.id) : [];
   const admTransfers = selectedAdmission ? bedTransfers.filter((t) => t.admissionId === selectedAdmission.id) : [];
   const admDischarge = selectedAdmission ? dischargeSummaries.find((d) => d.admissionId === selectedAdmission.id) : undefined;
+
+  // Lab orders raised from this admission (shared Diagnostics engine).
+  const { data: admLabOrders = [] } = useQuery({
+    queryKey: ["ipd", "lab-orders", selectedAdmission?.id, labToken],
+    queryFn: () => ipdLabService.getAdmissionLabOrders(selectedAdmission!.id),
+    enabled: !!selectedAdmission?.id,
+    refetchInterval: 15000,
+  });
+  const orderedLabNames = useMemo(
+    () => new Set((admLabOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
+    [admLabOrders],
+  );
+
+
 
   // Bill calculation
   const billBreakdown = useMemo(() => {
@@ -881,11 +899,14 @@ const IPD = () => {
               )}
 
 
-              {/* Diagnostic Entries */}
-              <Card className="border border-border">
-                <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Microscope className="h-4 w-4 text-warning" /> Diagnostic Entries ({admDiagnostics.length}) — ₹{admDiagnostics.reduce((s, m) => s + m.cost, 0)}</CardTitle></CardHeader>
-                <CardContent>
-                  {admDiagnostics.length === 0 ? <p className="text-sm text-muted-foreground">No diagnostics</p> : (
+              {/* Diagnostics / Labs — shared Diagnostics engine */}
+              <IpdLabOrdersCard admissionId={selectedAdmission.id} refreshToken={labToken} />
+
+              {/* Legacy diagnostic entries (kept for existing billing history) */}
+              {admDiagnostics.length > 0 && (
+                <Card className="border border-border">
+                  <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><Microscope className="h-4 w-4 text-muted-foreground" /> Earlier Diagnostic Entries ({admDiagnostics.length}) — ₹{admDiagnostics.reduce((s, m) => s + m.cost, 0)}</CardTitle></CardHeader>
+                  <CardContent>
                     <Table>
                       <TableHeader><TableRow className="bg-muted/30"><TableHead>Date</TableHead><TableHead>Test</TableHead><TableHead>Result</TableHead><TableHead className="text-right">Cost</TableHead></TableRow></TableHeader>
                       <TableBody>
@@ -894,9 +915,10 @@ const IPD = () => {
                         ))}
                       </TableBody>
                     </Table>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
+
 
               {/* Bed Transfer History */}
               {admTransfers.length > 0 && (
@@ -1357,17 +1379,29 @@ const IPD = () => {
       )}
 
 
-      {/* Diagnostic Dialog */}
-      <Dialog open={showDiagnosticDialog} onOpenChange={setShowDiagnosticDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Diagnostic Entry</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Test Name</Label><Input value={diagForm.testName} onChange={(e) => setDiagForm({ ...diagForm, testName: e.target.value })} /></div>
-            <div><Label>Cost (₹)</Label><Input type="number" value={diagForm.cost} onChange={(e) => setDiagForm({ ...diagForm, cost: +e.target.value })} /></div>
-          </div>
-          <DialogFooter><Button onClick={handleAddDiagnostic}>Add Diagnostic</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Diagnostics order dialog (shared Diagnostics catalog) */}
+      {selectedAdmission && (
+        <IpdLabOrderDialog
+          open={showDiagnosticDialog}
+          onOpenChange={setShowDiagnosticDialog}
+          ctx={{
+            admissionId: selectedAdmission.id,
+            hospitalId,
+            patientName: selectedAdmission.patientName,
+            registrationNumber: selectedAdmission.registrationNumber,
+            age: selectedAdmission.age ?? null,
+            gender: selectedAdmission.gender || null,
+            mobile: selectedAdmission.contactNumber || null,
+            wardName: selectedAdmission.wardName,
+            bedNumber: selectedAdmission.bedNumber,
+            doctorName: selectedAdmission.admittingDoctor,
+          }}
+          actorName={profile?.full_name || "Staff"}
+          alreadyOrdered={orderedLabNames}
+          onSaved={() => setLabToken((t) => t + 1)}
+        />
+      )}
+
 
       {/* Bed Transfer Dialog */}
       <Dialog open={showBedTransferDialog} onOpenChange={setShowBedTransferDialog}>

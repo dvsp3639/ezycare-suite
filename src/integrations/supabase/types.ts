@@ -2254,6 +2254,7 @@ export type Database = {
           daycare_session_id: string | null
           hospital_id: string
           id: string
+          ipd_admission_id: string | null
           order_source: string
           ordered_at: string
           ordered_by: string
@@ -2280,6 +2281,7 @@ export type Database = {
           status: string
           test_name: string
           test_type: string
+          ward_bed: string | null
         }
         Insert: {
           appointment_id?: string | null
@@ -2294,6 +2296,7 @@ export type Database = {
           daycare_session_id?: string | null
           hospital_id: string
           id?: string
+          ipd_admission_id?: string | null
           order_source?: string
           ordered_at?: string
           ordered_by: string
@@ -2320,6 +2323,7 @@ export type Database = {
           status?: string
           test_name: string
           test_type?: string
+          ward_bed?: string | null
         }
         Update: {
           appointment_id?: string | null
@@ -2334,6 +2338,7 @@ export type Database = {
           daycare_session_id?: string | null
           hospital_id?: string
           id?: string
+          ipd_admission_id?: string | null
           order_source?: string
           ordered_at?: string
           ordered_by?: string
@@ -2360,6 +2365,7 @@ export type Database = {
           status?: string
           test_name?: string
           test_type?: string
+          ward_bed?: string | null
         }
         Relationships: [
           {
@@ -2381,6 +2387,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lab_orders_ipd_admission_id_fkey"
+            columns: ["ipd_admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
             referencedColumns: ["id"]
           },
         ]
