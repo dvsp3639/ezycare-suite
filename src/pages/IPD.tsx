@@ -529,10 +529,11 @@ const IPD = () => {
     additional_instructions: f.additionalInstructions,
     discharge_medicines: f.medicines,
     medications_on_discharge: f.medicines
-      .map((m) => [m.name, m.dose, m.frequency, m.duration, m.instructions].filter(Boolean).join(" — "))
+      .map((m) => [m.name, m.dose, frequencyLabel(m.frequency), m.duration, m.quantity ? `Qty ${m.quantity}` : "", m.instructions].filter(Boolean).join(" — "))
       .join("\n"),
     total_bill: billBreakdown?.grandTotal || 0,
   });
+
 
   const refreshDischargeSummary = async (admissionId: string) => {
     const ds: any = await ipdService.getDischargeSummary(admissionId);
