@@ -1410,17 +1410,25 @@ const IPD = () => {
                 </div>
 
 
-                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Bill Summary</h2>
-                <div className="mt-2 space-y-1 text-sm">
-                  <div className="flex justify-between py-1 border-b border-border"><span>Ward Charges ({bill.days} days)</span><span className="font-medium">₹{bill.wardCharges.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Medicines ({bill.meds.length} items)</span><span className="font-medium">₹{bill.medTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Surgical ({bill.surgs.length} procedures)</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Grand Total</span><span>₹{bill.grandTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{Number(viewingDischarge.paidAmount || 0).toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - Number(viewingDischarge.paidAmount || 0)) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - Number(viewingDischarge.paidAmount || 0)).toLocaleString()}</span></div>
-
-                </div>
+                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Financial Summary</h2>
+                {(() => {
+                  const netPayable = Number(viewingDischarge.totalBill || 0) || bill.grandTotal;
+                  const paid = Number(viewingDischarge.paidAmount || 0);
+                  const balance = Math.max(0, netPayable - paid);
+                  const status = balance <= 0 && netPayable > 0 ? "PAID" : paid > 0 ? "PARTIALLY PAID" : "DUE";
+                  return (
+                    <div className="mt-2 space-y-1 text-sm">
+                      <div className="flex justify-between py-1 border-b border-border"><span>Bed / Room Charges ({bill.days} days)</span><span className="font-medium">₹{bill.wardCharges.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Medicines ({bill.meds.length} items)</span><span className="font-medium">₹{bill.medTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Procedures / Surgery ({bill.surgs.length})</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics / Laboratory ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Net Payable</span><span>₹{netPayable.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Amount Paid</span><span className="font-medium">₹{paid.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Balance Due</span><span className={cn("font-bold", balance > 0 ? "text-destructive" : "text-success")}>₹{balance.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Payment Status</span><span className="font-bold">{status}</span></div>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })()}
