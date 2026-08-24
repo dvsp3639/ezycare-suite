@@ -191,8 +191,8 @@ const Diagnostics = () => {
   const [showWalkIn, setShowWalkIn] = useState(false);
   const [showDayCare, setShowDayCare] = useState(false);
   const [editTest, setEditTest] = useState<LabTestCatalogItem | null>(null);
-  const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "" });
-  const [testParams, setTestParams] = useState<{ name: string; unit: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
+  const [testForm, setTestForm] = useState({ name: "", category: "Blood" as string, price: "", testType: "single" as "single" | "panel", sampleType: "", tatHours: "", description: "" });
+  const [testParams, setTestParams] = useState<{ name: string; unit: string; resultType: string; ranges: { normalRange: string; sex: string; minAge: number | null; maxAge: string | null }[] }[]>([]);
 
   const pendingOrders = useMemo(() =>
     allLabOrders.filter((o) => o.status !== "Completed" && o.status !== "Cancelled"), [allLabOrders]
