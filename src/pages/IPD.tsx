@@ -46,6 +46,8 @@ import { ipdLabService } from "@/modules/ipd/labs";
 import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, frequencyLabel, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
 import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
 import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, type IpdFinancials } from "@/modules/ipd/dischargeSummary";
+import { IpdBillingPanel } from "@/components/ipd/IpdBillingPanel";
+
 
 
 import { useQuery } from "@tanstack/react-query";
