@@ -9,10 +9,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle } from "lucide-react";
 import { istDisplayDate } from "@/lib/datetime";
 import { toast } from "sonner";
 import type { Medicine } from "@/modules/pharmacy/types";
+import type { IpdFinancials } from "@/modules/ipd/dischargeSummary";
 
 export interface DischargeMedicine {
   medicineId?: string | null;
@@ -94,9 +95,32 @@ interface Props {
   initial?: Partial<DischargeFormValue>;
   isDraft?: boolean;
   saving?: boolean;
+  /** Read-only financial summary computed from existing billing records. */
+  financials?: IpdFinancials | null;
+  financialsLoading?: boolean;
+  /** Builds a treatment-summary draft from the patient's actual IPD records. */
+  generateSummary?: () => string;
   onSaveDraft: (v: DischargeFormValue) => void;
   onDischarge: (v: DischargeFormValue) => void;
 }
+
+const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+
+const statusStyles: Record<string, string> = {
+  PAID: "bg-success/10 text-success border-success/30",
+  "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
+  DUE: "bg-destructive/10 text-destructive border-destructive/30",
+};
+
+const ReviewRow = ({ ok, label, detail }: { ok: boolean; label: string; detail: string }) => (
+  <div className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
+    <span className="flex items-center gap-2">
+      {ok ? <CheckCircle2 className="h-4 w-4 text-success" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+      {label}
+    </span>
+    <span className="text-xs text-muted-foreground text-right">{detail}</span>
+  </div>
+);
 
 const Info = ({ label, value }: { label: string; value: string }) => (
   <div>
@@ -105,21 +129,31 @@ const Info = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, onSaveDraft, onDischarge }: Props) {
+export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, generateSummary, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
   const [med, setMed] = useState<DischargeMedicine>(emptyMed());
   const [qtyTouched, setQtyTouched] = useState(false);
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [summaryConfirmed, setSummaryConfirmed] = useState(false);
+  const [autoDrafted, setAutoDrafted] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY_DISCHARGE_FORM, ...(initial || {}) });
+      const base = { ...EMPTY_DISCHARGE_FORM, ...(initial || {}) };
+      let drafted = false;
+      if (!base.treatmentSummary?.trim() && generateSummary) {
+        const draft = generateSummary();
+        if (draft) { base.treatmentSummary = draft; drafted = true; }
+      }
+      setForm(base);
+      setAutoDrafted(drafted);
       setMed(emptyMed());
       setQtyTouched(false);
       setEditIndex(null);
       setReviewed(false);
+      setSummaryConfirmed(false);
       setConfirm(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,9 +161,33 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
   const set = <K extends keyof DischargeFormValue>(k: K, v: DischargeFormValue[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // IPD records may still be loading when the dialog opens — draft as soon as they arrive.
+  useEffect(() => {
+    if (!open || !generateSummary || financialsLoading) return;
+    setForm((f) => {
+      if (f.treatmentSummary.trim()) return f;
+      const draft = generateSummary();
+      if (!draft) return f;
+      setAutoDrafted(true);
+      return { ...f, treatmentSummary: draft };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, financialsLoading]);
+
+  const regenerate = () => {
+    if (!generateSummary) return;
+    const draft = generateSummary();
+    if (!draft) { toast.info("No IPD records available to generate a summary yet"); return; }
+    set("treatmentSummary", draft);
+    setAutoDrafted(true);
+    setSummaryConfirmed(false);
+    toast.success("Treatment summary regenerated from IPD records");
+  };
+
   const conditionValid = !!form.conditionAtDischarge && (form.conditionAtDischarge !== "Other" || !!form.conditionOther.trim());
   const medsOk = form.medicines.length === 0 || reviewed;
-  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk;
+  const summaryOk = !form.treatmentSummary.trim() || summaryConfirmed;
+  const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk && summaryOk;
 
   const today = useMemo(() => istDisplayDate(), []);
 
@@ -240,10 +298,35 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               <Textarea rows={3} value={form.finalDiagnosis} onChange={(e) => set("finalDiagnosis", e.target.value)} placeholder="Final diagnosis at discharge" />
             </div>
 
-            {/* 4. Treatment summary */}
-            <div>
-              <Label>Treatment Summary</Label>
-              <Textarea rows={4} value={form.treatmentSummary} onChange={(e) => set("treatmentSummary", e.target.value)} placeholder="Course in hospital, treatment given, procedures, response…" />
+            {/* 4. Treatment summary — auto-drafted from IPD records */}
+            <div className="rounded-lg border border-border p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold">Treatment Summary</Label>
+                  {autoDrafted && <Badge variant="secondary" className="text-[10px]">Generated from IPD records</Badge>}
+                </div>
+                {generateSummary && (
+                  <Button type="button" size="sm" variant="outline" className="h-7" onClick={regenerate}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1" /> Regenerate
+                  </Button>
+                )}
+              </div>
+              <Textarea
+                rows={10}
+                value={form.treatmentSummary}
+                onChange={(e) => { set("treatmentSummary", e.target.value); setSummaryConfirmed(false); }}
+                placeholder="Course in hospital, treatment given, procedures, response…"
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Drafted only from records that exist for this admission. Review, edit or add before confirming — the doctor remains responsible for the final summary.
+              </p>
+              {!!form.treatmentSummary.trim() && (
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <Checkbox checked={summaryConfirmed} onCheckedChange={(v) => setSummaryConfirmed(!!v)} />
+                  <span>Summary reviewed &amp; confirmed</span>
+                </label>
+              )}
             </div>
 
             {/* 5. Discharge medicines */}
@@ -405,6 +488,41 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               <Label>Additional Instructions</Label>
               <Textarea rows={3} value={form.additionalInstructions} onChange={(e) => set("additionalInstructions", e.target.value)} placeholder="Diet, precautions, wound care, warning signs…" />
             </div>
+
+            {/* 8. Financial summary (read-only, from existing billing records) */}
+            <div className="rounded-lg border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold flex items-center gap-2">
+                  <IndianRupee className="h-4 w-4 text-primary" /> IPD Financial Summary
+                </p>
+                {financials && (
+                  <Badge variant="outline" className={statusStyles[financials.status]}>{financials.status}</Badge>
+                )}
+              </div>
+              {financialsLoading && <p className="text-xs text-muted-foreground">Loading charges from billing…</p>}
+              {!financialsLoading && !financials && <p className="text-xs text-muted-foreground">No billing records found for this admission.</p>}
+              {financials && (
+                <div className="text-sm space-y-1">
+                  {financials.lines.map((l) => (
+                    <div key={l.label} className="flex justify-between border-b border-border/60 py-1">
+                      <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
+                      <span className="font-medium">{money(l.amount)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between pt-1"><span>Gross Total</span><span className="font-medium">{money(financials.gross)}</span></div>
+                  <div className="flex justify-between"><span>Discount</span><span className="font-medium">{money(financials.discount)}</span></div>
+                  <div className="flex justify-between border-t border-foreground/30 pt-1 text-base font-bold"><span>Net Payable</span><span>{money(financials.netPayable)}</span></div>
+                  <div className="flex justify-between"><span>Amount Paid</span><span className="font-medium text-success">{money(financials.amountPaid)}</span></div>
+                  <div className="flex justify-between">
+                    <span>Balance Due</span>
+                    <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground pt-1">
+                    Calculated from existing billing records (pharmacy, diagnostics, day care, consultations, bed charges). Not editable here.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           <DialogFooter className="gap-2 sm:justify-between">
@@ -418,18 +536,20 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <p className="text-xs text-muted-foreground -mt-2">
               {!conditionValid || !form.finalDiagnosis.trim()
                 ? "Condition at discharge and final diagnosis are required to discharge."
-                : "Tick “Medicines Reviewed” to confirm the discharge medicines."}
+                : !summaryOk
+                  ? "Confirm the treatment summary before discharging."
+                  : "Tick “Medicines Reviewed” to confirm the discharge medicines."}
             </p>
           )}
 
         </DialogContent>
       </Dialog>
 
-      {/* Confirmation */}
+      {/* Final review */}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" /> Are you sure you want to discharge this patient?</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" /> Final review before discharge</DialogTitle>
             <DialogDescription>The bed will be released and the patient removed from active IPD. All clinical records are kept.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-border bg-muted/30">
@@ -437,10 +557,23 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <Info label="IPD No." value={patient.registrationNumber} />
             <Info label="Ward / Bed" value={`${patient.wardName} / ${patient.bedNumber}`} />
           </div>
+          <div className="space-y-1.5 text-sm">
+            <ReviewRow ok={!!form.finalDiagnosis.trim() && summaryOk} label="Clinical Summary" detail={form.finalDiagnosis.trim() ? "Diagnosis & summary confirmed" : "Pending"} />
+            <ReviewRow ok={medsOk} label="Discharge Medicines" detail={form.medicines.length ? `${form.medicines.length} medicine(s) reviewed` : "None prescribed"} />
+            <ReviewRow ok label="Follow-up" detail={form.followUpDate ? istDisplayDate(form.followUpDate) : "No date set"} />
+            <ReviewRow
+              ok
+              label="Financial Summary"
+              detail={financials ? `${financials.status} · Net ${money(financials.netPayable)} · Balance ${money(financials.balance)}` : "No billing records"}
+            />
+          </div>
+          {financials && financials.balance > 0 && (
+            <p className="text-xs text-destructive font-medium">Balance Due: {money(financials.balance)} — collect through the billing workflow.</p>
+          )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button>
             <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
-              {saving ? "Discharging…" : "Yes, Discharge"}
+              {saving ? "Discharging…" : "Confirm & Discharge Patient"}
             </Button>
           </DialogFooter>
         </DialogContent>

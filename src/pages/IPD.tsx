@@ -45,6 +45,7 @@ import { IpdLabOrderDialog, IpdLabOrdersCard } from "@/components/ipd/IpdLabOrde
 import { ipdLabService } from "@/modules/ipd/labs";
 import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, frequencyLabel, type DischargeFormValue, type DischargeMedicine } from "@/components/ipd/DischargeDialog";
 import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
+import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, type IpdFinancials } from "@/modules/ipd/dischargeSummary";
 
 
 import { useQuery } from "@tanstack/react-query";
@@ -241,6 +242,63 @@ const IPD = () => {
     const diagTotal = admDiagnostics.reduce((s, m) => s + m.cost, 0);
     return { days, wardCharges, medTotal, surgTotal, diagTotal, grandTotal: wardCharges + medTotal + surgTotal + diagTotal };
   }, [selectedAdmission, admMedicines, admSurgicals, admDiagnostics, wards]);
+
+  // ─── Discharge: records-driven clinical draft + read-only financials ───
+  const { data: dischargeCtx, isFetching: dischargeCtxLoading } = useQuery({
+    queryKey: ["ipd", "discharge-context", selectedAdmission?.id, showDischargeDialog],
+    queryFn: () =>
+      fetchDischargeContext({
+        id: selectedAdmission!.id,
+        patientId: selectedAdmission!.patientId,
+        patientName: selectedAdmission!.patientName,
+        registrationNumber: selectedAdmission!.registrationNumber,
+        admissionDate: selectedAdmission!.admissionDate,
+        dischargeDate: selectedAdmission!.dischargeDate,
+      }),
+    enabled: !!selectedAdmission?.id && showDischargeDialog,
+  });
+
+  const legacyEntries = useMemo(
+    () => ({
+      medicines: admMedicines.map((m) => ({ medicineName: m.medicineName, total: m.total })),
+      surgicals: admSurgicals.map((s) => ({ procedureName: s.procedureName, cost: s.cost })),
+      diagnostics: admDiagnostics.map((d) => ({ testName: d.testName, cost: d.cost, result: (d as any).result })),
+    }),
+    [admMedicines, admSurgicals, admDiagnostics],
+  );
+
+  const dischargeFinancials: IpdFinancials | null = useMemo(() => {
+    if (!dischargeCtx || !selectedAdmission || !billBreakdown) return null;
+    const ward = wards.find((w) => w.id === selectedAdmission.wardId);
+    return computeFinancials(dischargeCtx, {
+      days: billBreakdown.days,
+      wardChargePerDay: ward?.chargePerDay || 0,
+      wardName: selectedAdmission.wardName,
+      legacy: legacyEntries,
+    });
+  }, [dischargeCtx, selectedAdmission, billBreakdown, wards, legacyEntries]);
+
+  const generateTreatmentSummary = () => {
+    if (!selectedAdmission || !dischargeCtx) return "";
+    return buildTreatmentSummary({
+      admission: {
+        id: selectedAdmission.id,
+        patientName: selectedAdmission.patientName,
+        registrationNumber: selectedAdmission.registrationNumber,
+        admissionDate: selectedAdmission.admissionDate,
+        dischargeDate: selectedAdmission.dischargeDate,
+        diagnosis: selectedAdmission.diagnosis,
+        admittingDoctor: selectedAdmission.admittingDoctor,
+        wardName: selectedAdmission.wardName,
+        bedNumber: selectedAdmission.bedNumber,
+      },
+      doctorNotes: admDoctorNotes.map((n) => ({ date: n.date, doctor: n.doctor, notes: n.notes, instructions: n.instructions })),
+      nurseNotes: admNurseNotes as any[],
+      transfers: admTransfers.map((t) => ({ fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, transferDate: t.transferDate, reason: t.reason })),
+      ctx: dischargeCtx,
+      legacy: legacyEntries,
+    });
+  };
 
   // Bill for any admission (for discharge summary view)
   const getBillForAdmission = (adm: IPDAdmission) => {
@@ -533,7 +591,10 @@ const IPD = () => {
     medications_on_discharge: f.medicines
       .map((m) => [m.name, m.dose, frequencyLabel(m.frequency), m.duration, m.quantity ? `Qty ${m.quantity}` : "", m.instructions].filter(Boolean).join(" — "))
       .join("\n"),
-    total_bill: billBreakdown?.grandTotal || 0,
+    // Financial figures are read-only and come from existing billing records.
+    total_bill: dischargeFinancials?.netPayable ?? billBreakdown?.grandTotal ?? 0,
+    paid_amount: dischargeFinancials?.amountPaid ?? 0,
+    payment_status: dischargeFinancials?.status === "PAID" ? "Paid" : dischargeFinancials?.status === "PARTIALLY PAID" ? "Partial" : "Pending",
   });
 
 
@@ -1349,17 +1410,25 @@ const IPD = () => {
                 </div>
 
 
-                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Bill Summary</h2>
-                <div className="mt-2 space-y-1 text-sm">
-                  <div className="flex justify-between py-1 border-b border-border"><span>Ward Charges ({bill.days} days)</span><span className="font-medium">₹{bill.wardCharges.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Medicines ({bill.meds.length} items)</span><span className="font-medium">₹{bill.medTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Surgical ({bill.surgs.length} procedures)</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Grand Total</span><span>₹{bill.grandTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{Number(viewingDischarge.paidAmount || 0).toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - Number(viewingDischarge.paidAmount || 0)) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - Number(viewingDischarge.paidAmount || 0)).toLocaleString()}</span></div>
-
-                </div>
+                <h2 style={{ fontSize: "14px", fontWeight: "bold", borderBottom: "2px solid hsl(var(--primary))", paddingBottom: "4px", marginTop: "20px" }}>Financial Summary</h2>
+                {(() => {
+                  const netPayable = Number(viewingDischarge.totalBill || 0) || bill.grandTotal;
+                  const paid = Number(viewingDischarge.paidAmount || 0);
+                  const balance = Math.max(0, netPayable - paid);
+                  const status = balance <= 0 && netPayable > 0 ? "PAID" : paid > 0 ? "PARTIALLY PAID" : "DUE";
+                  return (
+                    <div className="mt-2 space-y-1 text-sm">
+                      <div className="flex justify-between py-1 border-b border-border"><span>Bed / Room Charges ({bill.days} days)</span><span className="font-medium">₹{bill.wardCharges.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Medicines ({bill.meds.length} items)</span><span className="font-medium">₹{bill.medTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Procedures / Surgery ({bill.surgs.length})</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics / Laboratory ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Net Payable</span><span>₹{netPayable.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Amount Paid</span><span className="font-medium">₹{paid.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Balance Due</span><span className={cn("font-bold", balance > 0 ? "text-destructive" : "text-success")}>₹{balance.toLocaleString()}</span></div>
+                      <div className="flex justify-between py-1"><span>Payment Status</span><span className="font-bold">{status}</span></div>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })()}
@@ -1653,6 +1722,9 @@ const IPD = () => {
         } : null}
         initial={dischargeForm}
         isDraft={(admDischarge as any)?.status === "Draft"}
+        financials={dischargeFinancials}
+        financialsLoading={dischargeCtxLoading}
+        generateSummary={generateTreatmentSummary}
         saving={discharging}
         onSaveDraft={handleSaveDischargeDraft}
         onDischarge={handleDischarge}
