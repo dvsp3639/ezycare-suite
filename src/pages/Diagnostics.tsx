@@ -442,8 +442,9 @@ const Diagnostics = () => {
             value: r.value,
             unit: r.unit,
             normal_range: r.normalRange,
-            is_abnormal: r.isAbnormal,
+            is_abnormal: r.isAbnormal || classifyResult(r.value, r.normalRange, r.isAbnormal).isAbnormal,
           }));
+
 
       saveResultsMutation.mutate({
         labOrderId: resultOrder.id,
