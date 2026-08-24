@@ -113,6 +113,8 @@ function mapDbOrder(o: any): DisplayLabOrder {
     patientSource: o.patientSource || "OPD",
     sampleId: o.sampleId || "",
     sampleType: o.sampleType || "",
+    testType: o.testType === "panel" ? "panel" : "single",
+    parameterCount: o.parameterCount ?? null,
     reportId: o.reportId || "",
     collectedBy: o.collectedBy || "",
     sampleCollectedAt: o.sampleCollectedAt ? new Date(o.sampleCollectedAt).toLocaleTimeString() : null,
