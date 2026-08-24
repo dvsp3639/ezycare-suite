@@ -1326,8 +1326,9 @@ const IPD = () => {
                   <div className="flex justify-between py-1 border-b border-border"><span>Surgical ({bill.surgs.length} procedures)</span><span className="font-medium">₹{bill.surgTotal.toLocaleString()}</span></div>
                   <div className="flex justify-between py-1 border-b border-border"><span>Diagnostics ({bill.diags.length} tests)</span><span className="font-medium">₹{bill.diagTotal.toLocaleString()}</span></div>
                   <div className="flex justify-between py-2 border-t-2 border-foreground text-base font-bold"><span>Grand Total</span><span>₹{bill.grandTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{viewingDischarge.paidAmount.toLocaleString()}</span></div>
-                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - viewingDischarge.paidAmount) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - viewingDischarge.paidAmount).toLocaleString()}</span></div>
+                  <div className="flex justify-between py-1"><span>Paid</span><span className="font-medium">₹{Number(viewingDischarge.paidAmount || 0).toLocaleString()}</span></div>
+                  <div className="flex justify-between py-1"><span>Balance</span><span className={cn("font-bold", (bill.grandTotal - Number(viewingDischarge.paidAmount || 0)) > 0 ? "text-destructive" : "text-success")}>₹{(bill.grandTotal - Number(viewingDischarge.paidAmount || 0)).toLocaleString()}</span></div>
+
                 </div>
               </div>
             );
