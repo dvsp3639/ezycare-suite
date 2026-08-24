@@ -762,10 +762,14 @@ const ClinicManagement = () => {
       .filter((name) => !existing.has(name.toLowerCase()))
       .map((name, i) => {
         const testDef: any = labTestCatalog.find((t: any) => t.name === name);
+        const paramCount = (testDef?.parameters || []).length;
         return {
           id: `lab-${Date.now()}-${i}`,
           testName: name,
           category: (testDef?.category || "Blood") as LabCategory,
+          testType: (testDef?.testType === "panel" ? "panel" : "single") as "single" | "panel",
+          parameterCount: paramCount,
+          sampleType: testDef?.sampleType || undefined,
           priority: "Routine",
           status: "Ordered",
           price: testDef?.price || 0,
