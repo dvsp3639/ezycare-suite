@@ -38,6 +38,8 @@ import {
   VISIT_TEMPLATES, GENERAL_NOTES_TEMPLATE, templateForSpecialty, buildTemplateText,
   type VisitTemplate,
 } from "@/modules/ipd/visitTemplates";
+import { NurseNoteDialog, NurseNotesCard, type NurseNoteRow } from "@/components/ipd/NurseNoteDialog";
+
 
 
 const admissionStatusColors: Record<AdmissionStatus, string> = {
@@ -82,7 +84,7 @@ const IPD = () => {
   const [activeTab, setActiveTab] = useState("admissions");
   const [admissions, setAdmissions] = useState<IPDAdmission[]>([]);
   const [doctorNotes, setDoctorNotes] = useState<DoctorVisitNote[]>([]);
-  const [nurseNotes, setNurseNotes] = useState<NurseNote[]>([]);
+  const [nurseNotes, setNurseNotes] = useState<NurseNoteRow[]>([]);
   const [medicineEntries, setMedicineEntries] = useState<MedicineEntry[]>([]);
   const [surgicalEntries, setSurgicalEntries] = useState<SurgicalEntry[]>([]);
   const [diagnosticEntries, setDiagnosticEntries] = useState<DiagnosticEntry[]>([]);
@@ -127,7 +129,7 @@ const IPD = () => {
       ipdService.getDischargeSummary(admId),
     ]).then(([dn, nn, me, se, de, bt, ds]) => {
       setDoctorNotes(dn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.visitDate, time: n.visitTime, doctor: n.doctor, notes: n.notes, instructions: n.instructions })));
-      setNurseNotes(nn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.noteDate, time: n.noteTime, nurse: n.nurse, vitals: { bp: n.bp, temp: n.temp, pulse: n.pulse, spo2: n.spo2 }, notes: n.notes })));
+      setNurseNotes(nn as any);
       setMedicineEntries(me.map((m: any) => ({ id: m.id, admissionId: m.admissionId, date: m.entryDate, medicineName: m.medicineName, dosage: m.dosage, frequency: m.frequency, quantity: m.quantity, unitPrice: m.unitPrice, total: m.total })));
       setSurgicalEntries(se.map((s: any) => ({ id: s.id, admissionId: s.admissionId, date: s.entryDate, procedureName: s.procedureName, surgeon: s.surgeon, notes: s.notes, cost: s.cost })));
       setDiagnosticEntries(de.map((d: any) => ({ id: d.id, admissionId: d.admissionId, date: d.entryDate, testName: d.testName, cost: d.cost, result: d.result })));
@@ -172,7 +174,7 @@ const IPD = () => {
   const [customInstruction, setCustomInstruction] = useState("");
   const [showCustomInstruction, setShowCustomInstruction] = useState(false);
 
-  const [nurseForm, setNurseForm] = useState({ nurse: "", bp: "", temp: "", pulse: "", spo2: "", notes: "" });
+  const [addendumParent, setAddendumParent] = useState<NurseNoteRow | null>(null);
   const [medForm, setMedForm] = useState({ medicineName: "", dosage: "", frequency: "OD", quantity: 1, unitPrice: 0 });
   const [surgForm, setSurgForm] = useState({ procedureName: "", surgeon: "", notes: "", cost: 0 });
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
@@ -437,21 +439,12 @@ const IPD = () => {
 
   };
 
-  const handleAddNurseNote = async () => {
+  const reloadNurseNotes = async () => {
     if (!selectedAdmission) return;
-    try {
-      await ipdService.createNurseNote({
-        admission_id: selectedAdmission.id, note_date: istDateStr(),
-        note_time: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-        nurse: nurseForm.nurse || "Nurse", bp: nurseForm.bp, temp: nurseForm.temp, pulse: nurseForm.pulse, spo2: nurseForm.spo2, notes: nurseForm.notes,
-      } as any);
-      const nn = await ipdService.getNurseNotes(selectedAdmission.id);
-      setNurseNotes(nn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.noteDate, time: n.noteTime, nurse: n.nurse, vitals: { bp: n.bp, temp: n.temp, pulse: n.pulse, spo2: n.spo2 }, notes: n.notes })));
-      toast.success("Nurse note added");
-    } catch (err: any) { toast.error(err.message || "Failed"); }
-    setShowNurseNoteDialog(false);
-    setNurseForm({ nurse: "", bp: "", temp: "", pulse: "", spo2: "", notes: "" });
+    const nn = await ipdService.getNurseNotes(selectedAdmission.id);
+    setNurseNotes(nn as any);
   };
+
 
   const handleAddMedicine = async () => {
     if (!selectedAdmission || !medForm.medicineName) { toast.error("Medicine name required"); return; }
@@ -860,31 +853,13 @@ const IPD = () => {
                 </CardContent>
               </Card>
 
-              {/* Nurse Notes */}
-              <Card className="border border-border">
-                <CardHeader className="pb-2"><CardTitle className="text-sm flex items-center gap-2"><ClipboardList className="h-4 w-4 text-info" /> Nurse Notes ({admNurseNotes.length})</CardTitle></CardHeader>
-                <CardContent>
-                  {admNurseNotes.length === 0 ? <p className="text-sm text-muted-foreground">No nurse notes yet</p> : (
-                    <div className="space-y-3">
-                      {admNurseNotes.map((n) => (
-                        <div key={n.id} className="p-3 rounded-lg bg-muted/30 border border-border">
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-semibold text-foreground">{n.nurse}</span>
-                            <span className="text-[10px] text-muted-foreground">{n.date} {n.time}</span>
-                          </div>
-                          <div className="flex flex-wrap gap-3 text-xs mb-1">
-                            <span>BP: <strong>{n.vitals.bp}</strong></span>
-                            <span>Temp: <strong>{n.vitals.temp}</strong></span>
-                            <span>Pulse: <strong>{n.vitals.pulse}</strong></span>
-                            <span>SpO₂: <strong>{n.vitals.spo2}</strong></span>
-                          </div>
-                          {n.notes && <p className="text-sm text-foreground">{n.notes}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+              {/* Nursing Notes */}
+              <NurseNotesCard
+                notes={admNurseNotes}
+                canAddAddendum={selectedAdmission.status === "Active"}
+                onAddAddendum={(n) => { setAddendumParent(n); setShowNurseNoteDialog(true); }}
+              />
+
 
               {/* Medicine Entries */}
               <Card className="border border-border">
@@ -1347,22 +1322,19 @@ const IPD = () => {
       </Dialog>
 
       {/* Nurse Note Dialog */}
-      <Dialog open={showNurseNoteDialog} onOpenChange={setShowNurseNoteDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Nurse Note</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Nurse Name</Label><Input value={nurseForm.nurse} onChange={(e) => setNurseForm({ ...nurseForm, nurse: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>BP</Label><Input value={nurseForm.bp} onChange={(e) => setNurseForm({ ...nurseForm, bp: e.target.value })} placeholder="120/80" /></div>
-              <div><Label>Temperature</Label><Input value={nurseForm.temp} onChange={(e) => setNurseForm({ ...nurseForm, temp: e.target.value })} placeholder="98.6°F" /></div>
-              <div><Label>Pulse</Label><Input value={nurseForm.pulse} onChange={(e) => setNurseForm({ ...nurseForm, pulse: e.target.value })} placeholder="72" /></div>
-              <div><Label>SpO₂</Label><Input value={nurseForm.spo2} onChange={(e) => setNurseForm({ ...nurseForm, spo2: e.target.value })} placeholder="98%" /></div>
-            </div>
-            <div><Label>Notes</Label><Textarea value={nurseForm.notes} onChange={(e) => setNurseForm({ ...nurseForm, notes: e.target.value })} rows={2} /></div>
-          </div>
-          <DialogFooter><Button onClick={handleAddNurseNote}>Add Note</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {selectedAdmission && (
+        <NurseNoteDialog
+          open={showNurseNoteDialog}
+          onOpenChange={(v) => { setShowNurseNoteDialog(v); if (!v) setAddendumParent(null); }}
+          admission={selectedAdmission as any}
+          nurseName={profile?.full_name || "Nurse"}
+          hospitalId={hospitalProfile?.id}
+          doctors={dbDoctors}
+          parentNote={addendumParent}
+          onSaved={reloadNurseNotes}
+        />
+      )}
+
 
       {/* Medicine Dialog */}
       <Dialog open={showMedicineDialog} onOpenChange={setShowMedicineDialog}>
