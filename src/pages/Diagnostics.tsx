@@ -943,7 +943,16 @@ const Diagnostics = () => {
                 <TableBody>
                   {filteredCatalog.map((test: any) => (
                     <TableRow key={test.id}>
-                      <TableCell className="font-medium text-foreground">{test.name}</TableCell>
+                      <TableCell className="font-medium text-foreground">
+                        <div className="flex items-center gap-2">
+                          <span>{test.name}</span>
+                          {test.testType === "panel" && (
+                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
+                              Panel · {(test.parameters || []).length}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline" className={cn("text-[10px]", labCategoryColors[test.category])}>{test.category}</Badge>
                       </TableCell>
