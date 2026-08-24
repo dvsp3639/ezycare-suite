@@ -876,7 +876,10 @@ const IPD = () => {
                       <Button size="sm" variant="outline" onClick={() => setShowDiagnosticDialog(true)}><Microscope className="h-3.5 w-3.5 mr-1" /> Diagnostic</Button>
                       <Button size="sm" variant="outline" onClick={() => setShowBedTransferDialog(true)}><ArrowLeftRight className="h-3.5 w-3.5 mr-1" /> Transfer</Button>
                       {selectedAdmission.status === "Active" && (
-                        <Button size="sm" variant="destructive" onClick={() => setShowDischargeDialog(true)}><FileText className="h-3.5 w-3.5 mr-1" /> Discharge</Button>
+                        <Button size="sm" variant="destructive" onClick={openDischargeDialog}>
+                          <FileText className="h-3.5 w-3.5 mr-1" />
+                          {(admDischarge as any)?.status === "Draft" ? "Continue Discharge" : "Discharge"}
+                        </Button>
                       )}
                       <Button size="sm" variant="secondary" onClick={() => setShowBillDialog(true)}><Receipt className="h-3.5 w-3.5 mr-1" /> Bill</Button>
                     </div>
@@ -885,7 +888,8 @@ const IPD = () => {
               </Card>
 
               {/* Discharge Summary Card (if discharged) */}
-              {admDischarge && (
+              {admDischarge && (admDischarge as any).status !== "Draft" && (
+
                 <Card className="border-2 border-info/30 bg-info/5">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-2"><Receipt className="h-4 w-4 text-info" /> Discharge Summary</CardTitle>
