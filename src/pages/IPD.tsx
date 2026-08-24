@@ -187,7 +187,9 @@ const IPD = () => {
   const [diagForm, setDiagForm] = useState({ testName: "", cost: 0 });
   const [transferForm, setTransferForm] = useState({ toWard: "", toBed: "", reason: "", notes: "" });
   const [transferring, setTransferring] = useState(false);
-  const [dischargeForm, setDischargeForm] = useState({ conditionAtDischarge: "", finalDiagnosis: "", treatmentSummary: "", followUpDate: "", followUpInstructions: "", medicationsOnDischarge: "" });
+  const [dischargeForm, setDischargeForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
+  const [discharging, setDischarging] = useState(false);
+
   const [allocateForm, setAllocateForm] = useState({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
 
   // ──── Computed ────
