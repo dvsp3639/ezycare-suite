@@ -642,9 +642,14 @@ const IPD = () => {
                     <TableCell className="text-xs text-muted-foreground">{adm.admissionDate}</TableCell>
                     <TableCell><Badge variant="outline" className={cn("text-xs", admissionStatusColors[adm.status])}>{adm.status}</Badge></TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setActiveTab("daily-entries"); }}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setActiveTab("daily-entries"); }} title="View">
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
+                      {adm.status !== "Discharged" && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="Transfer Bed" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setTransferForm({ toWard: "", toBed: "", reason: "", notes: "" }); setShowBedTransferDialog(true); }}>
+                          <ArrowLeftRight className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
