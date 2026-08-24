@@ -2138,6 +2138,7 @@ export type Database = {
           appointment_id: string | null
           bed_id: string | null
           bed_number: string | null
+          blood_group: string | null
           contact_number: string | null
           created_at: string
           department: string | null
@@ -2164,6 +2165,7 @@ export type Database = {
           appointment_id?: string | null
           bed_id?: string | null
           bed_number?: string | null
+          blood_group?: string | null
           contact_number?: string | null
           created_at?: string
           department?: string | null
@@ -2190,6 +2192,7 @@ export type Database = {
           appointment_id?: string | null
           bed_id?: string | null
           bed_number?: string | null
+          blood_group?: string | null
           contact_number?: string | null
           created_at?: string
           department?: string | null
