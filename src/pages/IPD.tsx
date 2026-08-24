@@ -144,12 +144,9 @@ const IPD = () => {
       setBedTransfers(bt.map((t: any) => ({ id: t.id, admissionId: t.admissionId, patientName: t.patientName, fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, reason: t.reason, transferDate: t.transferDate, transferredBy: t.transferredBy, notes: t.notes } as any)));
       if (ds) {
         const d = ds as any;
-        setDischargeSummaries((prev) => {
-          const exists = prev.find((x: any) => x.id === d.id);
-          if (exists) return prev;
-          return [...prev, { id: d.id, admissionId: d.admissionId, dischargeDate: d.dischargeDate, conditionAtDischarge: d.conditionAtDischarge, finalDiagnosis: d.finalDiagnosis, treatmentSummary: d.treatmentSummary, followUpDate: d.followUpDate, followUpInstructions: d.followUpInstructions, medicationsOnDischarge: d.medicationsOnDischarge, totalBill: d.totalBill, paidAmount: d.paidAmount, paymentStatus: d.paymentStatus }];
-        });
+        setDischargeSummaries((prev) => [...prev.filter((x: any) => x.admissionId !== d.admissionId), d]);
       }
+
     }).catch(console.error);
   }, [selectedAdmission?.id]);
 
