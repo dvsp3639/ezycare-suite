@@ -39,6 +39,7 @@ import {
   type VisitTemplate,
 } from "@/modules/ipd/visitTemplates";
 import { NurseNoteDialog, NurseNotesCard, type NurseNoteRow } from "@/components/ipd/NurseNoteDialog";
+import { IpdMedicationOrderDialog, IpdMedicationOrdersCard } from "@/components/ipd/IpdMedicationOrderDialog";
 
 
 
