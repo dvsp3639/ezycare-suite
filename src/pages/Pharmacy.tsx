@@ -434,7 +434,26 @@ const Pharmacy = () => {
       // Close the doctor's prescription order once — guarded server-side against double dispensing
       if (activeRxOrder && !isReturn) {
         try {
-          await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          if (activeRxOrder.source === "IPD") {
+            // IPD supports partial dispensing: record exactly what left the counter.
+            const dispensed = activeRxOrder.items
+              .filter((ri) => ri.status !== "Cancelled")
+              .map((ri) => {
+                const line = orderItems.find(
+                  (ci) =>
+                    (ri.medicineId && ci.medicineId === ri.medicineId) ||
+                    ci.medicineName.toLowerCase() === ri.medicineName.toLowerCase(),
+                );
+                return { itemId: ri.id, quantity: line?.quantity ?? 0 };
+              })
+              .filter((d) => d.quantity > 0);
+            const res = await prescriptionOrderService.recordDispense(activeRxOrder.id, dispensed, (created as any)?.id);
+            if (res?.status === "Partially Dispensed") {
+              toast.info("Partially dispensed — remaining quantity stays pending for this admission");
+            }
+          } else {
+            await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+          }
           setActiveRxOrder(null);
           setRxQueueToken((t) => t + 1);
         } catch (e) { console.warn("prescription order completion failed", e); }
