@@ -161,6 +161,19 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
   const set = <K extends keyof DischargeFormValue>(k: K, v: DischargeFormValue[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // IPD records may still be loading when the dialog opens — draft as soon as they arrive.
+  useEffect(() => {
+    if (!open || !generateSummary || financialsLoading) return;
+    setForm((f) => {
+      if (f.treatmentSummary.trim()) return f;
+      const draft = generateSummary();
+      if (!draft) return f;
+      setAutoDrafted(true);
+      return { ...f, treatmentSummary: draft };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, financialsLoading]);
+
   const regenerate = () => {
     if (!generateSummary) return;
     const draft = generateSummary();
