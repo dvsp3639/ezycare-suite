@@ -1338,28 +1338,19 @@ const IPD = () => {
       )}
 
 
-      {/* Medicine Dialog */}
-      <Dialog open={showMedicineDialog} onOpenChange={setShowMedicineDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Add Medicine Entry</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Medicine Name</Label><Input value={medForm.medicineName} onChange={(e) => setMedForm({ ...medForm, medicineName: e.target.value })} /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Dosage</Label><Input value={medForm.dosage} onChange={(e) => setMedForm({ ...medForm, dosage: e.target.value })} placeholder="500mg" /></div>
-              <div><Label>Frequency</Label>
-                <Select value={medForm.frequency} onValueChange={(v) => setMedForm({ ...medForm, frequency: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="OD">OD</SelectItem><SelectItem value="BD">BD</SelectItem><SelectItem value="TDS">TDS</SelectItem><SelectItem value="QID">QID</SelectItem><SelectItem value="SOS">SOS</SelectItem><SelectItem value="STAT">STAT</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div><Label>Quantity</Label><Input type="number" value={medForm.quantity} onChange={(e) => setMedForm({ ...medForm, quantity: +e.target.value })} /></div>
-              <div><Label>Unit Price (₹)</Label><Input type="number" value={medForm.unitPrice} onChange={(e) => setMedForm({ ...medForm, unitPrice: +e.target.value })} /></div>
-            </div>
-            <p className="text-sm text-muted-foreground">Total: ₹{medForm.quantity * medForm.unitPrice}</p>
-          </div>
-          <DialogFooter><Button onClick={handleAddMedicine}>Add Medicine</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Medication Order Dialog (ward → pharmacy) */}
+      {selectedAdmission && (
+        <IpdMedicationOrderDialog
+          open={showMedicineDialog}
+          onOpenChange={setShowMedicineDialog}
+          admissionId={selectedAdmission.id}
+          patientLabel={`${selectedAdmission.patientName} · ${selectedAdmission.registrationNumber}`}
+          wardBed={`${selectedAdmission.wardName} / Bed ${selectedAdmission.bedNumber}`}
+          doctorName={selectedAdmission.admittingDoctor}
+          onSaved={() => setMedOrderToken((t) => t + 1)}
+        />
+      )}
+
 
       {/* Surgical Dialog */}
       <Dialog open={showSurgicalDialog} onOpenChange={setShowSurgicalDialog}>
