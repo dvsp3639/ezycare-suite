@@ -591,7 +591,10 @@ const IPD = () => {
     medications_on_discharge: f.medicines
       .map((m) => [m.name, m.dose, frequencyLabel(m.frequency), m.duration, m.quantity ? `Qty ${m.quantity}` : "", m.instructions].filter(Boolean).join(" — "))
       .join("\n"),
-    total_bill: billBreakdown?.grandTotal || 0,
+    // Financial figures are read-only and come from existing billing records.
+    total_bill: dischargeFinancials?.netPayable ?? billBreakdown?.grandTotal ?? 0,
+    paid_amount: dischargeFinancials?.amountPaid ?? 0,
+    payment_status: dischargeFinancials?.status === "PAID" ? "Paid" : dischargeFinancials?.status === "PARTIALLY PAID" ? "Partial" : "Pending",
   });
 
 
