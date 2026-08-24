@@ -243,6 +243,63 @@ const IPD = () => {
     return { days, wardCharges, medTotal, surgTotal, diagTotal, grandTotal: wardCharges + medTotal + surgTotal + diagTotal };
   }, [selectedAdmission, admMedicines, admSurgicals, admDiagnostics, wards]);
 
+  // ─── Discharge: records-driven clinical draft + read-only financials ───
+  const { data: dischargeCtx, isFetching: dischargeCtxLoading } = useQuery({
+    queryKey: ["ipd", "discharge-context", selectedAdmission?.id, showDischargeDialog],
+    queryFn: () =>
+      fetchDischargeContext({
+        id: selectedAdmission!.id,
+        patientId: selectedAdmission!.patientId,
+        patientName: selectedAdmission!.patientName,
+        registrationNumber: selectedAdmission!.registrationNumber,
+        admissionDate: selectedAdmission!.admissionDate,
+        dischargeDate: selectedAdmission!.dischargeDate,
+      }),
+    enabled: !!selectedAdmission?.id && showDischargeDialog,
+  });
+
+  const legacyEntries = useMemo(
+    () => ({
+      medicines: admMedicines.map((m) => ({ medicineName: m.medicineName, total: m.total })),
+      surgicals: admSurgicals.map((s) => ({ procedureName: s.procedureName, cost: s.cost })),
+      diagnostics: admDiagnostics.map((d) => ({ testName: d.testName, cost: d.cost, result: (d as any).result })),
+    }),
+    [admMedicines, admSurgicals, admDiagnostics],
+  );
+
+  const dischargeFinancials: IpdFinancials | null = useMemo(() => {
+    if (!dischargeCtx || !selectedAdmission || !billBreakdown) return null;
+    const ward = wards.find((w) => w.id === selectedAdmission.wardId);
+    return computeFinancials(dischargeCtx, {
+      days: billBreakdown.days,
+      wardChargePerDay: ward?.chargePerDay || 0,
+      wardName: selectedAdmission.wardName,
+      legacy: legacyEntries,
+    });
+  }, [dischargeCtx, selectedAdmission, billBreakdown, wards, legacyEntries]);
+
+  const generateTreatmentSummary = () => {
+    if (!selectedAdmission || !dischargeCtx) return "";
+    return buildTreatmentSummary({
+      admission: {
+        id: selectedAdmission.id,
+        patientName: selectedAdmission.patientName,
+        registrationNumber: selectedAdmission.registrationNumber,
+        admissionDate: selectedAdmission.admissionDate,
+        dischargeDate: selectedAdmission.dischargeDate,
+        diagnosis: selectedAdmission.diagnosis,
+        admittingDoctor: selectedAdmission.admittingDoctor,
+        wardName: selectedAdmission.wardName,
+        bedNumber: selectedAdmission.bedNumber,
+      },
+      doctorNotes: admDoctorNotes.map((n) => ({ date: n.date, doctor: n.doctor, notes: n.notes, instructions: n.instructions })),
+      nurseNotes: admNurseNotes as any[],
+      transfers: admTransfers.map((t) => ({ fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, transferDate: t.transferDate, reason: t.reason })),
+      ctx: dischargeCtx,
+      legacy: legacyEntries,
+    });
+  };
+
   // Bill for any admission (for discharge summary view)
   const getBillForAdmission = (adm: IPDAdmission) => {
     const ward = wards.find((w) => w.id === adm.wardId);
