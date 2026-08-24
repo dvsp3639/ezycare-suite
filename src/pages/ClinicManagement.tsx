@@ -1573,8 +1573,25 @@ const ClinicManagement = () => {
                   </div>
                   {!isReadOnly && (
                     <div className="space-y-3 bg-muted/30 rounded-lg p-4 border border-border">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Search & select tests</Label>
+                      <div className="space-y-2">
+                        <Label className="text-xs text-muted-foreground">Browse by category</Label>
+                        <div className="flex flex-wrap gap-1">
+                          {["All", "Favorites", ...labCategories].map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setLabCatFilter(c)}
+                              className={cn(
+                                "px-2.5 py-1 rounded-full border text-[11px] transition-colors",
+                                labCatFilter === c
+                                  ? "bg-primary text-primary-foreground border-primary"
+                                  : "bg-background border-border hover:bg-accent"
+                              )}
+                            >
+                              {c === "Favorites" ? "⭐ Favorites" : `${labCatEmojis[c] ? `${labCatEmojis[c]} ` : ""}${c}`}
+                            </button>
+                          ))}
+                        </div>
                         {selectedLabTests.length > 0 && (
                           <div className="flex flex-wrap gap-1 pb-1">
                             {selectedLabTests.map((name) => (
@@ -1591,14 +1608,18 @@ const ClinicManagement = () => {
                           placeholder="Type to search tests (e.g. CBC, sugar, thyroid)..."
                           className="h-9 text-xs"
                         />
-                        {labSearch.trim().length > 0 && (() => {
+                        {(() => {
                           const q = labSearch.trim().toLowerCase();
+                          if (!q && labCatFilter === "All") return null;
                           const matches = labTestCatalog
-                            .filter((t: any) => t.name.toLowerCase().includes(q))
+                            .filter((t: any) => (!q || t.name.toLowerCase().includes(q)))
+                            .filter((t: any) =>
+                              labCatFilter === "All" ? true : labCatFilter === "Favorites" ? !!t.isFavorite : t.category === labCatFilter
+                            )
                             .slice()
                             .sort((a: any, b: any) => (Number(!!b.isFavorite) - Number(!!a.isFavorite)) || a.name.localeCompare(b.name));
-                          const panels = matches.filter((t: any) => t.testType === "panel").slice(0, 25);
-                          const singles = matches.filter((t: any) => t.testType !== "panel").slice(0, 50);
+                          const panels = matches.filter((t: any) => t.testType === "panel").slice(0, 40);
+                          const singles = matches.filter((t: any) => t.testType !== "panel").slice(0, 80);
                           const renderRow = (t: any, isPanel: boolean) => {
                             const checked = selectedLabTests.includes(t.name);
                             const count = (t.parameters || []).length;
@@ -1651,9 +1672,17 @@ const ClinicManagement = () => {
                         <Label className="text-xs text-muted-foreground">Clinical Notes (optional)</Label>
                         <Input value={newLabClinicalNotes} onChange={(e) => setNewLabClinicalNotes(e.target.value)} placeholder="e.g. Fasting sample, suspected typhoid..." className="text-xs" />
                       </div>
-                      <Button size="sm" onClick={addLabOrder} disabled={selectedLabTests.length === 0}>
-                        <Plus className="h-3.5 w-3.5 mr-1" /> Add {selectedLabTests.length > 0 ? `${selectedLabTests.length} ` : ""}Test{selectedLabTests.length > 1 ? "s" : ""}
-                      </Button>
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <Button size="sm" onClick={addLabOrder} disabled={selectedLabTests.length === 0}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add {selectedLabTests.length > 0 ? `${selectedLabTests.length} ` : ""}Test{selectedLabTests.length > 1 ? "s" : ""}
+                        </Button>
+                        {selectedLabTests.length > 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            Total ₹{selectedLabTests.reduce((s, n) => s + Number((labTestCatalog as any[]).find((t: any) => t.name === n)?.price || 0), 0)}
+                          </span>
+                        )}
+                      </div>
+
                     </div>
                   )}
                   {consultLabOrders.length > 0 ? (
