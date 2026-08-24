@@ -4950,6 +4950,202 @@ export type Database = {
           },
         ]
       }
+      surgical_case_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string | null
+          case_id: string
+          created_at: string
+          details: Json
+          hospital_id: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string | null
+          case_id: string
+          created_at?: string
+          details?: Json
+          hospital_id: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string | null
+          case_id?: string
+          created_at?: string
+          details?: Json
+          hospital_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surgical_case_audit_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "surgical_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      surgical_cases: {
+        Row: {
+          actual_procedure: string | null
+          admission_id: string
+          anaesthesia_type: string | null
+          anaesthetist: string | null
+          assistant_surgeon: string | null
+          blood_loss: string | null
+          cancel_reason: string | null
+          checklist: Json
+          complications: string | null
+          consent_status: string
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          department: string | null
+          end_time: string | null
+          estimated_cost: number
+          hospital_id: string
+          id: string
+          implants_used: string | null
+          indication_notes: string | null
+          op_anaesthetist: string | null
+          op_assistant: string | null
+          op_surgeon: string | null
+          operative_findings: string | null
+          patient_id: string | null
+          patient_name: string | null
+          planned_at: string | null
+          post_op_diagnosis: string | null
+          post_op_instructions: string | null
+          post_op_location: string | null
+          pre_op_diagnosis: string
+          primary_surgeon: string
+          priority: string
+          procedure_name: string
+          procedure_summary: string | null
+          registration_number: string | null
+          safety_sign_in: Json
+          safety_sign_out: Json
+          safety_time_out: Json
+          specimen_collected: string | null
+          start_time: string | null
+          status: string
+          surgical_site: string | null
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string | null
+        }
+        Insert: {
+          actual_procedure?: string | null
+          admission_id: string
+          anaesthesia_type?: string | null
+          anaesthetist?: string | null
+          assistant_surgeon?: string | null
+          blood_loss?: string | null
+          cancel_reason?: string | null
+          checklist?: Json
+          complications?: string | null
+          consent_status?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          department?: string | null
+          end_time?: string | null
+          estimated_cost?: number
+          hospital_id: string
+          id?: string
+          implants_used?: string | null
+          indication_notes?: string | null
+          op_anaesthetist?: string | null
+          op_assistant?: string | null
+          op_surgeon?: string | null
+          operative_findings?: string | null
+          patient_id?: string | null
+          patient_name?: string | null
+          planned_at?: string | null
+          post_op_diagnosis?: string | null
+          post_op_instructions?: string | null
+          post_op_location?: string | null
+          pre_op_diagnosis: string
+          primary_surgeon: string
+          priority?: string
+          procedure_name: string
+          procedure_summary?: string | null
+          registration_number?: string | null
+          safety_sign_in?: Json
+          safety_sign_out?: Json
+          safety_time_out?: Json
+          specimen_collected?: string | null
+          start_time?: string | null
+          status?: string
+          surgical_site?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Update: {
+          actual_procedure?: string | null
+          admission_id?: string
+          anaesthesia_type?: string | null
+          anaesthetist?: string | null
+          assistant_surgeon?: string | null
+          blood_loss?: string | null
+          cancel_reason?: string | null
+          checklist?: Json
+          complications?: string | null
+          consent_status?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          department?: string | null
+          end_time?: string | null
+          estimated_cost?: number
+          hospital_id?: string
+          id?: string
+          implants_used?: string | null
+          indication_notes?: string | null
+          op_anaesthetist?: string | null
+          op_assistant?: string | null
+          op_surgeon?: string | null
+          operative_findings?: string | null
+          patient_id?: string | null
+          patient_name?: string | null
+          planned_at?: string | null
+          post_op_diagnosis?: string | null
+          post_op_instructions?: string | null
+          post_op_location?: string | null
+          pre_op_diagnosis?: string
+          primary_surgeon?: string
+          priority?: string
+          procedure_name?: string
+          procedure_summary?: string | null
+          registration_number?: string | null
+          safety_sign_in?: Json
+          safety_sign_out?: Json
+          safety_time_out?: Json
+          specimen_collected?: string | null
+          start_time?: string | null
+          status?: string
+          surgical_site?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surgical_cases_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       surgical_entries: {
         Row: {
           admission_id: string
