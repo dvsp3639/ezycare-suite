@@ -283,10 +283,13 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
               {/* 2. Running charges */}
               <div className="rounded-lg border border-border">
                 <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                  <p className="text-sm font-semibold">Running IPD bill</p>
+                  <p className="text-sm font-semibold">
+                    Running IPD bill
+                    {syncing && <span className="ml-2 text-[11px] font-normal text-muted-foreground">refreshing charges…</span>}
+                  </p>
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="ghost" disabled={isFetching || busy} onClick={() => refetch()}>
-                      <RefreshCw className={cn("h-3.5 w-3.5 mr-1", isFetching && "animate-spin")} /> Sync charges
+                    <Button size="sm" variant="ghost" disabled={syncing || isLoading || busy} onClick={() => { refetch(); collect(); }}>
+                      <RefreshCw className={cn("h-3.5 w-3.5 mr-1", (syncing || isLoading) && "animate-spin")} /> Refresh charges
                     </Button>
                     {!locked && (
                       <Button size="sm" variant="outline" onClick={() => setShowCustom(true)}>
@@ -295,11 +298,36 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                     )}
                   </div>
                 </div>
-                {grouped.length === 0 ? (
+
+                {/* Partial failures — other charges stay visible */}
+                {failedSources.length > 0 && (
+                  <div className="mx-3 mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-2 space-y-1">
+                    {failedSources.map(([src]) => (
+                      <div key={src} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1 text-destructive">
+                          <AlertTriangle className="h-3.5 w-3.5" /> {src} charges could not be loaded.
+                        </span>
+                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={syncing} onClick={() => collect([src])}>
+                          Retry {src}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {error && !bill ? (
+                  <div className="p-6 text-center text-sm space-y-2">
+                    <p className="text-destructive">The bill could not be opened.</p>
+                    <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
+                  </div>
+                ) : grouped.length === 0 ? (
                   <p className="p-6 text-center text-sm text-muted-foreground">
-                    {isFetching ? "Collecting charges from Pharmacy, Diagnostics, Procedures and Ward…" : "No charges recorded for this admission yet."}
+                    {isLoading || syncing
+                      ? "Collecting charges from Pharmacy, Diagnostics, Procedures and Ward…"
+                      : "No billable charges recorded yet for this admission."}
                   </p>
                 ) : (
+
                   <Accordion type="multiple" className="px-3">
                     {grouped.map((g) => (
                       <AccordionItem key={g.category} value={g.category}>
