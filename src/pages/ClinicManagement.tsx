@@ -1661,6 +1661,11 @@ const ClinicManagement = () => {
                           <div className="flex items-center gap-2 flex-wrap">
                             <FlaskConical className="h-4 w-4 text-muted-foreground" />
                             <span className="text-sm font-medium text-foreground">{lab.testName}</span>
+                            {lab.testType === "panel" && (
+                              <Badge variant="outline" className="text-[10px] border-primary/30 text-primary bg-primary/5">
+                                Panel{lab.parameterCount ? ` • ${lab.parameterCount} params` : ""}
+                              </Badge>
+                            )}
                             {lab.sent ? (
                               <Badge variant="outline" className="text-[10px] text-success border-success/20 bg-success/10">
                                 <CheckCircle2 className="h-3 w-3 mr-0.5" /> Sent
