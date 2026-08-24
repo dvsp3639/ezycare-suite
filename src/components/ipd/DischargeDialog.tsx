@@ -521,11 +521,11 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
         </DialogContent>
       </Dialog>
 
-      {/* Confirmation */}
+      {/* Final review */}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" /> Are you sure you want to discharge this patient?</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-destructive" /> Final review before discharge</DialogTitle>
             <DialogDescription>The bed will be released and the patient removed from active IPD. All clinical records are kept.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-border bg-muted/30">
@@ -533,10 +533,23 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <Info label="IPD No." value={patient.registrationNumber} />
             <Info label="Ward / Bed" value={`${patient.wardName} / ${patient.bedNumber}`} />
           </div>
+          <div className="space-y-1.5 text-sm">
+            <ReviewRow ok={!!form.finalDiagnosis.trim() && summaryOk} label="Clinical Summary" detail={form.finalDiagnosis.trim() ? "Diagnosis & summary confirmed" : "Pending"} />
+            <ReviewRow ok={medsOk} label="Discharge Medicines" detail={form.medicines.length ? `${form.medicines.length} medicine(s) reviewed` : "None prescribed"} />
+            <ReviewRow ok label="Follow-up" detail={form.followUpDate ? istDisplayDate(form.followUpDate) : "No date set"} />
+            <ReviewRow
+              ok
+              label="Financial Summary"
+              detail={financials ? `${financials.status} · Net ${money(financials.netPayable)} · Balance ${money(financials.balance)}` : "No billing records"}
+            />
+          </div>
+          {financials && financials.balance > 0 && (
+            <p className="text-xs text-destructive font-medium">Balance Due: {money(financials.balance)} — collect through the billing workflow.</p>
+          )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button>
             <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
-              {saving ? "Discharging…" : "Yes, Discharge"}
+              {saving ? "Discharging…" : "Confirm & Discharge Patient"}
             </Button>
           </DialogFooter>
         </DialogContent>
