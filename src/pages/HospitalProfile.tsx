@@ -12,11 +12,12 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Upload, Save, Building2, Palette, FileSignature, ShieldCheck, Image as ImageIcon, Trash2, Settings2 } from "lucide-react";
+import { Loader2, Upload, Save, Building2, Palette, FileSignature, ShieldCheck, Image as ImageIcon, Trash2, Settings2, IndianRupee } from "lucide-react";
 import HospitalSettings from "@/pages/HospitalSettings";
 import { LETTERHEAD_MODULES, type LetterheadModuleConfig } from "@/lib/letterhead";
 import { OPD_RECEIPT_TEMPLATES, type OpdReceiptTemplate } from "@/lib/printTemplates";
 import { OpdTemplatePreview } from "@/components/hospital/OpdTemplatePreview";
+import { BillingMasterTab } from "@/components/hospital/BillingMasterTab";
 
 interface Branding {
   displayName?: string;
@@ -271,10 +272,11 @@ const HospitalProfilePage = () => {
       </div>
 
       <Tabs defaultValue="basic">
-        <TabsList className="grid grid-cols-5 w-full max-w-3xl">
+        <TabsList className="grid grid-cols-6 w-full max-w-4xl">
           <TabsTrigger value="basic"><Building2 className="h-4 w-4 mr-1" /> Basic</TabsTrigger>
           <TabsTrigger value="branding"><Palette className="h-4 w-4 mr-1" /> Branding</TabsTrigger>
           <TabsTrigger value="configuration"><Settings2 className="h-4 w-4 mr-1" /> Configuration</TabsTrigger>
+          <TabsTrigger value="billing"><IndianRupee className="h-4 w-4 mr-1" /> Billing Master</TabsTrigger>
           <TabsTrigger value="compliance"><ShieldCheck className="h-4 w-4 mr-1" /> Compliance</TabsTrigger>
           <TabsTrigger value="signatures"><FileSignature className="h-4 w-4 mr-1" /> Signatures</TabsTrigger>
         </TabsList>
@@ -282,6 +284,12 @@ const HospitalProfilePage = () => {
         <TabsContent value="configuration" className="mt-4 space-y-4">
           <HospitalSettings embedded />
         </TabsContent>
+
+        <TabsContent value="billing" className="mt-4 space-y-4">
+          <BillingMasterTab />
+        </TabsContent>
+
+
 
         <TabsContent value="basic" className="mt-4 space-y-4">
           <Card>

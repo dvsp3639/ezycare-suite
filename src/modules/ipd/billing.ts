@@ -1,4 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
+import {
+  billingMasterService, findTariff, isInForce, TARIFF_CODES,
+  type BillingMasterItem,
+} from "@/modules/billing/master";
 
 /**
  * IPD Billing service.
@@ -218,7 +222,7 @@ const dayList = (fromIso: string, toIso: string): string[] => {
 };
 
 /** Charge sources that can be loaded (and retried) independently. */
-export const CHARGE_SOURCES = ["Ward", "Consultation", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
+export const CHARGE_SOURCES = ["Ward", "Consultation", "Services", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
 
 export interface CollectResult {
@@ -268,10 +272,20 @@ export async function collectSourceCharges(
     return (data || []) as any[];
   };
 
+  // Central tariff (Billing Master). It only says HOW MUCH — never what happened.
+  let tariff: BillingMasterItem[] = [];
+  try {
+    tariff = await billingMasterService.list({ activeOnly: true });
+  } catch {
+    tariff = [];
+  }
+  const bedTariff = findTariff(tariff, { code: TARIFF_CODES.bed, name: "Bed" });
+  const bedRate = bedTariff && bedTariff.defaultRate > 0 ? bedTariff.defaultRate : num(opts.wardChargePerDay);
+
   await Promise.all([
     // ── Ward / bed: one snapshot per day at the rate in force ──
     guard("Ward", async () => {
-      if (num(opts.wardChargePerDay) <= 0) return;
+      if (num(bedRate) <= 0) return;
       for (const d of dayList(from, to)) {
         charges.push({
           category: "Ward / Bed Charges",
@@ -280,9 +294,64 @@ export async function collectSourceCharges(
           source_ref_table: "beds",
           source_ref_id: `${adm.id}:${d}`,
           quantity: 1,
-          unit_price: num(opts.wardChargePerDay),
-          total: num(opts.wardChargePerDay),
+          unit_price: num(bedRate),
+          total: num(bedRate),
           occurred_at: `${d}T00:00:00Z`,
+        });
+      }
+    }),
+
+    // ── Configured hospital services ──
+    // PER_DAY services flagged "auto charge daily" (nursing, RMO, diet, monitoring)
+    // are generated per day of stay. PER_VISIT doctor visits are generated only
+    // for visits that were actually recorded.
+    guard("Services", async () => {
+      const dailyServices = tariff.filter(
+        (t) =>
+          t.autoDaily &&
+          t.billingUnit === "PER_DAY" &&
+          t.defaultRate > 0 &&
+          isInForce(t) &&
+          t.code?.toUpperCase() !== TARIFF_CODES.bed &&
+          t.id !== bedTariff?.id,
+      );
+      for (const svc of dailyServices) {
+        for (const d of dayList(from, to)) {
+          if (svc.effectiveFrom && d < svc.effectiveFrom) continue;
+          if (svc.effectiveTo && d > svc.effectiveTo) continue;
+          charges.push({
+            category: svc.category,
+            description: `${svc.name} (${d.split("-").reverse().join("/")})`,
+            source_module: "BILLING",
+            source_ref_table: "billing_master_daily",
+            source_ref_id: `${adm.id}:${svc.id}:${d}`,
+            quantity: 1,
+            unit_price: svc.defaultRate,
+            total: svc.defaultRate,
+            occurred_at: `${d}T00:00:00Z`,
+          });
+        }
+      }
+
+      const visitTariff = findTariff(tariff, { code: TARIFF_CODES.doctorVisit, name: "Doctor Visit" });
+      if (!visitTariff || visitTariff.defaultRate <= 0) return;
+      const visits = await rows(
+        supabase
+          .from("doctor_visit_notes")
+          .select("id,doctor,visit_date,created_at")
+          .eq("admission_id", adm.id),
+      );
+      for (const v of visits) {
+        charges.push({
+          category: visitTariff.category || "Doctor / Consultation Charges",
+          description: `${visitTariff.name}${v.doctor ? ` — ${v.doctor}` : ""}`,
+          source_module: "IPD",
+          source_ref_table: "doctor_visit_notes",
+          source_ref_id: v.id,
+          quantity: 1,
+          unit_price: visitTariff.defaultRate,
+          total: visitTariff.defaultRate,
+          occurred_at: v.created_at || (v.visit_date ? `${v.visit_date}T00:00:00Z` : undefined),
         });
       }
     }),
@@ -591,6 +660,16 @@ export const ipdBillingService = {
       _quantity: v.quantity, _unit_price: v.unitPrice, _note: v.note || null,
     });
   },
+
+  /** Adds a service configured in the Billing Master, snapshotting its name and rate. */
+  async addServiceCharge(billId: string, v: { masterId: string; quantity: number; serviceDate?: string; note?: string }) {
+    return rpc("ipd_bill_add_service_item", {
+      _bill_id: billId, _master_id: v.masterId, _quantity: v.quantity,
+      _service_date: v.serviceDate || new Date().toISOString(), _note: v.note || null,
+    });
+  },
+
+
 
   async removeCharge(itemId: string, reason: string) {
     return rpc("ipd_bill_remove_item", { _item_id: itemId, _reason: reason });

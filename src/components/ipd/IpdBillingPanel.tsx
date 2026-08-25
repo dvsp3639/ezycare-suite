@@ -26,6 +26,7 @@ import {
   ipdBillingService, collectSourceCharges, BILL_CATEGORIES, IPD_PAYMENT_MODES,
   MODES_NEEDING_REF, CHARGE_SOURCES, type ChargeSource, type IpdBillBundle, type IpdBillItem,
 } from "@/modules/ipd/billing";
+import { billingMasterService, isInForce } from "@/modules/billing/master";
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -75,6 +76,9 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showCustom, setShowCustom] = useState(false);
   const [customForm, setCustomForm] = useState({ category: "Other Charges", description: "", quantity: "1", unitPrice: "", note: "" });
 
+  const [showService, setShowService] = useState(false);
+  const [serviceForm, setServiceForm] = useState({ masterId: "", quantity: "1", note: "" });
+
   const [showDiscount, setShowDiscount] = useState(false);
   const [discountForm, setDiscountForm] = useState({ type: "amount" as "amount" | "percent", value: "", reason: "", approvedBy: "" });
 
@@ -98,6 +102,18 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     retry: 1,
     queryFn: () => ipdBillingService.load(admission!.id),
   });
+
+  /** Configured hospital services staff can bill on demand (Billing Master). */
+  const { data: tariff = [] } = useQuery({
+    queryKey: ["billing-master", "active"],
+    enabled: open,
+    queryFn: () => billingMasterService.list({ activeOnly: true }),
+  });
+  const billableServices = useMemo(
+    () => tariff.filter((t) => isInForce(t) && !t.autoDaily && t.itemType !== "INVENTORY_ITEM"),
+    [tariff],
+  );
+  const selectedService = billableServices.find((s) => s.id === serviceForm.masterId);
 
   const [syncing, setSyncing] = useState(false);
   const [sourceErrors, setSourceErrors] = useState<Partial<Record<ChargeSource, string>>>({});
@@ -303,9 +319,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                       <RefreshCw className={cn("h-3.5 w-3.5 mr-1", (syncing || isLoading) && "animate-spin")} /> Refresh charges
                     </Button>
                     {!locked && (
-                      <Button size="sm" variant="outline" onClick={() => setShowCustom(true)}>
-                        <Plus className="h-3.5 w-3.5 mr-1" /> Custom charge
-                      </Button>
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => setShowService(true)}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add Other Service
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setShowCustom(true)}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Manual custom charge
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -506,7 +527,55 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
         </DialogContent>
       </Dialog>
 
-      {/* Custom charge */}
+      {/* Add a service configured in the Billing Master */}
+      <Dialog open={showService} onOpenChange={setShowService}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add other service</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs">Service (from Billing Master)</Label>
+              <Select value={serviceForm.masterId} onValueChange={(v) => setServiceForm({ ...serviceForm, masterId: v })}>
+                <SelectTrigger className="h-9"><SelectValue placeholder="Select a configured service" /></SelectTrigger>
+                <SelectContent>
+                  {billableServices.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name} — {money(s.defaultRate)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {billableServices.length === 0 && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  No services configured yet. Add them in Hospital Setup → Billing Master.
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><Label className="text-xs">Quantity</Label>
+                <Input className="h-9" type="number" min="0" value={serviceForm.quantity} onChange={(e) => setServiceForm({ ...serviceForm, quantity: e.target.value })} /></div>
+              <div><Label className="text-xs">Rate (₹)</Label>
+                <Input className="h-9" value={selectedService ? selectedService.defaultRate : ""} readOnly disabled /></div>
+            </div>
+            <p className="text-sm">Total: <span className="font-semibold">{money((Number(serviceForm.quantity) || 0) * (selectedService?.defaultRate || 0))}</span></p>
+            <div><Label className="text-xs">Note (optional)</Label>
+              <Textarea rows={2} value={serviceForm.note} onChange={(e) => setServiceForm({ ...serviceForm, note: e.target.value })} /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowService(false)}>Cancel</Button>
+            <Button
+              disabled={busy || !selectedService || !(Number(serviceForm.quantity) > 0)}
+              onClick={async () => {
+                const ok = await run(() => ipdBillingService.addServiceCharge(bill!.id, {
+                  masterId: serviceForm.masterId,
+                  quantity: Number(serviceForm.quantity) || 1,
+                  note: serviceForm.note.trim() || undefined,
+                }), "Service added to bill");
+                if (ok) { setShowService(false); setServiceForm({ masterId: "", quantity: "1", note: "" }); }
+              }}
+            >Add service</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manual custom charge — for exceptional, unconfigured charges only */}
       <Dialog open={showCustom} onOpenChange={setShowCustom}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Add custom charge</DialogTitle></DialogHeader>
