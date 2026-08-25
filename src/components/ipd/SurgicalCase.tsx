@@ -419,6 +419,8 @@ function CaseDetailDialog({ open, onOpenChange, sc }: { open: boolean; onOpenCha
           <Row label="Pre-op Diagnosis" value={sc.preOpDiagnosis} />
           <Row label="Post-op Diagnosis" value={sc.postOpDiagnosis} />
           <div className="md:col-span-3"><Row label="Indication / Clinical Notes" value={sc.indicationNotes} /></div>
+          <div className="md:col-span-3"><Row label="Pre-op Instructions" value={sc.preOpInstructions} /></div>
+
           {sc.cancelReason && <div className="md:col-span-3"><Row label="Cancellation Reason" value={sc.cancelReason} /></div>}
         </div>
 

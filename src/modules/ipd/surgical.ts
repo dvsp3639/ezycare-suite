@@ -75,6 +75,8 @@ export interface SurgicalCase {
   surgicalSite?: string | null;
   preOpDiagnosis: string;
   indicationNotes?: string | null;
+  preOpInstructions?: string | null;
+
   anaesthesiaType?: string | null;
   priority: "Elective" | "Emergency";
   consentStatus: string;
@@ -131,6 +133,8 @@ const mapCase = (r: any): SurgicalCase => ({
   surgicalSite: r.surgical_site,
   preOpDiagnosis: r.pre_op_diagnosis,
   indicationNotes: r.indication_notes,
+  preOpInstructions: r.pre_op_instructions,
+
   anaesthesiaType: r.anaesthesia_type,
   priority: r.priority,
   consentStatus: r.consent_status,
