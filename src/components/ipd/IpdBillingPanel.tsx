@@ -103,6 +103,18 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     queryFn: () => ipdBillingService.load(admission!.id),
   });
 
+  /** Configured hospital services staff can bill on demand (Billing Master). */
+  const { data: tariff = [] } = useQuery({
+    queryKey: ["billing-master", "active"],
+    enabled: open,
+    queryFn: () => billingMasterService.list({ activeOnly: true }),
+  });
+  const billableServices = useMemo(
+    () => tariff.filter((t) => isInForce(t) && !t.autoDaily && t.itemType !== "INVENTORY_ITEM"),
+    [tariff],
+  );
+  const selectedService = billableServices.find((s) => s.id === serviceForm.masterId);
+
   const [syncing, setSyncing] = useState(false);
   const [sourceErrors, setSourceErrors] = useState<Partial<Record<ChargeSource, string>>>({});
 
