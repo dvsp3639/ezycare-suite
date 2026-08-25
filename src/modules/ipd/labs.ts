@@ -65,7 +65,7 @@ export const ipdLabService = {
 
     const { data, error } = await (supabase.from("lab_orders") as any).insert(rows).select();
     if (error) {
-      if ((error as any).code === "23505") throw new Error("One of these tests is already ordered for this admission.");
+      if ((error as any).code === "23505") throw new Error("One of these tests is already pending for this admission. Repeat it after the current report is completed.");
       throw error;
     }
     return snakeToCamel(data || []) as any[];

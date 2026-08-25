@@ -224,8 +224,14 @@ const IPD = () => {
     enabled: !!selectedAdmission?.id,
     refetchInterval: 15000,
   });
+  // Only tests still pending block re-ordering; completed/cancelled tests may be repeated.
   const orderedLabNames = useMemo(
-    () => new Set((admLabOrders as any[]).map((o) => (o.testName || "").toLowerCase())),
+    () =>
+      new Set(
+        (admLabOrders as any[])
+          .filter((o) => ["Ordered", "Sample Collected", "In Progress"].includes(o.status))
+          .map((o) => (o.testName || "").toLowerCase()),
+      ),
     [admLabOrders],
   );
 
