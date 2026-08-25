@@ -59,6 +59,8 @@ export interface IpdBill {
 
 export interface IpdBillItem {
   id: string;
+  admissionId: string;
+  patientId: string | null;
   category: string;
   description: string;
   sourceModule: string;
@@ -138,6 +140,8 @@ function mapBill(r: any): IpdBill {
 
 const mapItem = (r: any): IpdBillItem => ({
   id: r.id,
+  admissionId: r.admission_id,
+  patientId: r.patient_id,
   category: r.category,
   description: r.description,
   sourceModule: r.source_module,
@@ -214,7 +218,7 @@ const dayList = (fromIso: string, toIso: string): string[] => {
 };
 
 /** Charge sources that can be loaded (and retried) independently. */
-export const CHARGE_SOURCES = ["Ward", "Consultation", "Pharmacy", "Diagnostics", "Procedures", "Day Care"] as const;
+export const CHARGE_SOURCES = ["Ward", "Consultation", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
 
 export interface CollectResult {
@@ -428,6 +432,80 @@ export async function collectSourceCharges(
         });
       }
     }),
+
+    // ── Legacy IPD procedure entries with their own immutable transaction ID ──
+    guard("Other Services", async () => {
+      const [medicines, diagnostics, procedures] = await Promise.all([
+        rows(
+          supabase
+            .from("medicine_entries")
+            .select("id,medicine_name,quantity,unit_price,total,entry_date,created_at")
+            .eq("admission_id", adm.id),
+        ),
+        rows(
+          supabase
+            .from("diagnostic_entries")
+            .select("id,test_name,cost,entry_date,created_at")
+            .eq("admission_id", adm.id),
+        ),
+        rows(
+          supabase
+            .from("surgical_entries")
+            .select("id,procedure_name,cost,entry_date,created_at")
+            .eq("admission_id", adm.id),
+        ),
+      ]);
+
+      for (const entry of medicines) {
+        if (num(entry.total) <= 0) continue;
+        charges.push({
+          category: "Medicines",
+          description: entry.medicine_name,
+          source_module: "IPD",
+          source_ref_table: "medicine_entries",
+          source_ref_id: entry.id,
+          quantity: num(entry.quantity) || 1,
+          unit_price: num(entry.unit_price),
+          total: num(entry.total),
+          occurred_at: entry.created_at || entry.entry_date,
+        });
+      }
+
+      for (const entry of diagnostics) {
+        if (num(entry.cost) <= 0) continue;
+        charges.push({
+          category: "Diagnostics / Laboratory",
+          description: entry.test_name,
+          source_module: "IPD",
+          source_ref_table: "diagnostic_entries",
+          source_ref_id: entry.id,
+          quantity: 1,
+          unit_price: num(entry.cost),
+          total: num(entry.cost),
+          occurred_at: entry.created_at || entry.entry_date,
+        });
+      }
+
+      for (const entry of procedures) {
+        if (num(entry.cost) <= 0) continue;
+        charges.push({
+          category: "Surgical / Procedure Charges",
+          description: entry.procedure_name,
+          source_module: "IPD",
+          source_ref_table: "surgical_entries",
+          source_ref_id: entry.id,
+          quantity: 1,
+          unit_price: num(entry.cost),
+          total: num(entry.cost),
+          occurred_at: entry.created_at || entry.entry_date,
+        });
+      }
+    }),
+
+    // Nurse notes currently contain clinical observations only and no charge
+    // amount or service transaction. They are intentionally not converted into
+    // financial rows until a priced nursing-service source exists.
+    guard("Nursing", async () => undefined),
 
     // ── Day care performed during the stay ──
     guard("Day Care", async () => {

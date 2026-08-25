@@ -34,6 +34,8 @@ const bill = (over: Partial<IpdBill> = {}): IpdBill => ({
 
 const item = (over: Partial<IpdBillItem> = {}): IpdBillItem => ({
   id: Math.random().toString(36).slice(2),
+  admissionId: "a1",
+  patientId: "p1",
   category: "Medicines",
   description: "Paracetamol",
   sourceModule: "Pharmacy",
