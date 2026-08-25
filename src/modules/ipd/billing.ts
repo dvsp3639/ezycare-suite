@@ -1,4 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
+import {
+  billingMasterService, findTariff, isInForce, TARIFF_CODES,
+  type BillingMasterItem,
+} from "@/modules/billing/master";
 
 /**
  * IPD Billing service.
