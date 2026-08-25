@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { istDisplayDate } from "@/lib/datetime";
+import { ipdBillingService, collectSourceCharges, type IpdBillBundle } from "./billing";
 
 /**
  * Discharge helpers: pull what already exists in the patient's IPD record and
@@ -271,4 +272,71 @@ export function buildTreatmentSummary(src: SummarySources): string {
   }
 
   return out.join("\n").trim();
+}
+
+/* ───────────────────────── Authoritative bill financials ─────────────────────────
+ * Discharge and IPD Billing must always show the same numbers. Both now read the
+ * SAME source of truth: the running `ipd_bills` record (items + payments).
+ * `computeFinancials` above stays as a fallback for the rare case where the bill
+ * cannot be loaded/synced (offline, permission error) so Discharge never blanks.
+ */
+
+/** Maps a loaded bill bundle into the shared discharge financial shape. */
+export function financialsFromBill(bundle: IpdBillBundle): IpdFinancials {
+  const items = bundle.items.filter((i) => !i.cancelledAt);
+  const byCategory = new Map<string, FinancialLine>();
+  for (const it of items) {
+    const line = byCategory.get(it.category) || { label: it.category, amount: 0, paid: 0, count: 0 };
+    line.amount += num(it.total);
+    line.count = (line.count || 0) + 1;
+    byCategory.set(it.category, line);
+  }
+  const lines = Array.from(byCategory.values()).filter((l) => l.amount !== 0);
+
+  const b = bundle.bill;
+  const gross = num(b.grossTotal) || lines.reduce((s, l) => s + l.amount, 0);
+  const discount = num(b.discountAmount);
+  const netPayable = num(b.netTotal) || Math.max(0, gross - discount + num(b.taxAmount));
+  const amountPaid = num(b.paidTotal) + num(b.advanceTotal);
+  const balance = Math.max(0, num(b.balanceDue) || netPayable - amountPaid);
+  const status: IpdFinancials["status"] =
+    balance <= 0 && netPayable > 0 ? "PAID" : amountPaid > 0 ? "PARTIALLY PAID" : "DUE";
+
+  return { lines, gross, discount, netPayable, amountPaid, balance, status };
+}
+
+/**
+ * Loads the authoritative IPD bill for an admission, refreshing charges from
+ * every source module first, and returns it in the discharge financial shape.
+ * Returns `null` when the bill is unavailable so the caller can fall back.
+ */
+export async function loadBillFinancials(
+  adm: DischargeAdmissionRef,
+  opts: { wardChargePerDay: number },
+): Promise<IpdFinancials | null> {
+  try {
+    const bundle = await ipdBillingService.load(adm.id);
+    if (bundle.bill.status !== "CANCELLED" && !bundle.bill.finalizedAt) {
+      const { charges, settlements } = await collectSourceCharges(
+        {
+          id: adm.id,
+          patientId: adm.patientId,
+          patientName: adm.patientName,
+          registrationNumber: adm.registrationNumber,
+          admissionDate: adm.admissionDate,
+          dischargeDate: adm.dischargeDate,
+          wardName: adm.wardName,
+          bedNumber: adm.bedNumber,
+        },
+        { wardChargePerDay: opts.wardChargePerDay },
+      );
+      if (charges.length || settlements.length) {
+        await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
+        return financialsFromBill(await ipdBillingService.load(adm.id));
+      }
+    }
+    return financialsFromBill(bundle);
+  } catch {
+    return null;
+  }
 }
