@@ -26,6 +26,7 @@ import {
   ipdBillingService, collectSourceCharges, BILL_CATEGORIES, IPD_PAYMENT_MODES,
   MODES_NEEDING_REF, CHARGE_SOURCES, type ChargeSource, type IpdBillBundle, type IpdBillItem,
 } from "@/modules/ipd/billing";
+import { billingMasterService, isInForce } from "@/modules/billing/master";
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
