@@ -34,10 +34,20 @@ export interface IpdFinancials {
   gross: number;
   discount: number;
   netPayable: number;
+  /** Advance adjusted against the bill. */
+  advance: number;
+  /** Payments recorded after admission (excluding advance). */
+  payments: number;
+  /** advance + payments — total money received for this admission. */
   amountPaid: number;
   balance: number;
   status: "PAID" | "PARTIALLY PAID" | "DUE";
+  /** Bill number from the IPD billing ledger, when the authoritative bill was read. */
+  billNo?: string | null;
+  /** True when totals are an estimate because the billing ledger could not be read. */
+  isEstimate?: boolean;
 }
+
 
 export interface DischargeContext {
   labs: any[];
