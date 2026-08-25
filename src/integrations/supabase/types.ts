@@ -2344,6 +2344,7 @@ export type Database = {
       }
       ipd_bill_items: {
         Row: {
+          admission_id: string
           bill_id: string
           cancel_reason: string | null
           cancelled_at: string | null
@@ -2358,6 +2359,7 @@ export type Database = {
           is_custom: boolean
           note: string | null
           occurred_at: string
+          patient_id: string | null
           quantity: number
           source_module: string
           source_ref_id: string | null
@@ -2368,6 +2370,7 @@ export type Database = {
           unit_price: number
         }
         Insert: {
+          admission_id: string
           bill_id: string
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2382,6 +2385,7 @@ export type Database = {
           is_custom?: boolean
           note?: string | null
           occurred_at?: string
+          patient_id?: string | null
           quantity?: number
           source_module?: string
           source_ref_id?: string | null
@@ -2392,6 +2396,7 @@ export type Database = {
           unit_price?: number
         }
         Update: {
+          admission_id?: string
           bill_id?: string
           cancel_reason?: string | null
           cancelled_at?: string | null
@@ -2406,6 +2411,7 @@ export type Database = {
           is_custom?: boolean
           note?: string | null
           occurred_at?: string
+          patient_id?: string | null
           quantity?: number
           source_module?: string
           source_ref_id?: string | null
@@ -2417,10 +2423,24 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "ipd_bill_items_admission_fk"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ipd_bill_items_bill_id_fkey"
             columns: ["bill_id"]
             isOneToOne: false
             referencedRelation: "ipd_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_bill_items_patient_fk"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
             referencedColumns: ["id"]
           },
         ]
