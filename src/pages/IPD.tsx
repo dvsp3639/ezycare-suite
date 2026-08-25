@@ -1764,6 +1764,8 @@ const IPD = () => {
         isDraft={(admDischarge as any)?.status === "Draft"}
         financials={dischargeFinancials}
         financialsLoading={dischargeCtxLoading || billFinancialsLoading}
+        onRefreshFinancials={() => { void refetchBillFinancials(); }}
+
         generateSummary={generateTreatmentSummary}
         saving={discharging}
         onSaveDraft={handleSaveDischargeDraft}
