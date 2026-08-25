@@ -119,16 +119,12 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Anaesthetist</Label>
-            <Select value={form.anaesthetist || "none"} onValueChange={(v) => set("anaesthetist", v === "none" ? "" : v)}>
-              <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {doctors.map((d) => <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <AnaesthetistSelect
+            value={form.anaesthetist}
+            onChange={(v) => set("anaesthetist", v)}
+            doctors={doctors}
+          />
+
           <div>
             <Label>Planned Date</Label>
             <DateInput value={form.plannedDate} onChange={(v) => set("plannedDate", v)} />
