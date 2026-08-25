@@ -272,10 +272,11 @@ const HospitalProfilePage = () => {
       </div>
 
       <Tabs defaultValue="basic">
-        <TabsList className="grid grid-cols-5 w-full max-w-3xl">
+        <TabsList className="grid grid-cols-6 w-full max-w-4xl">
           <TabsTrigger value="basic"><Building2 className="h-4 w-4 mr-1" /> Basic</TabsTrigger>
           <TabsTrigger value="branding"><Palette className="h-4 w-4 mr-1" /> Branding</TabsTrigger>
           <TabsTrigger value="configuration"><Settings2 className="h-4 w-4 mr-1" /> Configuration</TabsTrigger>
+          <TabsTrigger value="billing"><IndianRupee className="h-4 w-4 mr-1" /> Billing Master</TabsTrigger>
           <TabsTrigger value="compliance"><ShieldCheck className="h-4 w-4 mr-1" /> Compliance</TabsTrigger>
           <TabsTrigger value="signatures"><FileSignature className="h-4 w-4 mr-1" /> Signatures</TabsTrigger>
         </TabsList>
@@ -283,6 +284,12 @@ const HospitalProfilePage = () => {
         <TabsContent value="configuration" className="mt-4 space-y-4">
           <HospitalSettings embedded />
         </TabsContent>
+
+        <TabsContent value="billing" className="mt-4 space-y-4">
+          <BillingMasterTab />
+        </TabsContent>
+
+
 
         <TabsContent value="basic" className="mt-4 space-y-4">
           <Card>
