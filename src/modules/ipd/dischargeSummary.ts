@@ -308,12 +308,15 @@ export function financialsFromBill(bundle: IpdBillBundle): IpdFinancials {
   const gross = num(b.grossTotal) || lines.reduce((s, l) => s + l.amount, 0);
   const discount = num(b.discountAmount);
   const netPayable = num(b.netTotal) || Math.max(0, gross - discount + num(b.taxAmount));
-  const amountPaid = num(b.paidTotal) + num(b.advanceTotal);
+  const advance = num(b.advanceTotal);
+  const payments = num(b.paidTotal);
+  const amountPaid = payments + advance;
   const balance = Math.max(0, num(b.balanceDue) || netPayable - amountPaid);
   const status: IpdFinancials["status"] =
     balance <= 0 && netPayable > 0 ? "PAID" : amountPaid > 0 ? "PARTIALLY PAID" : "DUE";
 
-  return { lines, gross, discount, netPayable, amountPaid, balance, status };
+  return { lines, gross, discount, netPayable, advance, payments, amountPaid, balance, status, billNo: b.billNo, isEstimate: false };
+
 }
 
 /**
