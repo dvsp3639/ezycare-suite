@@ -18,6 +18,8 @@ import {
   ANAESTHESIA_TYPES, CONSENT_STATUSES, POST_OP_LOCATIONS, checklistBlockers, allChecked,
   statusColor, type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
 } from "@/modules/ipd/surgical";
+import { AnaesthetistSelect } from "@/components/ipd/AnaesthetistSelect";
+
 
 interface DoctorOption { id: string; name: string; specialization?: string }
 
