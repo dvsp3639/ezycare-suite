@@ -508,14 +508,56 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
 
             {/* 6. Follow-up */}
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <Label>Follow-up Date</Label>
-                <DateInput value={form.followUpDate} onChange={(v) => set("followUpDate", v)} />
-              </div>
-              <div>
-                <Label>Follow-up Instructions</Label>
-                <Input value={form.followUpInstructions} onChange={(e) => set("followUpInstructions", e.target.value)} placeholder="Review in OPD with reports" />
+            <div className="space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label>Follow-up Date</Label>
+                  <DateInput value={form.followUpDate} onChange={(v) => set("followUpDate", v)} />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {FOLLOWUP_PRESETS.map((d) => {
+                      const iso = addDaysIst(d);
+                      const active = form.followUpDate === iso;
+                      return (
+                        <Button
+                          key={d}
+                          type="button"
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          className="h-7 px-2 text-xs"
+                          onClick={() => set("followUpDate", active ? "" : iso)}
+                        >
+                          {d} days
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {form.followUpDate && (
+                    <p className="text-[11px] text-muted-foreground mt-1">Review on {istDisplayDate(form.followUpDate)}</p>
+                  )}
+                </div>
+                <div>
+                  <Label>Follow-up Instructions</Label>
+                  <Textarea
+                    rows={3}
+                    value={form.followUpInstructions}
+                    onChange={(e) => set("followUpInstructions", e.target.value)}
+                    placeholder="Review in OPD with reports"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {FOLLOWUP_INSTRUCTION_PRESETS.map((p) => (
+                      <Button
+                        key={p}
+                        type="button"
+                        size="sm"
+                        variant={form.followUpInstructions.includes(p) ? "secondary" : "outline"}
+                        className="h-7 px-2 text-xs"
+                        onClick={() => set("followUpInstructions", appendLine(form.followUpInstructions, p))}
+                      >
+                        {p}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -523,7 +565,23 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <div>
               <Label>Additional Instructions</Label>
               <Textarea rows={3} value={form.additionalInstructions} onChange={(e) => set("additionalInstructions", e.target.value)} placeholder="Diet, precautions, wound care, warning signs…" />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {ADDITIONAL_INSTRUCTION_PRESETS.map((p) => (
+                  <Button
+                    key={p}
+                    type="button"
+                    size="sm"
+                    variant={form.additionalInstructions.includes(p) ? "secondary" : "outline"}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => set("additionalInstructions", appendLine(form.additionalInstructions, p))}
+                  >
+                    {p}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">Tap a suggestion to add or remove it. Text stays fully editable.</p>
             </div>
+
 
             {/* 8. Financial summary (read-only, from existing billing records) */}
             <div className="rounded-lg border border-border p-3 space-y-2">
