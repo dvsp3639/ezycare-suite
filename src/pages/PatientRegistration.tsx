@@ -16,7 +16,7 @@ import { patientService } from "@/modules/patients/services";
 import { useDoctorSchedules, useAppointments, useCreateAppointment } from "@/modules/clinic/hooks";
 import { clinicService } from "@/modules/clinic/services";
 import { snakeToCamel } from "@/lib/caseConverter";
-import { cn } from "@/lib/utils";
+import { cn, toTitleCaseName, toTitleCaseNameLive } from "@/lib/utils";
 import TimeSlotPicker from "@/components/TimeSlotPicker";
 import ChronicConditionsSelect from "@/components/patients/ChronicConditionsSelect";
 import PatientProblemSelect from "@/components/patients/PatientProblemSelect";
@@ -302,7 +302,7 @@ const PatientRegistration = () => {
       const regNum = await patientService.generateRegistrationNumber();
       const newPatient = await createPatient.mutateAsync({
         registrationNumber: regNum,
-        name: form.name,
+        name: toTitleCaseName(form.name),
         mobile: form.mobile,
         dob: null,
         age: ageNum,
@@ -467,7 +467,7 @@ const PatientRegistration = () => {
       const updated = await updatePatient.mutateAsync({
         id: selectedPatient.id,
         updates: {
-          name: form.name.trim(),
+          name: toTitleCaseName(form.name),
           mobile: form.mobile,
           age: ageNum,
           gender: form.gender as "Male" | "Female" | "Other",
@@ -716,7 +716,13 @@ const PatientRegistration = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Full Name *</Label>
-              <Input value={form.name} disabled={locked} onChange={(e) => updateField("name", e.target.value)} placeholder="Patient name" />
+              <Input
+                value={form.name}
+                disabled={locked}
+                onChange={(e) => updateField("name", toTitleCaseNameLive(e.target.value))}
+                onBlur={(e) => updateField("name", toTitleCaseName(e.target.value))}
+                placeholder="Patient name"
+              />
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Mobile *</Label>
