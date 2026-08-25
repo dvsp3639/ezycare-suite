@@ -1432,6 +1432,57 @@ export type Database = {
           },
         ]
       }
+      external_practitioners: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          full_name: string
+          hospital_id: string
+          id: string
+          is_active: boolean
+          mobile: string | null
+          notes: string | null
+          organization: string | null
+          qualification: string | null
+          registration_no: string | null
+          role_tag: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          full_name: string
+          hospital_id: string
+          id?: string
+          is_active?: boolean
+          mobile?: string | null
+          notes?: string | null
+          organization?: string | null
+          qualification?: string | null
+          registration_no?: string | null
+          role_tag?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          full_name?: string
+          hospital_id?: string
+          id?: string
+          is_active?: boolean
+          mobile?: string | null
+          notes?: string | null
+          organization?: string | null
+          qualification?: string | null
+          registration_no?: string | null
+          role_tag?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       followup_audit_log: {
         Row: {
           action: string
