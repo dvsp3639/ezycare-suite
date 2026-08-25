@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, toTitleCaseName } from "@/lib/utils";
 
 export interface PatientDetailsBarProps {
   name?: string | null;
@@ -46,7 +46,7 @@ export function PatientDetailsBar(props: PatientDetailsBarProps) {
     <div className={cn("rounded-xl border border-border bg-card p-4", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <h2 className={cn("font-semibold text-foreground truncate", compact ? "text-sm" : "text-lg")}>{dash(name)}</h2>
+          <h2 className={cn("font-semibold text-foreground truncate", compact ? "text-sm" : "text-lg")}>{name ? toTitleCaseName(String(name)) : "—"}</h2>
           {regNo && <Badge variant="outline" className="text-[10px]">{regNo}</Badge>}
           {status && <Badge className="text-[10px]">{status}</Badge>}
           {source && <Badge variant="secondary" className="text-[10px]">{source}</Badge>}
