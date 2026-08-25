@@ -106,11 +106,47 @@ interface Props {
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
+/** Quick follow-up intervals (days) relative to today (IST). */
+const FOLLOWUP_PRESETS = [3, 5, 7, 10, 15, 30];
+
+const addDaysIst = (days: number) => {
+  const [y, m, d] = istDateStr().split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+};
+
+const FOLLOWUP_INSTRUCTION_PRESETS = [
+  "Review in OPD with reports",
+  "Come with all investigation reports",
+  "Suture / dressing removal on follow-up",
+  "Repeat blood tests before visit",
+  "Continue medicines till follow-up",
+  "Report earlier if symptoms worsen",
+];
+
+const ADDITIONAL_INSTRUCTION_PRESETS = [
+  "Take adequate rest for 7 days",
+  "High-protein diet, plenty of fluids",
+  "Keep wound clean and dry",
+  "Avoid heavy lifting and strenuous activity",
+  "Monitor temperature twice daily",
+  "Report immediately if fever, bleeding or breathlessness",
+];
+
+/** Appends a line to a multi-line field without duplicating it. */
+const appendLine = (current: string, line: string) => {
+  const lines = current.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.includes(line)) return lines.filter((l) => l !== line).join("\n");
+  return [...lines, line].join("\n");
+};
+
 const statusStyles: Record<string, string> = {
   PAID: "bg-success/10 text-success border-success/30",
   "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
   DUE: "bg-destructive/10 text-destructive border-destructive/30",
 };
+
 
 const ReviewRow = ({ ok, label, detail }: { ok: boolean; label: string; detail: string }) => (
   <div className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
