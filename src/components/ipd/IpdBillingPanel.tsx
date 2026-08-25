@@ -319,9 +319,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                       <RefreshCw className={cn("h-3.5 w-3.5 mr-1", (syncing || isLoading) && "animate-spin")} /> Refresh charges
                     </Button>
                     {!locked && (
-                      <Button size="sm" variant="outline" onClick={() => setShowCustom(true)}>
-                        <Plus className="h-3.5 w-3.5 mr-1" /> Custom charge
-                      </Button>
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => setShowService(true)}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add Other Service
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setShowCustom(true)}>
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Manual custom charge
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
