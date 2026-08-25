@@ -19,6 +19,8 @@ import {
   statusColor, type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
 } from "@/modules/ipd/surgical";
 import { AnaesthetistSelect } from "@/components/ipd/AnaesthetistSelect";
+import { PreOpDiagnosisField, PromptTextarea } from "@/components/ipd/SurgicalSuggest";
+
 
 
 interface DoctorOption { id: string; name: string; specialization?: string }
@@ -40,7 +42,7 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
   const blank = useMemo(() => ({
     procedureName: "", department: admission.department || "", primarySurgeon: admission.admittingDoctor || "",
     assistantSurgeon: "", anaesthetist: "", plannedDate: istDateStr(), plannedTime: istTimeStr(),
-    surgicalSite: "", preOpDiagnosis: admission.diagnosis || "", indicationNotes: "",
+    surgicalSite: "", preOpDiagnosis: admission.diagnosis || "", indicationNotes: "", preOpInstructions: "",
     anaesthesiaType: "General", priority: "Elective", consentStatus: "Pending", estimatedCost: "",
   }), [admission.department, admission.diagnosis, admission.admittingDoctor]);
   const [form, setForm] = useState(blank);
@@ -49,6 +51,13 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
   useEffect(() => { if (open) setForm(blank); }, [open, blank]);
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  /** Specialty context drives suggestions: surgeon profile first, then the case department. */
+  const surgeonSpecialty = useMemo(() => {
+    const doc = doctors.find((d) => d.name === form.primarySurgeon);
+    return doc?.specialization || form.department || null;
+  }, [doctors, form.primarySurgeon, form.department]);
+
 
   const save = async () => {
     if (!form.procedureName.trim()) return toast.error("Procedure / surgery name is required");
@@ -71,6 +80,8 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
         surgical_site: form.surgicalSite || null,
         pre_op_diagnosis: form.preOpDiagnosis.trim(),
         indication_notes: form.indicationNotes || null,
+        pre_op_instructions: form.preOpInstructions || null,
+
         anaesthesia_type: form.anaesthesiaType,
         priority: form.priority,
         consent_status: form.consentStatus,
@@ -148,12 +159,38 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
           </div>
           <div className="md:col-span-2">
             <Label>Pre-operative Diagnosis *</Label>
-            <Input value={form.preOpDiagnosis} onChange={(e) => set("preOpDiagnosis", e.target.value)} />
+            <PreOpDiagnosisField
+              value={form.preOpDiagnosis}
+              onChange={(v) => set("preOpDiagnosis", v)}
+              procedure={form.procedureName}
+              specialty={surgeonSpecialty}
+              surgeonName={form.primarySurgeon}
+            />
           </div>
           <div className="md:col-span-2">
             <Label>Procedure Indication / Clinical Notes</Label>
-            <Textarea rows={3} value={form.indicationNotes} onChange={(e) => set("indicationNotes", e.target.value)} />
+            <PromptTextarea
+              kind="note"
+              value={form.indicationNotes}
+              onChange={(v) => set("indicationNotes", v)}
+              procedure={form.procedureName}
+              specialty={surgeonSpecialty}
+              placeholder="Reason for surgery, relevant history, findings…"
+            />
           </div>
+          <div className="md:col-span-2">
+            <Label>Pre-operative Instructions <span className="text-muted-foreground text-xs">(optional)</span></Label>
+            <PromptTextarea
+              kind="instruction"
+              value={form.preOpInstructions}
+              onChange={(v) => set("preOpInstructions", v)}
+              procedure={form.procedureName}
+              specialty={surgeonSpecialty}
+              placeholder="Consent, site verification, reports reviewed…"
+            />
+            <p className="text-[10px] text-muted-foreground mt-1">Suggestions only — no clinical orders are created. The authorised clinician must review and confirm.</p>
+          </div>
+
           <div>
             <Label>Priority</Label>
             <Select value={form.priority} onValueChange={(v) => set("priority", v)}>
@@ -382,6 +419,8 @@ function CaseDetailDialog({ open, onOpenChange, sc }: { open: boolean; onOpenCha
           <Row label="Pre-op Diagnosis" value={sc.preOpDiagnosis} />
           <Row label="Post-op Diagnosis" value={sc.postOpDiagnosis} />
           <div className="md:col-span-3"><Row label="Indication / Clinical Notes" value={sc.indicationNotes} /></div>
+          <div className="md:col-span-3"><Row label="Pre-op Instructions" value={sc.preOpInstructions} /></div>
+
           {sc.cancelReason && <div className="md:col-span-3"><Row label="Cancellation Reason" value={sc.cancelReason} /></div>}
         </div>
 
