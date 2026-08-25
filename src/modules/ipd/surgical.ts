@@ -210,7 +210,14 @@ export const surgicalService = {
       .single();
     if (error) throw error;
     const row = mapCase(data);
-    await logAudit(row.id, "Surgical case created", { procedure: row.procedureName, priority: row.priority }, actorName);
+    await logAudit(row.id, "Surgical case created", {
+      procedure: row.procedureName,
+      priority: row.priority,
+      preOpDiagnosis: row.preOpDiagnosis,
+      indicationNotes: row.indicationNotes || null,
+      preOpInstructions: row.preOpInstructions || null,
+    }, actorName);
+
     return row;
   },
 
