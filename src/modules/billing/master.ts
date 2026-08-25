@@ -23,6 +23,7 @@ export const BILLING_UNITS = [
   "ONE_TIME",
   "PER_ITEM",
   "PER_DAY",
+  "PER_HOUR",
   "PER_VISIT",
   "PER_SERVICE",
   "PER_SESSION",
@@ -33,6 +34,13 @@ export const BILLING_UNITS = [
 ] as const;
 export type BillingUnit = (typeof BILLING_UNITS)[number];
 
+/** Simplified type choices offered in the create/edit form. */
+export const BILLING_FORM_ITEM_TYPES: { value: BillingItemType; label: string }[] = [
+  { value: "SERVICE", label: "Service" },
+  { value: "INVENTORY_ITEM", label: "Item" },
+  { value: "PACKAGE", label: "Package" },
+];
+
 /** Bill categories the tariff can be mapped into (must match IPD bill categories). */
 export const BILLING_MASTER_CATEGORIES = [
   "Ward / Bed Charges",
@@ -42,8 +50,41 @@ export const BILLING_MASTER_CATEGORIES = [
   "Diagnostics / Laboratory",
   "Surgical / Procedure Charges",
   "Consumables",
+  "Other IPD Services",
   "Other Charges",
 ] as const;
+
+/** Suggested (never forced) billing unit for a category. */
+export const CATEGORY_DEFAULT_UNIT: Record<string, BillingUnit> = {
+  "Ward / Bed Charges": "PER_DAY",
+  "Doctor / Consultation Charges": "PER_VISIT",
+  "Nursing Charges": "PER_DAY",
+  "Medicines": "PER_ITEM",
+  "Diagnostics / Laboratory": "PER_TEST",
+  "Surgical / Procedure Charges": "PER_PROCEDURE",
+  "Consumables": "PER_ITEM",
+  "Other IPD Services": "PER_SERVICE",
+  "Other Charges": "PER_SERVICE",
+};
+
+/** Name-driven unit hints (physiotherapy → per session, etc.). */
+const NAME_UNIT_HINTS: [RegExp, BillingUnit][] = [
+  [/physio|session|therapy|counsel/i, "PER_SESSION"],
+  [/visit|round|consult/i, "PER_VISIT"],
+  [/bed|room|ward|diet|monitor|rmo|nursing care/i, "PER_DAY"],
+  [/procedure|surgery|operation/i, "PER_PROCEDURE"],
+  [/package/i, "PER_PACKAGE"],
+  [/oxygen|ventilat|icu hour/i, "PER_HOUR"],
+  [/dressing|injection|registration/i, "PER_SERVICE"],
+];
+
+/** Suggests a billing unit from the typed name, falling back to the category default. */
+export function suggestBillingUnit(name: string, category: string): BillingUnit {
+  const hit = NAME_UNIT_HINTS.find(([re]) => re.test(name || ""));
+  if (hit) return hit[1];
+  return CATEGORY_DEFAULT_UNIT[category] || "PER_SERVICE";
+}
+
 
 export interface BillingMasterItem {
   id: string;
