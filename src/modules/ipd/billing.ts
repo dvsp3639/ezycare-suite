@@ -218,7 +218,7 @@ const dayList = (fromIso: string, toIso: string): string[] => {
 };
 
 /** Charge sources that can be loaded (and retried) independently. */
-export const CHARGE_SOURCES = ["Ward", "Consultation", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
+export const CHARGE_SOURCES = ["Ward", "Consultation", "Services", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
 
 export interface CollectResult {
