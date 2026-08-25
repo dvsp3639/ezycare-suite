@@ -75,6 +75,9 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showCustom, setShowCustom] = useState(false);
   const [customForm, setCustomForm] = useState({ category: "Other Charges", description: "", quantity: "1", unitPrice: "", note: "" });
 
+  const [showService, setShowService] = useState(false);
+  const [serviceForm, setServiceForm] = useState({ masterId: "", quantity: "1", note: "" });
+
   const [showDiscount, setShowDiscount] = useState(false);
   const [discountForm, setDiscountForm] = useState({ type: "amount" as "amount" | "percent", value: "", reason: "", approvedBy: "" });
 
