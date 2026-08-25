@@ -28,3 +28,42 @@ describe("billing master tariff resolution", () => {
     expect(findTariff(items, { code: "MISSING" })).toBeUndefined();
   });
 });
+
+import { generateCode, isCodeTaken, findDuplicateByName, searchMaster, suggestBillingUnit } from "../master";
+
+describe("billing master form helpers", () => {
+  const items = [
+    item({ id: "1", name: "Doctor Visit", code: "IPD-DOCTOR-VISIT" }),
+    item({ id: "2", name: "Nursing Care", code: "IPD-NURSING-CARE", category: "Nursing Charges", billingUnit: "PER_DAY" }),
+    item({ id: "3", name: "Physiotherapy Session", code: "IPD-PHYSIOTHERAPY-SESSION", isActive: false }),
+  ];
+
+  it("detects case-insensitive duplicates", () => {
+    expect(findDuplicateByName(items, "doctor  visit")?.id).toBe("1");
+    expect(findDuplicateByName(items, "Dressing")).toBeUndefined();
+    expect(findDuplicateByName(items, "Doctor Visit", "1")).toBeUndefined();
+  });
+
+  it("generates unique readable codes", () => {
+    expect(generateCode(items, "Dressing", "Other IPD Services")).toBe("IPD-DRESSING");
+    expect(generateCode(items, "Doctor Visit", "Doctor / Consultation Charges")).toBe("IPD-DOCTOR-VISIT-02");
+    expect(isCodeTaken(items, "ipd-doctor-visit")).toBe(true);
+    expect(isCodeTaken(items, "IPD-DOCTOR-VISIT", "1")).toBe(false);
+  });
+
+  it("suggests billing units from name then category", () => {
+    expect(suggestBillingUnit("Physiotherapy", "Other Charges")).toBe("PER_SESSION");
+    expect(suggestBillingUnit("Nursing Care", "Nursing Charges")).toBe("PER_DAY");
+    expect(suggestBillingUnit("Doctor Visit", "Other Charges")).toBe("PER_VISIT");
+    expect(suggestBillingUnit("Dressing", "Ward / Bed Charges")).toBe("PER_SERVICE");
+    expect(suggestBillingUnit("Blood Sugar", "Diagnostics / Laboratory")).toBe("PER_TEST");
+  });
+
+  it("searches active first, prefix before mid-word", () => {
+    const r = searchMaster(items, "phys");
+    expect(r[0].id).toBe("3");
+    const r2 = searchMaster(items, "care");
+    expect(r2.map((i) => i.id)).toEqual(["2"]);
+    expect(searchMaster(items, "")).toEqual([]);
+  });
+});
