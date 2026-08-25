@@ -527,7 +527,55 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
         </DialogContent>
       </Dialog>
 
-      {/* Custom charge */}
+      {/* Add a service configured in the Billing Master */}
+      <Dialog open={showService} onOpenChange={setShowService}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Add other service</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label className="text-xs">Service (from Billing Master)</Label>
+              <Select value={serviceForm.masterId} onValueChange={(v) => setServiceForm({ ...serviceForm, masterId: v })}>
+                <SelectTrigger className="h-9"><SelectValue placeholder="Select a configured service" /></SelectTrigger>
+                <SelectContent>
+                  {billableServices.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>{s.name} — {money(s.defaultRate)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {billableServices.length === 0 && (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  No services configured yet. Add them in Hospital Setup → Billing Master.
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><Label className="text-xs">Quantity</Label>
+                <Input className="h-9" type="number" min="0" value={serviceForm.quantity} onChange={(e) => setServiceForm({ ...serviceForm, quantity: e.target.value })} /></div>
+              <div><Label className="text-xs">Rate (₹)</Label>
+                <Input className="h-9" value={selectedService ? selectedService.defaultRate : ""} readOnly disabled /></div>
+            </div>
+            <p className="text-sm">Total: <span className="font-semibold">{money((Number(serviceForm.quantity) || 0) * (selectedService?.defaultRate || 0))}</span></p>
+            <div><Label className="text-xs">Note (optional)</Label>
+              <Textarea rows={2} value={serviceForm.note} onChange={(e) => setServiceForm({ ...serviceForm, note: e.target.value })} /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowService(false)}>Cancel</Button>
+            <Button
+              disabled={busy || !selectedService || !(Number(serviceForm.quantity) > 0)}
+              onClick={async () => {
+                const ok = await run(() => ipdBillingService.addServiceCharge(bill!.id, {
+                  masterId: serviceForm.masterId,
+                  quantity: Number(serviceForm.quantity) || 1,
+                  note: serviceForm.note.trim() || undefined,
+                }), "Service added to bill");
+                if (ok) { setShowService(false); setServiceForm({ masterId: "", quantity: "1", note: "" }); }
+              }}
+            >Add service</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manual custom charge — for exceptional, unconfigured charges only */}
       <Dialog open={showCustom} onOpenChange={setShowCustom}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Add custom charge</DialogTitle></DialogHeader>
