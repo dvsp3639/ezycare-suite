@@ -661,6 +661,16 @@ export const ipdBillingService = {
     });
   },
 
+  /** Adds a service configured in the Billing Master, snapshotting its name and rate. */
+  async addServiceCharge(billId: string, v: { masterId: string; quantity: number; serviceDate?: string; note?: string }) {
+    return rpc("ipd_bill_add_service_item", {
+      _bill_id: billId, _master_id: v.masterId, _quantity: v.quantity,
+      _service_date: v.serviceDate || new Date().toISOString(), _note: v.note || null,
+    });
+  },
+
+
+
   async removeCharge(itemId: string, reason: string) {
     return rpc("ipd_bill_remove_item", { _item_id: itemId, _reason: reason });
   },
