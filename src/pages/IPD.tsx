@@ -281,7 +281,7 @@ const IPD = () => {
     [wards, selectedAdmission?.wardId],
   );
 
-  const { data: billFinancials, isFetching: billFinancialsLoading } = useQuery({
+  const { data: billFinancials, isFetching: billFinancialsLoading, refetch: refetchBillFinancials } = useQuery({
     queryKey: ["ipd", "bill-financials", selectedAdmission?.id, showDischargeDialog, wardChargePerDay],
     queryFn: () =>
       loadBillFinancials(
@@ -298,7 +298,12 @@ const IPD = () => {
         { wardChargePerDay },
       ),
     enabled: !!selectedAdmission?.id && showDischargeDialog,
+    // Never show stale financials: always re-read the ledger when discharge opens.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
   });
+
 
   const dischargeFinancials: IpdFinancials | null = useMemo(() => {
     if (billFinancials) return billFinancials;
