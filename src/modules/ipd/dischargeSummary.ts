@@ -173,7 +173,8 @@ export function computeFinancials(
   const balance = Math.max(0, netPayable - amountPaid);
   const status: IpdFinancials["status"] = balance <= 0 && netPayable > 0 ? "PAID" : amountPaid > 0 ? "PARTIALLY PAID" : "DUE";
 
-  return { lines, gross, discount, netPayable, amountPaid, balance, status };
+  return { lines, gross, discount, netPayable, advance: 0, payments: amountPaid, amountPaid, balance, status, isEstimate: true };
+
 }
 
 export interface SummarySources {
