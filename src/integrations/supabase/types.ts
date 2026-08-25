@@ -5414,6 +5414,7 @@ export type Database = {
           post_op_instructions: string | null
           post_op_location: string | null
           pre_op_diagnosis: string
+          pre_op_instructions: string | null
           primary_surgeon: string
           priority: string
           procedure_name: string
@@ -5462,6 +5463,7 @@ export type Database = {
           post_op_instructions?: string | null
           post_op_location?: string | null
           pre_op_diagnosis: string
+          pre_op_instructions?: string | null
           primary_surgeon: string
           priority?: string
           procedure_name: string
@@ -5510,6 +5512,7 @@ export type Database = {
           post_op_instructions?: string | null
           post_op_location?: string | null
           pre_op_diagnosis?: string
+          pre_op_instructions?: string | null
           primary_surgeon?: string
           priority?: string
           procedure_name?: string
@@ -5580,6 +5583,56 @@ export type Database = {
           },
           {
             foreignKeyName: "surgical_entries_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      surgical_templates: {
+        Row: {
+          content: string
+          created_at: string
+          hospital_id: string | null
+          id: string
+          is_active: boolean
+          kind: string
+          label: string
+          procedure_keyword: string | null
+          sort_order: number
+          specialty: string | null
+          updated_at: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          hospital_id?: string | null
+          id?: string
+          is_active?: boolean
+          kind: string
+          label: string
+          procedure_keyword?: string | null
+          sort_order?: number
+          specialty?: string | null
+          updated_at?: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          hospital_id?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: string
+          label?: string
+          procedure_keyword?: string | null
+          sort_order?: number
+          specialty?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "surgical_templates_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
