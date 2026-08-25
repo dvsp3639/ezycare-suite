@@ -98,6 +98,8 @@ interface Props {
   /** Read-only financial summary computed from existing billing records. */
   financials?: IpdFinancials | null;
   financialsLoading?: boolean;
+  onRefreshFinancials?: () => void;
+
   /** Builds a treatment-summary draft from the patient's actual IPD records. */
   generateSummary?: () => string;
   onSaveDraft: (v: DischargeFormValue) => void;
