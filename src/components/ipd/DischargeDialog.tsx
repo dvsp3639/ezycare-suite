@@ -98,6 +98,8 @@ interface Props {
   /** Read-only financial summary computed from existing billing records. */
   financials?: IpdFinancials | null;
   financialsLoading?: boolean;
+  onRefreshFinancials?: () => void;
+
   /** Builds a treatment-summary draft from the patient's actual IPD records. */
   generateSummary?: () => string;
   onSaveDraft: (v: DischargeFormValue) => void;
@@ -165,7 +167,7 @@ const Info = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, generateSummary, onSaveDraft, onDischarge }: Props) {
+export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, generateSummary, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
   const [med, setMed] = useState<DischargeMedicine>(emptyMed());
@@ -583,20 +585,33 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             </div>
 
 
-            {/* 8. Financial summary (read-only, from existing billing records) */}
+            {/* 8. Financial summary — read-only mirror of the IPD Billing ledger */}
             <div className="rounded-lg border border-border p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold flex items-center gap-2">
                   <IndianRupee className="h-4 w-4 text-primary" /> IPD Financial Summary
+                  {financials?.billNo && <span className="text-xs font-normal text-muted-foreground">({financials.billNo})</span>}
                 </p>
-                {financials && (
-                  <Badge variant="outline" className={statusStyles[financials.status]}>{financials.status}</Badge>
-                )}
+                <div className="flex items-center gap-2">
+                  {financials && (
+                    <Badge variant="outline" className={statusStyles[financials.status]}>{financials.status}</Badge>
+                  )}
+                  {onRefreshFinancials && (
+                    <Button type="button" size="sm" variant="outline" onClick={onRefreshFinancials} disabled={financialsLoading}>
+                      <RefreshCw className={`h-3.5 w-3.5 mr-1 ${financialsLoading ? "animate-spin" : ""}`} /> Refresh Billing
+                    </Button>
+                  )}
+                </div>
               </div>
               {financialsLoading && <p className="text-xs text-muted-foreground">Loading charges from billing…</p>}
               {!financialsLoading && !financials && <p className="text-xs text-muted-foreground">No billing records found for this admission.</p>}
               {financials && (
                 <div className="text-sm space-y-1">
+                  {financials.isEstimate && (
+                    <p className="text-[11px] text-warning font-medium">
+                      Estimated totals — the IPD billing ledger could not be read. Open IPD Billing to confirm.
+                    </p>
+                  )}
                   {financials.lines.map((l) => (
                     <div key={l.label} className="flex justify-between border-b border-border/60 py-1">
                       <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
@@ -606,17 +621,19 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                   <div className="flex justify-between pt-1"><span>Gross Total</span><span className="font-medium">{money(financials.gross)}</span></div>
                   <div className="flex justify-between"><span>Discount</span><span className="font-medium">{money(financials.discount)}</span></div>
                   <div className="flex justify-between border-t border-foreground/30 pt-1 text-base font-bold"><span>Net Payable</span><span>{money(financials.netPayable)}</span></div>
-                  <div className="flex justify-between"><span>Amount Paid</span><span className="font-medium text-success">{money(financials.amountPaid)}</span></div>
+                  <div className="flex justify-between"><span>Advance Adjusted</span><span className="font-medium">{money(financials.advance)}</span></div>
+                  <div className="flex justify-between"><span>Total Paid</span><span className="font-medium text-success">{money(financials.payments)}</span></div>
                   <div className="flex justify-between">
                     <span>Balance Due</span>
                     <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground pt-1">
-                    Calculated from existing billing records (pharmacy, diagnostics, day care, consultations, bed charges). Not editable here.
+                    Read-only view of the IPD Billing ledger for this admission. Charges, discounts, advances and payments are managed in IPD Billing.
                   </p>
                 </div>
               )}
             </div>
+
           </div>
 
           <DialogFooter className="gap-2 sm:justify-between">

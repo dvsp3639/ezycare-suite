@@ -145,4 +145,20 @@ describe("financialsFromBill", () => {
     expect(f.gross).toBe(250);
     expect(f.netPayable).toBe(250);
   });
+
+  it("K. reports advance and payments separately and carries the bill number", () => {
+    const f = financialsFromBill(
+      bundle(
+        bill({ billNo: "IPD-42", grossTotal: 62094.4, discountAmount: 1000, netTotal: 61094.4, advanceTotal: 20000, paidTotal: 0, balanceDue: 41094.4 }),
+        [item({ total: 62094.4 })],
+      ),
+    );
+    expect(f.advance).toBe(20000);
+    expect(f.payments).toBe(0);
+    expect(f.amountPaid).toBe(20000);
+    expect(f.balance).toBeCloseTo(41094.4, 2);
+    expect(f.billNo).toBe("IPD-42");
+    expect(f.isEstimate).toBe(false);
+  });
+
 });
