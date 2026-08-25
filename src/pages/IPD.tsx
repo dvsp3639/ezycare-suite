@@ -269,16 +269,43 @@ const IPD = () => {
     [admMedicines, admSurgicals, admDiagnostics],
   );
 
+  // Authoritative billing numbers: the same running IPD bill the Billing screen uses.
+  const wardChargePerDay = useMemo(
+    () => wards.find((w) => w.id === selectedAdmission?.wardId)?.chargePerDay || 0,
+    [wards, selectedAdmission?.wardId],
+  );
+
+  const { data: billFinancials, isFetching: billFinancialsLoading } = useQuery({
+    queryKey: ["ipd", "bill-financials", selectedAdmission?.id, showDischargeDialog, wardChargePerDay],
+    queryFn: () =>
+      loadBillFinancials(
+        {
+          id: selectedAdmission!.id,
+          patientId: selectedAdmission!.patientId,
+          patientName: selectedAdmission!.patientName,
+          registrationNumber: selectedAdmission!.registrationNumber,
+          admissionDate: selectedAdmission!.admissionDate,
+          dischargeDate: selectedAdmission!.dischargeDate,
+          wardName: selectedAdmission!.wardName,
+          bedNumber: selectedAdmission!.bedNumber,
+        },
+        { wardChargePerDay },
+      ),
+    enabled: !!selectedAdmission?.id && showDischargeDialog,
+  });
+
   const dischargeFinancials: IpdFinancials | null = useMemo(() => {
+    if (billFinancials) return billFinancials;
+    // Fallback only when the authoritative bill could not be loaded.
     if (!dischargeCtx || !selectedAdmission || !billBreakdown) return null;
-    const ward = wards.find((w) => w.id === selectedAdmission.wardId);
     return computeFinancials(dischargeCtx, {
       days: billBreakdown.days,
-      wardChargePerDay: ward?.chargePerDay || 0,
+      wardChargePerDay,
       wardName: selectedAdmission.wardName,
       legacy: legacyEntries,
     });
-  }, [dischargeCtx, selectedAdmission, billBreakdown, wards, legacyEntries]);
+  }, [billFinancials, dischargeCtx, selectedAdmission, billBreakdown, wardChargePerDay, legacyEntries]);
+
 
   const generateTreatmentSummary = () => {
     if (!selectedAdmission || !dischargeCtx) return "";
