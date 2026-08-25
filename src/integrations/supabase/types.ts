@@ -438,6 +438,137 @@ export type Database = {
           },
         ]
       }
+      billing_master: {
+        Row: {
+          auto_daily: boolean
+          billing_unit: string
+          category: string
+          code: string | null
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          default_rate: number
+          description: string | null
+          effective_from: string
+          effective_to: string | null
+          hospital_id: string
+          id: string
+          inventory_item_id: string | null
+          is_active: boolean
+          item_type: string
+          name: string
+          source_module: string
+          tax_inclusive: boolean
+          tax_rate: number
+          updated_at: string
+          updated_by: string | null
+          updated_by_name: string | null
+        }
+        Insert: {
+          auto_daily?: boolean
+          billing_unit?: string
+          category?: string
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          default_rate?: number
+          description?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          hospital_id: string
+          id?: string
+          inventory_item_id?: string | null
+          is_active?: boolean
+          item_type?: string
+          name: string
+          source_module?: string
+          tax_inclusive?: boolean
+          tax_rate?: number
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Update: {
+          auto_daily?: boolean
+          billing_unit?: string
+          category?: string
+          code?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          default_rate?: number
+          description?: string | null
+          effective_from?: string
+          effective_to?: string | null
+          hospital_id?: string
+          id?: string
+          inventory_item_id?: string | null
+          is_active?: boolean
+          item_type?: string
+          name?: string
+          source_module?: string
+          tax_inclusive?: boolean
+          tax_rate?: number
+          updated_at?: string
+          updated_by?: string | null
+          updated_by_name?: string | null
+        }
+        Relationships: []
+      }
+      billing_master_rate_history: {
+        Row: {
+          changed_by: string | null
+          changed_by_name: string | null
+          created_at: string
+          effective_from: string
+          hospital_id: string
+          id: string
+          master_id: string
+          new_rate: number
+          new_tax_rate: number | null
+          old_rate: number | null
+          old_tax_rate: number | null
+          reason: string | null
+        }
+        Insert: {
+          changed_by?: string | null
+          changed_by_name?: string | null
+          created_at?: string
+          effective_from?: string
+          hospital_id: string
+          id?: string
+          master_id: string
+          new_rate: number
+          new_tax_rate?: number | null
+          old_rate?: number | null
+          old_tax_rate?: number | null
+          reason?: string | null
+        }
+        Update: {
+          changed_by?: string | null
+          changed_by_name?: string | null
+          created_at?: string
+          effective_from?: string
+          hospital_id?: string
+          id?: string
+          master_id?: string
+          new_rate?: number
+          new_tax_rate?: number | null
+          old_rate?: number | null
+          old_tax_rate?: number | null
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_master_rate_history_master_id_fkey"
+            columns: ["master_id"]
+            isOneToOne: false
+            referencedRelation: "billing_master"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chronic_conditions: {
         Row: {
           category: string | null
@@ -6246,6 +6377,16 @@ export type Database = {
           _bill_id: string
           _kind: string
           _splits: Json
+        }
+        Returns: Json
+      }
+      ipd_bill_add_service_item: {
+        Args: {
+          _bill_id: string
+          _master_id: string
+          _note?: string
+          _quantity: number
+          _service_date?: string
         }
         Returns: Json
       }
