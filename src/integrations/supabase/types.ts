@@ -2477,6 +2477,7 @@ export type Database = {
         Row: {
           admission_id: string
           bill_id: string
+          billing_master_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
           category: string
@@ -2488,6 +2489,7 @@ export type Database = {
           hospital_id: string
           id: string
           is_custom: boolean
+          item_code: string | null
           note: string | null
           occurred_at: string
           patient_id: string | null
@@ -2503,6 +2505,7 @@ export type Database = {
         Insert: {
           admission_id: string
           bill_id: string
+          billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           category: string
@@ -2514,6 +2517,7 @@ export type Database = {
           hospital_id: string
           id?: string
           is_custom?: boolean
+          item_code?: string | null
           note?: string | null
           occurred_at?: string
           patient_id?: string | null
@@ -2529,6 +2533,7 @@ export type Database = {
         Update: {
           admission_id?: string
           bill_id?: string
+          billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
           category?: string
@@ -2540,6 +2545,7 @@ export type Database = {
           hospital_id?: string
           id?: string
           is_custom?: boolean
+          item_code?: string | null
           note?: string | null
           occurred_at?: string
           patient_id?: string | null
@@ -2565,6 +2571,13 @@ export type Database = {
             columns: ["bill_id"]
             isOneToOne: false
             referencedRelation: "ipd_bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_bill_items_billing_master_id_fkey"
+            columns: ["billing_master_id"]
+            isOneToOne: false
+            referencedRelation: "billing_master"
             referencedColumns: ["id"]
           },
           {
@@ -6202,6 +6215,14 @@ export type Database = {
         Args: { _amount: number; _bill_id: string; _vendor_id: string }
         Returns: Json
       }
+      billing_master_usage: {
+        Args: never
+        Returns: {
+          last_used_at: string
+          master_id: string
+          use_count: number
+        }[]
+      }
       book_followup_visit: {
         Args: {
           _appointment_date: string
@@ -6385,7 +6406,7 @@ export type Database = {
           _bill_id: string
           _master_id: string
           _note?: string
-          _quantity: number
+          _quantity?: number
           _service_date?: string
         }
         Returns: Json
