@@ -10,7 +10,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
 import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle } from "lucide-react";
-import { istDisplayDate } from "@/lib/datetime";
+import { istDateStr, istDisplayDate } from "@/lib/datetime";
 import { toast } from "sonner";
 import type { Medicine } from "@/modules/pharmacy/types";
 import type { IpdFinancials } from "@/modules/ipd/dischargeSummary";
@@ -106,11 +106,47 @@ interface Props {
 
 const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
+/** Quick follow-up intervals (days) relative to today (IST). */
+const FOLLOWUP_PRESETS = [3, 5, 7, 10, 15, 30];
+
+const addDaysIst = (days: number) => {
+  const [y, m, d] = istDateStr().split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+};
+
+const FOLLOWUP_INSTRUCTION_PRESETS = [
+  "Review in OPD with reports",
+  "Come with all investigation reports",
+  "Suture / dressing removal on follow-up",
+  "Repeat blood tests before visit",
+  "Continue medicines till follow-up",
+  "Report earlier if symptoms worsen",
+];
+
+const ADDITIONAL_INSTRUCTION_PRESETS = [
+  "Take adequate rest for 7 days",
+  "High-protein diet, plenty of fluids",
+  "Keep wound clean and dry",
+  "Avoid heavy lifting and strenuous activity",
+  "Monitor temperature twice daily",
+  "Report immediately if fever, bleeding or breathlessness",
+];
+
+/** Appends a line to a multi-line field without duplicating it. */
+const appendLine = (current: string, line: string) => {
+  const lines = current.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lines.includes(line)) return lines.filter((l) => l !== line).join("\n");
+  return [...lines, line].join("\n");
+};
+
 const statusStyles: Record<string, string> = {
   PAID: "bg-success/10 text-success border-success/30",
   "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
   DUE: "bg-destructive/10 text-destructive border-destructive/30",
 };
+
 
 const ReviewRow = ({ ok, label, detail }: { ok: boolean; label: string; detail: string }) => (
   <div className="flex items-center justify-between gap-2 rounded border border-border px-2 py-1.5">
@@ -472,14 +508,56 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
 
 
             {/* 6. Follow-up */}
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <Label>Follow-up Date</Label>
-                <DateInput value={form.followUpDate} onChange={(v) => set("followUpDate", v)} />
-              </div>
-              <div>
-                <Label>Follow-up Instructions</Label>
-                <Input value={form.followUpInstructions} onChange={(e) => set("followUpInstructions", e.target.value)} placeholder="Review in OPD with reports" />
+            <div className="space-y-3">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <Label>Follow-up Date</Label>
+                  <DateInput value={form.followUpDate} onChange={(v) => set("followUpDate", v)} />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {FOLLOWUP_PRESETS.map((d) => {
+                      const iso = addDaysIst(d);
+                      const active = form.followUpDate === iso;
+                      return (
+                        <Button
+                          key={d}
+                          type="button"
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          className="h-7 px-2 text-xs"
+                          onClick={() => set("followUpDate", active ? "" : iso)}
+                        >
+                          {d} days
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  {form.followUpDate && (
+                    <p className="text-[11px] text-muted-foreground mt-1">Review on {istDisplayDate(form.followUpDate)}</p>
+                  )}
+                </div>
+                <div>
+                  <Label>Follow-up Instructions</Label>
+                  <Textarea
+                    rows={3}
+                    value={form.followUpInstructions}
+                    onChange={(e) => set("followUpInstructions", e.target.value)}
+                    placeholder="Review in OPD with reports"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {FOLLOWUP_INSTRUCTION_PRESETS.map((p) => (
+                      <Button
+                        key={p}
+                        type="button"
+                        size="sm"
+                        variant={form.followUpInstructions.includes(p) ? "secondary" : "outline"}
+                        className="h-7 px-2 text-xs"
+                        onClick={() => set("followUpInstructions", appendLine(form.followUpInstructions, p))}
+                      >
+                        {p}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -487,7 +565,23 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <div>
               <Label>Additional Instructions</Label>
               <Textarea rows={3} value={form.additionalInstructions} onChange={(e) => set("additionalInstructions", e.target.value)} placeholder="Diet, precautions, wound care, warning signs…" />
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {ADDITIONAL_INSTRUCTION_PRESETS.map((p) => (
+                  <Button
+                    key={p}
+                    type="button"
+                    size="sm"
+                    variant={form.additionalInstructions.includes(p) ? "secondary" : "outline"}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => set("additionalInstructions", appendLine(form.additionalInstructions, p))}
+                  >
+                    {p}
+                  </Button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">Tap a suggestion to add or remove it. Text stays fully editable.</p>
             </div>
+
 
             {/* 8. Financial summary (read-only, from existing billing records) */}
             <div className="rounded-lg border border-border p-3 space-y-2">
