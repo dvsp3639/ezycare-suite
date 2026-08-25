@@ -229,7 +229,98 @@ export const billingMasterService = {
       createdAt: r.created_at,
     }));
   },
+
+  /** Real billing usage (count + last used) per master item, for suggestions. */
+  async usage(): Promise<BillingMasterUsage[]> {
+    const { data, error } = await (supabase.rpc as any)("billing_master_usage");
+    if (error) throw error;
+    return ((data || []) as any[]).map((r) => ({
+      masterId: r.master_id,
+      useCount: Number(r.use_count) || 0,
+      lastUsedAt: r.last_used_at,
+    }));
+  },
 };
+
+export interface BillingMasterUsage {
+  masterId: string;
+  useCount: number;
+  lastUsedAt: string | null;
+}
+
+/** Normalised name used for duplicate detection ("Doctor  Visit" ≡ "doctor visit"). */
+export function normalizeName(name: string): string {
+  return (name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Existing item with the same normalised name, if any. */
+export function findDuplicateByName(
+  items: BillingMasterItem[],
+  name: string,
+  excludeId?: string,
+): BillingMasterItem | undefined {
+  const n = normalizeName(name);
+  if (!n) return undefined;
+  return items.find((i) => i.id !== excludeId && normalizeName(i.name) === n);
+}
+
+const CATEGORY_CODE_PREFIX: Record<string, string> = {
+  "Ward / Bed Charges": "BED",
+  "Doctor / Consultation Charges": "IPD",
+  "Nursing Charges": "IPD",
+  "Medicines": "MED",
+  "Diagnostics / Laboratory": "LAB",
+  "Surgical / Procedure Charges": "PROC",
+  "Consumables": "CONS",
+  "Other IPD Services": "IPD",
+  "Other Charges": "SVC",
+};
+
+/** Builds a readable, unique code such as IPD-DOCTOR-VISIT (or ...-02 on clash). */
+export function generateCode(
+  items: BillingMasterItem[],
+  name: string,
+  category: string,
+  excludeId?: string,
+): string {
+  const slug = normalizeName(name).split(" ").filter(Boolean).slice(0, 4).join("-").toUpperCase();
+  if (!slug) return "";
+  const prefix = CATEGORY_CODE_PREFIX[category] || "SVC";
+  const base = slug.startsWith(`${prefix}-`) ? slug : `${prefix}-${slug}`;
+  const taken = new Set(
+    items.filter((i) => i.id !== excludeId && i.code).map((i) => i.code!.toUpperCase()),
+  );
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    const candidate = `${base}-${String(n).padStart(2, "0")}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base}-${Date.now().toString().slice(-4)}`;
+}
+
+/** True when the code is already used by another master record. */
+export function isCodeTaken(items: BillingMasterItem[], code: string, excludeId?: string): boolean {
+  const c = (code || "").trim().toUpperCase();
+  if (!c) return false;
+  return items.some((i) => i.id !== excludeId && (i.code || "").toUpperCase() === c);
+}
+
+/** Autocomplete search: active first, prefix matches before mid-word matches. */
+export function searchMaster(items: BillingMasterItem[], query: string, limit = 8): BillingMasterItem[] {
+  const q = normalizeName(query);
+  if (!q) return [];
+  const scored = items
+    .map((i) => {
+      const hay = `${normalizeName(i.name)} ${(i.code || "").toLowerCase()}`;
+      const idx = hay.indexOf(q);
+      if (idx < 0) return null;
+      return { i, score: (idx === 0 ? 0 : 1) + (isInForce(i) ? 0 : 10) };
+    })
+    .filter(Boolean) as { i: BillingMasterItem; score: number }[];
+  scored.sort((a, b) => a.score - b.score || a.i.name.localeCompare(b.i.name));
+  return scored.slice(0, limit).map((s) => s.i);
+}
+
 
 /** Tariff entries currently in force (respecting effective dates). */
 export function isInForce(item: BillingMasterItem, on: Date = new Date()): boolean {
