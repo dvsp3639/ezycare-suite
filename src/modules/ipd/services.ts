@@ -188,6 +188,22 @@ export const ipdService = {
     return data ? snakeToCamel(data) as DischargeSummary : null;
   },
 
+  /**
+   * Discharge register: every finalised discharge summary joined to its IPD admission.
+   * Hospital scoping is enforced by RLS. Draft summaries are excluded — a draft means
+   * the patient is still Active.
+   */
+  async getFinalDischargeSummaries(): Promise<any[]> {
+    const { data, error } = await supabase
+      .from("discharge_summaries")
+      .select("*, admission:ipd_admissions!discharge_summaries_admission_id_fkey(*)")
+      .eq("status", "Final")
+      .order("discharged_at", { ascending: false, nullsFirst: false })
+      .order("discharge_date", { ascending: false });
+    if (error) throw error;
+    return snakeToCamel(data || []) as any[];
+  },
+
   async createDischargeSummary(summary: Partial<DischargeSummary>): Promise<DischargeSummary> {
     const { data, error } = await supabase.from("discharge_summaries").insert(camelToSnake(summary) as any).select().single();
     if (error) throw error;

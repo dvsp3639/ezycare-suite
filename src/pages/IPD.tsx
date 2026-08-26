@@ -217,6 +217,44 @@ const IPD = () => {
   const admTransfers = selectedAdmission ? bedTransfers.filter((t) => t.admissionId === selectedAdmission.id) : [];
   const admDischarge = selectedAdmission ? dischargeSummaries.find((d) => d.admissionId === selectedAdmission.id) : undefined;
 
+  // ─── Discharge register: finalised summaries joined to their admission (single source of truth) ───
+  const { data: finalDischarges = [], isFetching: dischargeRegisterLoading } = useQuery({
+    queryKey: ["ipd", "discharge-register"],
+    queryFn: () => ipdService.getFinalDischargeSummaries(),
+  });
+
+  const dischargeRegister = useMemo(() => {
+    const mapAdmission = (a: any): IPDAdmission | undefined => a ? ({
+      id: a.id, patientId: a.patientId || a.id, patientName: a.patientName,
+      registrationNumber: a.registrationNumber, age: a.age || 0, gender: a.gender || "",
+      contactNumber: a.contactNumber || "", referredBy: a.referredBy || "",
+      admittingDoctor: a.admittingDoctor, department: a.department || "", diagnosis: a.diagnosis || "",
+      wardId: a.wardId || "", wardName: a.wardName || "", bedId: a.bedId || "", bedNumber: a.bedNumber || "",
+      admissionDate: a.admissionDate, dischargeDate: a.dischargeDate, status: a.status,
+      emergencyContact: a.emergencyContact || "", insuranceInfo: a.insuranceInfo || "",
+    } as IPDAdmission) : undefined;
+
+    const rows = (finalDischarges as any[]).map((ds) => {
+      const adm = admissions.find((a) => a.id === ds.admissionId) || mapAdmission(ds.admission);
+      return {
+        key: ds.id,
+        summary: ds,
+        admission: adm,
+        missing: false,
+        dischargeDate: ds.dischargedAt || ds.dischargeDate || adm?.dischargeDate || null,
+      };
+    });
+
+    // Data-integrity: discharged admissions with no finalised summary must still be visible.
+    const covered = new Set(rows.map((r) => r.summary.admissionId));
+    for (const adm of admissions) {
+      if (adm.status === "Discharged" && !covered.has(adm.id)) {
+        rows.push({ key: `missing-${adm.id}`, summary: null as any, admission: adm, missing: true, dischargeDate: adm.dischargeDate });
+      }
+    }
+    return rows.sort((a, b) => new Date(b.dischargeDate || 0).getTime() - new Date(a.dischargeDate || 0).getTime());
+  }, [finalDischarges, admissions]);
+
   // Lab orders raised from this admission (shared Diagnostics engine).
   const { data: admLabOrders = [] } = useQuery({
     queryKey: ["ipd", "lab-orders", selectedAdmission?.id, labToken],
@@ -690,6 +728,7 @@ const IPD = () => {
 
       await refetchAdmissions();
       await refreshDischargeSummary(selectedAdmission.id);
+      await queryClient.invalidateQueries({ queryKey: ["ipd", "discharge-register"] });
       const bedId = selectedAdmission.bedId;
       setBeds((prev) => prev.map((b) => b.id === bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
       setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: res.discharge_date } : null);
@@ -1179,43 +1218,64 @@ const IPD = () => {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead>Patient</TableHead>
+                  <TableHead>IPD / Reg. No.</TableHead>
                   <TableHead>Diagnosis</TableHead>
                   <TableHead>Admission</TableHead>
                   <TableHead>Discharge</TableHead>
+                  <TableHead>Ward / Bed</TableHead>
+                  <TableHead>Doctor</TableHead>
                   <TableHead>Total Bill</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dischargeSummaries.filter((d: any) => d.status !== "Draft").map((ds) => {
-                  const adm = admissions.find((a) => a.id === ds.admissionId);
+                {dischargeRegister.map((row) => {
+                  const { summary: ds, admission: adm, missing } = row;
                   return (
-                    <TableRow key={ds.id}>
-                      <TableCell className="font-medium">{adm?.patientName}</TableCell>
-                      <TableCell className="text-sm">{ds.finalDiagnosis}</TableCell>
+                    <TableRow key={row.key} className={cn(missing && "bg-destructive/5")}>
+                      <TableCell className="font-medium">{adm?.patientName || "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.registrationNumber || "—"}</TableCell>
+                      <TableCell className="text-sm">
+                        {missing ? (
+                          <Badge variant="outline" className="text-xs bg-destructive/10 text-destructive border-destructive/30">
+                            Discharge summary missing — Review
+                          </Badge>
+                        ) : (ds?.finalDiagnosis || adm?.diagnosis || "—")}
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate ? istDisplayDate(ds.dischargeDate) : "—"}</TableCell>
-                      <TableCell className="text-sm font-medium">₹{Number(ds.totalBill || 0).toLocaleString()}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{row.dischargeDate ? istDisplayDate(row.dischargeDate) : "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{[adm?.wardName, adm?.bedNumber].filter(Boolean).join(" / ") || "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.admittingDoctor || "—"}</TableCell>
+                      <TableCell className="text-sm font-medium">{ds ? `₹${Number(ds.totalBill || 0).toLocaleString()}` : "—"}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
+                        {ds ? (
+                          <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
+                        ) : "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex gap-1 justify-end">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); }} title="View Summary">
-                            <Eye className="h-3.5 w-3.5" />
+                        {ds ? (
+                          <div className="flex gap-1 justify-end">
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); }} title="View Summary">
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); setTimeout(handlePrintDischarge, 300); }} title="Print">
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (adm) { setSelectedAdmission(adm); setActiveTab("admissions"); } }}>
+                            Review
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); setTimeout(handlePrintDischarge, 300); }} title="Print">
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
                 })}
-                {dischargeSummaries.filter((d: any) => d.status !== "Draft").length === 0 && (
-                  <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No discharge summaries</TableCell></TableRow>
-
+                {dischargeRegister.length === 0 && (
+                  <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">
+                    {dischargeRegisterLoading ? "Loading discharge records…" : "No discharge summaries"}
+                  </TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
