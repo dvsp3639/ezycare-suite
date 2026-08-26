@@ -728,6 +728,7 @@ const IPD = () => {
 
       await refetchAdmissions();
       await refreshDischargeSummary(selectedAdmission.id);
+      await queryClient.invalidateQueries({ queryKey: ["ipd", "discharge-register"] });
       const bedId = selectedAdmission.bedId;
       setBeds((prev) => prev.map((b) => b.id === bedId ? { ...b, status: "Available" as BedStatus, patientId: undefined, patientName: undefined, admissionId: undefined } : b));
       setSelectedAdmission((prev) => prev ? { ...prev, status: "Discharged", dischargeDate: res.discharge_date } : null);
