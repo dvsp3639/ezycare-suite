@@ -1179,43 +1179,64 @@ const IPD = () => {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead>Patient</TableHead>
+                  <TableHead>IPD / Reg. No.</TableHead>
                   <TableHead>Diagnosis</TableHead>
                   <TableHead>Admission</TableHead>
                   <TableHead>Discharge</TableHead>
+                  <TableHead>Ward / Bed</TableHead>
+                  <TableHead>Doctor</TableHead>
                   <TableHead>Total Bill</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {dischargeSummaries.filter((d: any) => d.status !== "Draft").map((ds) => {
-                  const adm = admissions.find((a) => a.id === ds.admissionId);
+                {dischargeRegister.map((row) => {
+                  const { summary: ds, admission: adm, missing } = row;
                   return (
-                    <TableRow key={ds.id}>
-                      <TableCell className="font-medium">{adm?.patientName}</TableCell>
-                      <TableCell className="text-sm">{ds.finalDiagnosis}</TableCell>
+                    <TableRow key={row.key} className={cn(missing && "bg-destructive/5")}>
+                      <TableCell className="font-medium">{adm?.patientName || "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.registrationNumber || "—"}</TableCell>
+                      <TableCell className="text-sm">
+                        {missing ? (
+                          <Badge variant="outline" className="text-xs bg-destructive/10 text-destructive border-destructive/30">
+                            Discharge summary missing — Review
+                          </Badge>
+                        ) : (ds?.finalDiagnosis || adm?.diagnosis || "—")}
+                      </TableCell>
                       <TableCell className="text-xs text-muted-foreground">{adm?.admissionDate ? istDisplayDate(adm.admissionDate) : "—"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{ds.dischargeDate ? istDisplayDate(ds.dischargeDate) : "—"}</TableCell>
-                      <TableCell className="text-sm font-medium">₹{Number(ds.totalBill || 0).toLocaleString()}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{row.dischargeDate ? istDisplayDate(row.dischargeDate) : "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{[adm?.wardName, adm?.bedNumber].filter(Boolean).join(" / ") || "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{adm?.admittingDoctor || "—"}</TableCell>
+                      <TableCell className="text-sm font-medium">{ds ? `₹${Number(ds.totalBill || 0).toLocaleString()}` : "—"}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
+                        {ds ? (
+                          <Badge variant="outline" className={cn("text-xs", ds.paymentStatus === "Paid" ? "bg-success/10 text-success" : ds.paymentStatus === "Partial" ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive")}>{ds.paymentStatus}</Badge>
+                        ) : "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex gap-1 justify-end">
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); }} title="View Summary">
-                            <Eye className="h-3.5 w-3.5" />
+                        {ds ? (
+                          <div className="flex gap-1 justify-end">
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); }} title="View Summary">
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); setTimeout(handlePrintDischarge, 300); }} title="Print">
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => { if (adm) { setSelectedAdmission(adm); setActiveTab("admissions"); } }}>
+                            Review
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setViewingDischarge(ds); setShowDischargeSummaryDialog(true); setTimeout(handlePrintDischarge, 300); }} title="Print">
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
                 })}
-                {dischargeSummaries.filter((d: any) => d.status !== "Draft").length === 0 && (
-                  <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground py-8">No discharge summaries</TableCell></TableRow>
-
+                {dischargeRegister.length === 0 && (
+                  <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">
+                    {dischargeRegisterLoading ? "Loading discharge records…" : "No discharge summaries"}
+                  </TableCell></TableRow>
                 )}
               </TableBody>
             </Table>
