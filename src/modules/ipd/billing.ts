@@ -23,6 +23,7 @@ export const BILL_CATEGORIES = [
   "Diagnostics / Laboratory",
   "Surgical / Procedure Charges",
   "Consumables",
+  "Other IPD Services",
   "Other Charges",
 ] as const;
 export type BillCategory = (typeof BILL_CATEGORIES)[number];
