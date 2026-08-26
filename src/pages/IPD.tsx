@@ -217,6 +217,44 @@ const IPD = () => {
   const admTransfers = selectedAdmission ? bedTransfers.filter((t) => t.admissionId === selectedAdmission.id) : [];
   const admDischarge = selectedAdmission ? dischargeSummaries.find((d) => d.admissionId === selectedAdmission.id) : undefined;
 
+  // ─── Discharge register: finalised summaries joined to their admission (single source of truth) ───
+  const { data: finalDischarges = [], isFetching: dischargeRegisterLoading } = useQuery({
+    queryKey: ["ipd", "discharge-register"],
+    queryFn: () => ipdService.getFinalDischargeSummaries(),
+  });
+
+  const dischargeRegister = useMemo(() => {
+    const mapAdmission = (a: any): IPDAdmission | undefined => a ? ({
+      id: a.id, patientId: a.patientId || a.id, patientName: a.patientName,
+      registrationNumber: a.registrationNumber, age: a.age || 0, gender: a.gender || "",
+      contactNumber: a.contactNumber || "", referredBy: a.referredBy || "",
+      admittingDoctor: a.admittingDoctor, department: a.department || "", diagnosis: a.diagnosis || "",
+      wardId: a.wardId || "", wardName: a.wardName || "", bedId: a.bedId || "", bedNumber: a.bedNumber || "",
+      admissionDate: a.admissionDate, dischargeDate: a.dischargeDate, status: a.status,
+      emergencyContact: a.emergencyContact || "", insuranceInfo: a.insuranceInfo || "",
+    } as IPDAdmission) : undefined;
+
+    const rows = (finalDischarges as any[]).map((ds) => {
+      const adm = admissions.find((a) => a.id === ds.admissionId) || mapAdmission(ds.admission);
+      return {
+        key: ds.id,
+        summary: ds,
+        admission: adm,
+        missing: false,
+        dischargeDate: ds.dischargedAt || ds.dischargeDate || adm?.dischargeDate || null,
+      };
+    });
+
+    // Data-integrity: discharged admissions with no finalised summary must still be visible.
+    const covered = new Set(rows.map((r) => r.summary.admissionId));
+    for (const adm of admissions) {
+      if (adm.status === "Discharged" && !covered.has(adm.id)) {
+        rows.push({ key: `missing-${adm.id}`, summary: null as any, admission: adm, missing: true, dischargeDate: adm.dischargeDate });
+      }
+    }
+    return rows.sort((a, b) => new Date(b.dischargeDate || 0).getTime() - new Date(a.dischargeDate || 0).getTime());
+  }, [finalDischarges, admissions]);
+
   // Lab orders raised from this admission (shared Diagnostics engine).
   const { data: admLabOrders = [] } = useQuery({
     queryKey: ["ipd", "lab-orders", selectedAdmission?.id, labToken],
