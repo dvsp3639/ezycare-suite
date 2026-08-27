@@ -2591,6 +2591,7 @@ export type Database = {
       }
       ipd_bill_payments: {
         Row: {
+          allocation_category: string | null
           amount: number
           bill_id: string
           created_at: string
@@ -2603,8 +2604,12 @@ export type Database = {
           received_by: string | null
           received_by_name: string | null
           reference_no: string | null
+          source_module: string | null
+          source_ref_id: string | null
+          source_ref_table: string | null
         }
         Insert: {
+          allocation_category?: string | null
           amount: number
           bill_id: string
           created_at?: string
@@ -2617,8 +2622,12 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          source_module?: string | null
+          source_ref_id?: string | null
+          source_ref_table?: string | null
         }
         Update: {
+          allocation_category?: string | null
           amount?: number
           bill_id?: string
           created_at?: string
@@ -2631,6 +2640,9 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          source_module?: string | null
+          source_ref_id?: string | null
+          source_ref_table?: string | null
         }
         Relationships: [
           {
@@ -6415,6 +6427,7 @@ export type Database = {
         Args: { _bill_id: string; _reason: string }
         Returns: Json
       }
+      ipd_bill_category_breakdown: { Args: { _bill_id: string }; Returns: Json }
       ipd_bill_finalize: { Args: { _bill_id: string }; Returns: Json }
       ipd_bill_get_or_create: { Args: { _admission_id: string }; Returns: Json }
       ipd_bill_log: {
