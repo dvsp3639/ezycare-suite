@@ -237,8 +237,15 @@ const Pharmacy = () => {
 
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
   const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    // Hard guard — a finished or cancelled order can never be dispensed a second time.
+    if (["Dispensed", "Completed", "Cancelled"].includes(order.status)) {
+      toast.error(`This order is already ${order.status.toLowerCase()} and cannot be dispensed again`);
+      setRxQueueToken((t) => t + 1);
+      return;
+    }
     // Pharmacy acknowledgement — locks ward-side cancellation for IPD orders.
     prescriptionOrderService.accept(order.id).then(() => setRxQueueToken((t) => t + 1)).catch(() => {});
+
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
     // Prescription order details take precedence so age / gender / doctor are never blank.
     setSelectedPatient({
@@ -460,12 +467,19 @@ const Pharmacy = () => {
               toast.info("Partially dispensed — remaining quantity stays pending for this admission");
             }
           } else {
-            await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+            const res = await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+            if (res?.changed === false) toast.info(`Order was already ${res.status.toLowerCase()}`);
           }
           setActiveRxOrder(null);
+        } catch (e: any) {
+          console.warn("prescription order completion failed", e);
+          toast.error(e?.message || "Sale saved, but the order status could not be updated — please refresh");
+        } finally {
+          // Always re-read the queue from the database so pending counts stay truthful.
           setRxQueueToken((t) => t + 1);
-        } catch (e) { console.warn("prescription order completion failed", e); }
+        }
       }
+
       setOrderCompleted(true);
       toast.success(
         isReturn
@@ -574,16 +588,36 @@ const Pharmacy = () => {
       </div>
 
       {!isDirectSale && !isReturn && !orderCompleted && (
-        <PrescriptionOrderQueue
-          refreshToken={rxQueueToken}
-          activeOrderId={activeRxOrder?.id}
-          onDispense={handleDispenseRxOrder}
-          stockByName={(name) => {
-            const m = findMedicineByName(name);
-            return m ? { id: m.id, stock: m.stock } : null;
-          }}
-        />
+        <>
+          <PrescriptionOrderQueue
+            key={issueType}
+            title={isIP ? "In-Patient Medication Orders (IPD)" : "Out-Patient Prescription Orders (OPD)"}
+            sources={isIP ? ["IPD"] : ["OPD"]}
+            refreshToken={rxQueueToken}
+            activeOrderId={activeRxOrder?.id}
+            onDispense={handleDispenseRxOrder}
+            stockByName={(name) => {
+              const m = findMedicineByName(name);
+              return m ? { id: m.id, stock: m.stock } : null;
+            }}
+          />
+          {!isIP && (
+            <PrescriptionOrderQueue
+              key="daycare-queue"
+              title="Day Care Medicine Orders"
+              sources={["Day Care"]}
+              refreshToken={rxQueueToken}
+              activeOrderId={activeRxOrder?.id}
+              onDispense={handleDispenseRxOrder}
+              stockByName={(name) => {
+                const m = findMedicineByName(name);
+                return m ? { id: m.id, stock: m.stock } : null;
+              }}
+            />
+          )}
+        </>
       )}
+
 
       {isDirectSale && !orderCompleted && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6">

@@ -9,6 +9,27 @@ export type PrescriptionOrderStatus =
   | "Cancelled";
 export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
+/** Where the order came from — drives which pharmacy screen it belongs to. */
+export type PrescriptionOrderSource = "OPD" | "IPD" | "Day Care";
+
+/** Simplified lifecycle used by the pharmacy screens: Pending → Dispensing → Dispensed → Cancelled. */
+export type OrderLifecycle = "Pending" | "Dispensing" | "Dispensed" | "Cancelled";
+
+export const LIFECYCLE_STATUSES: Record<OrderLifecycle, PrescriptionOrderStatus[]> = {
+  Pending: ["Pending"],
+  Dispensing: ["Accepted", "Partially Dispensed"],
+  Dispensed: ["Dispensed", "Completed"],
+  Cancelled: ["Cancelled"],
+};
+
+export function lifecycleOf(status: PrescriptionOrderStatus): OrderLifecycle {
+  if (status === "Cancelled") return "Cancelled";
+  if (status === "Dispensed" || status === "Completed") return "Dispensed";
+  if (status === "Accepted" || status === "Partially Dispensed") return "Dispensing";
+  return "Pending";
+}
+
+
 export interface PrescriptionOrderItem {
   id: string;
   medicineId: string | null;
@@ -155,15 +176,24 @@ export const prescriptionOrderService = {
     return data as { order_id: string | null; status: string; updated: boolean };
   },
 
-  async list(
-    statuses: PrescriptionOrderStatus[] = ["Pending", "Accepted", "Partially Dispensed", "Dispensed"],
-  ): Promise<PrescriptionOrder[]> {
-    const { data, error } = await (supabase as any)
+  /**
+   * Server-side filtered queue. Status AND source filtering both happen in the
+   * database so the list stays correct after a refresh and across users.
+   */
+  async list(opts: {
+    statuses?: PrescriptionOrderStatus[];
+    sources?: PrescriptionOrderSource[];
+    limit?: number;
+  } = {}): Promise<PrescriptionOrder[]> {
+    const statuses = opts.statuses ?? ["Pending", "Accepted", "Partially Dispensed"];
+    let q = (supabase as any)
       .from("prescription_orders")
       .select("*, prescription_order_items(*)")
       .in("status", statuses)
       .order("prescribed_at", { ascending: false })
-      .limit(100);
+      .limit(opts.limit ?? 100);
+    if (opts.sources?.length) q = q.in("source", opts.sources);
+    const { data, error } = await q;
     if (error) throw error;
     const rows = data || [];
     // Enrich with age / gender straight from the patient master so Pharmacy shows
@@ -182,6 +212,24 @@ export const prescriptionOrderService = {
       return mapOrder({ ...r, __age: p?.age ?? null, __gender: p?.gender || "", mobile: r.mobile || p?.mobile || "" });
     });
   },
+
+  /** True database-driven counters per lifecycle bucket for the given sources. */
+  async counts(sources?: PrescriptionOrderSource[]): Promise<Record<OrderLifecycle | "All", number>> {
+    const base: Record<OrderLifecycle | "All", number> = {
+      Pending: 0, Dispensing: 0, Dispensed: 0, Cancelled: 0, All: 0,
+    };
+    const { data, error } = await (supabase as any).rpc("prescription_order_counts", {
+      _sources: sources?.length ? sources : null,
+    });
+    if (error) throw error;
+    for (const row of data || []) {
+      const n = Number(row.cnt) || 0;
+      base[lifecycleOf(row.status as PrescriptionOrderStatus)] += n;
+      base.All += n;
+    }
+    return base;
+  },
+
 
   /** All medication orders raised for one IPD admission (any status). */
   async listForAdmission(admissionId: string): Promise<PrescriptionOrder[]> {

@@ -16,7 +16,11 @@ import { cn } from "@/lib/utils";
 import { PatientDetailsBar } from "@/components/common/PatientDetailsBar";
 import {
   prescriptionOrderService,
+  lifecycleOf,
+  LIFECYCLE_STATUSES,
+  type OrderLifecycle,
   type PrescriptionOrder,
+  type PrescriptionOrderSource,
 } from "@/modules/pharmacy/prescriptionOrders";
 
 interface Props {
@@ -25,10 +29,19 @@ interface Props {
   onDispense: (order: PrescriptionOrder) => void;
   activeOrderId?: string;
   refreshToken?: number;
+  /** Restricts the queue to one sale type — OPD, IPD or Day Care are never mixed. */
+  sources: PrescriptionOrderSource[];
+  title: string;
 }
 
-export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId, refreshToken }: Props) {
+const TABS: (OrderLifecycle | "All")[] = ["Pending", "Dispensing", "Dispensed", "Cancelled", "All"];
+
+export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId, refreshToken, sources, title }: Props) {
   const [orders, setOrders] = useState<PrescriptionOrder[]>([]);
+  const [counts, setCounts] = useState<Record<OrderLifecycle | "All", number>>({
+    Pending: 0, Dispensing: 0, Dispensed: 0, Cancelled: 0, All: 0,
+  });
+  const [tab, setTab] = useState<OrderLifecycle | "All">("Pending");
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<PrescriptionOrder | null>(null);
   const { toast } = useToast();
@@ -37,16 +50,28 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
+  const sourceKey = sources.join(",");
+
   const load = useCallback(async () => {
     setLoading(true);
+    const srcs = sourceKey.split(",") as PrescriptionOrderSource[];
+    const statuses =
+      tab === "All"
+        ? [...LIFECYCLE_STATUSES.Pending, ...LIFECYCLE_STATUSES.Dispensing, ...LIFECYCLE_STATUSES.Dispensed, ...LIFECYCLE_STATUSES.Cancelled]
+        : LIFECYCLE_STATUSES[tab];
     try {
-      setOrders(await prescriptionOrderService.list(["Pending", "Dispensed"]));
+      const [list, c] = await Promise.all([
+        prescriptionOrderService.list({ statuses, sources: srcs }),
+        prescriptionOrderService.counts(srcs),
+      ]);
+      setOrders(list);
+      setCounts(c);
     } catch {
       setOrders([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sourceKey, tab]);
 
   useEffect(() => { load(); }, [load, refreshToken]);
 
@@ -82,26 +107,52 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
     }
   };
 
+  const previewDispensable = preview
+    ? lifecycleOf(preview.status) !== "Dispensed" &&
+      lifecycleOf(preview.status) !== "Cancelled" &&
+      !preview.items.every((i) => i.status === "Cancelled")
+    : false;
+
   return (
     <div className="bg-card rounded-xl border border-border p-5 mb-6">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-primary" />
-          <h2 className="font-semibold text-sm text-foreground">Prescription, Day Care &amp; IPD Orders</h2>
-          <Badge variant="secondary" className="text-[10px]">{orders.length} pending</Badge>
+          <h2 className="font-semibold text-sm text-foreground">{title}</h2>
+          <Badge variant="secondary" className="text-[10px]">{counts.Pending} pending</Badge>
         </div>
         <Button size="sm" variant="ghost" onClick={load} disabled={loading}>
           <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} /> Refresh
         </Button>
       </div>
 
+      <div className="flex flex-wrap gap-1.5 mb-4">
+        {TABS.map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={cn(
+              "text-xs rounded-full border px-3 py-1 transition-colors",
+              tab === t
+                ? "border-primary bg-primary/10 text-primary font-medium"
+                : "border-border text-muted-foreground hover:border-muted-foreground/40",
+            )}
+          >
+            {t} <span className="opacity-70">({counts[t] ?? 0})</span>
+          </button>
+        ))}
+      </div>
+
       {orders.length === 0 ? (
         <p className="text-xs text-muted-foreground py-4 text-center">
-          No prescription orders waiting. Orders appear here as soon as a doctor saves a prescription.
+          No {tab === "All" ? "" : tab.toLowerCase() + " "}orders in this queue.
         </p>
       ) : (
         <div className="space-y-2">
-          {orders.map((o) => (
+          {orders.map((o) => {
+            const stage = lifecycleOf(o.status);
+            const dispensable = stage === "Pending" || stage === "Dispensing";
+            return (
             <div
               key={o.id}
               className={cn(
@@ -135,20 +186,31 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                       · pending {o.items.reduce((s, i) => s + Math.max(i.quantity - i.quantityDispensed, 0), 0)} unit(s)
                     </span>
                   )}
+                  {stage === "Dispensed" && (
+                    <span className="text-success">
+                      · dispensed {o.dispensedAt ? istDisplayDateTime(o.dispensedAt) : ""}
+                      {o.dispensedByName ? ` by ${o.dispensedByName}` : ""}
+                    </span>
+                  )}
                 </p>
 
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant={o.status === "Pending" ? "secondary" : "default"} className="text-[10px]">{o.status}</Badge>
+                <Badge variant={stage === "Pending" ? "secondary" : stage === "Cancelled" ? "destructive" : "default"} className="text-[10px]">
+                  {o.status}
+                </Badge>
                 <Button size="sm" variant="outline" onClick={() => setPreview(o)}>View</Button>
-                <Button size="sm" onClick={() => onDispense(o)}>
-                  <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
-                </Button>
+                {dispensable && (
+                  <Button size="sm" onClick={() => onDispense(o)}>
+                    <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
+                  </Button>
+                )}
               </div>
             </div>
-          ))}
+          );})}
         </div>
       )}
+
 
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
         <DialogContent className="max-w-2xl">
@@ -246,13 +308,13 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreview(null)}>Close</Button>
-            <Button
-              disabled={!preview || preview.items.every((i) => i.status === "Cancelled")}
-              onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}
-            >
-              <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
-            </Button>
+            {previewDispensable && (
+              <Button onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}>
+                <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
+              </Button>
+            )}
           </DialogFooter>
+
         </DialogContent>
       </Dialog>
 
