@@ -574,16 +574,36 @@ const Pharmacy = () => {
       </div>
 
       {!isDirectSale && !isReturn && !orderCompleted && (
-        <PrescriptionOrderQueue
-          refreshToken={rxQueueToken}
-          activeOrderId={activeRxOrder?.id}
-          onDispense={handleDispenseRxOrder}
-          stockByName={(name) => {
-            const m = findMedicineByName(name);
-            return m ? { id: m.id, stock: m.stock } : null;
-          }}
-        />
+        <>
+          <PrescriptionOrderQueue
+            key={issueType}
+            title={isIP ? "In-Patient Medication Orders (IPD)" : "Out-Patient Prescription Orders (OPD)"}
+            sources={isIP ? ["IPD"] : ["OPD"]}
+            refreshToken={rxQueueToken}
+            activeOrderId={activeRxOrder?.id}
+            onDispense={handleDispenseRxOrder}
+            stockByName={(name) => {
+              const m = findMedicineByName(name);
+              return m ? { id: m.id, stock: m.stock } : null;
+            }}
+          />
+          {!isIP && (
+            <PrescriptionOrderQueue
+              key="daycare-queue"
+              title="Day Care Medicine Orders"
+              sources={["Day Care"]}
+              refreshToken={rxQueueToken}
+              activeOrderId={activeRxOrder?.id}
+              onDispense={handleDispenseRxOrder}
+              stockByName={(name) => {
+                const m = findMedicineByName(name);
+                return m ? { id: m.id, stock: m.stock } : null;
+              }}
+            />
+          )}
+        </>
       )}
+
 
       {isDirectSale && !orderCompleted && (
         <div className="bg-card rounded-xl border border-border p-5 mb-6">
