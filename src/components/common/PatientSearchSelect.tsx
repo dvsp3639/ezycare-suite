@@ -154,7 +154,7 @@ export function PatientSearchSelect({
           ) : !loading && searched ? (
             <div className="p-3 text-center">
               <p className="text-sm text-muted-foreground">No patient found.</p>
-              <Button type="button" variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={() => navigate("/patients")}>
+              <Button type="button" variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={() => navigate("/patient-registration")}>
                 Go to Patient Registration
               </Button>
             </div>
