@@ -401,6 +401,10 @@ export async function collectSourceCharges(
             amount: num(a.consultation_fee),
             mode: "Collected at OPD",
             reference_no: `appointment:${a.id}`,
+            category: "Doctor / Consultation Charges",
+            source_module: "OPD",
+            source_ref_table: "appointments",
+            source_ref_id: a.id,
             notes: "Consultation fee already collected in OPD",
             paid_at: a.appointment_date,
           });
@@ -454,6 +458,10 @@ export async function collectSourceCharges(
             amount: num(po.amount_paid),
             mode: `Collected at Pharmacy${po.payment_mode ? ` (${po.payment_mode})` : ""}`,
             reference_no: `pharmacy_order:${po.id}`,
+            category: "Medicines",
+            source_module: "Pharmacy",
+            source_ref_table: "pharmacy_orders",
+            source_ref_id: po.id,
             notes: `Pharmacy invoice ${po.invoice_no || po.id.slice(0, 8)}`,
             paid_at: po.issue_date,
           });
@@ -487,6 +495,10 @@ export async function collectSourceCharges(
             amount: num(l.price),
             mode: "Collected at Diagnostics",
             reference_no: `lab_order:${l.id}`,
+            category: "Diagnostics / Laboratory",
+            source_module: "Diagnostics",
+            source_ref_table: "lab_orders",
+            source_ref_id: l.id,
             notes: `Lab test ${l.test_name}`,
             paid_at: l.created_at,
           });
@@ -626,6 +638,10 @@ export async function collectSourceCharges(
             amount: num(b.amount_paid),
             mode: "Collected at Day Care",
             reference_no: `daycare_bill:${b.id}`,
+            category: "Other Charges",
+            source_module: "Day Care",
+            source_ref_table: "daycare_bills",
+            source_ref_id: b.id,
             paid_at: b.created_at,
           });
         }
