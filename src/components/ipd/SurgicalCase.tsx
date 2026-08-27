@@ -91,7 +91,7 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
     setSaving(true);
 
     try {
-      const plannedAt = form.plannedDate ? new Date(`${form.plannedDate}T${form.plannedTime || "00:00"}:00+05:30`).toISOString() : null;
+      const plannedAt = plannedAtIso;
       await surgicalService.create({
         admission_id: admission.id,
         patient_id: admission.patientId || null,
