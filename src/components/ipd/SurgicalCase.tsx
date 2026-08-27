@@ -9,17 +9,20 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DateInput } from "@/components/ui/date-input";
-import { Scissors, ShieldCheck, ClipboardCheck, FileText, History, Ban, Eye, Plus } from "lucide-react";
+import { Scissors, ShieldCheck, ClipboardCheck, FileText, History, Ban, Eye, Plus, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { istDateStr, istDisplayDateTime, istTimeStr } from "@/lib/datetime";
 import {
   surgicalService, CHECKLIST_ITEMS, SIGN_IN_ITEMS, TIME_OUT_ITEMS, SIGN_OUT_ITEMS,
   ANAESTHESIA_TYPES, CONSENT_STATUSES, POST_OP_LOCATIONS, checklistBlockers, allChecked,
-  statusColor, type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
+  statusColor, findScheduleConflicts, type ScheduleConflict,
+  type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
 } from "@/modules/ipd/surgical";
 import { AnaesthetistSelect } from "@/components/ipd/AnaesthetistSelect";
+import { PlannedDatePicker, formatPlannedDate } from "@/components/ipd/PlannedDatePicker";
 import { PreOpDiagnosisField, PromptTextarea } from "@/components/ipd/SurgicalSuggest";
+
 
 
 
