@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle, ChevronDown, ChevronRight, Receipt } from "lucide-react";
 import { istDateStr, istDisplayDate } from "@/lib/datetime";
 import { toast } from "sonner";
 import type { Medicine } from "@/modules/pharmacy/types";
@@ -176,6 +176,8 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const [reviewed, setReviewed] = useState(false);
   const [summaryConfirmed, setSummaryConfirmed] = useState(false);
   const [autoDrafted, setAutoDrafted] = useState(false);
+  const [paidOpen, setPaidOpen] = useState(false);
+  const [txnOpen, setTxnOpen] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -193,6 +195,8 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
       setReviewed(false);
       setSummaryConfirmed(false);
       setConfirm(false);
+      setPaidOpen(false);
+      setTxnOpen(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -612,23 +616,75 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                       Estimated totals — the IPD billing ledger could not be read. Open IPD Billing to confirm.
                     </p>
                   )}
-                  {financials.lines.map((l) => (
-                    <div key={l.label} className="flex justify-between border-b border-border/60 py-1">
-                      <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
-                      <span className="font-medium">{money(l.amount)}</span>
-                    </div>
-                  ))}
+
+                  {/* Category-wise Total / Paid / Due — straight from the ledger */}
+                  <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 text-xs font-medium text-muted-foreground border-b border-border pb-1">
+                    <span>Charge Category</span>
+                    <span className="text-right w-20">Total</span>
+                    <span className="text-right w-20">Paid</span>
+                    <span className="text-right w-20">Due</span>
+                  </div>
+                  {financials.lines.map((l) => {
+                    const due = l.due ?? Math.max(l.amount - l.paid, 0);
+                    return (
+                      <div key={l.label} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-border/60 py-1">
+                        <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
+                        <span className="text-right w-20 font-medium">{money(l.amount)}</span>
+                        <span className="text-right w-20 font-medium text-success">{money(l.paid)}</span>
+                        <span className={`text-right w-20 font-medium ${due > 0 ? "text-destructive" : ""}`}>{money(due)}</span>
+                      </div>
+                    );
+                  })}
+
                   <div className="flex justify-between pt-1"><span>Gross Total</span><span className="font-medium">{money(financials.gross)}</span></div>
                   <div className="flex justify-between"><span>Discount</span><span className="font-medium">{money(financials.discount)}</span></div>
                   <div className="flex justify-between border-t border-foreground/30 pt-1 text-base font-bold"><span>Net Payable</span><span>{money(financials.netPayable)}</span></div>
-                  <div className="flex justify-between"><span>Advance Adjusted</span><span className="font-medium">{money(financials.advance)}</span></div>
-                  <div className="flex justify-between"><span>Total Paid</span><span className="font-medium text-success">{money(financials.payments)}</span></div>
+                  <div className="flex justify-between"><span>Advance (unallocated)</span><span className="font-medium">{money(financials.advance + (financials.unallocatedPaid || 0))}</span></div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaidOpen((v) => !v)}
+                    className="w-full flex justify-between items-center hover:bg-muted/50 rounded px-1 -mx-1 py-0.5"
+                  >
+                    <span className="flex items-center gap-1">
+                      {paidOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                      Total Paid
+                    </span>
+                    <span className="font-medium text-success">{money(financials.amountPaid)}</span>
+                  </button>
+                  {paidOpen && (
+                    <div className="rounded-md bg-muted/40 p-2 space-y-1 text-xs">
+                      <p className="font-semibold text-[11px] tracking-wide text-muted-foreground">PAYMENT BREAKDOWN</p>
+                      {financials.lines.filter((l) => l.paid > 0).map((l) => (
+                        <div key={l.label} className="flex justify-between">
+                          <span className="text-muted-foreground">{l.label}</span>
+                          <span className="font-medium">{money(l.paid)}</span>
+                        </div>
+                      ))}
+                      {(financials.advance + (financials.unallocatedPaid || 0)) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Advance / on account (not allocated)</span>
+                          <span className="font-medium">{money(financials.advance + (financials.unallocatedPaid || 0))}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
+                        <span>Total Paid</span><span>{money(financials.amountPaid)}</span>
+                      </div>
+                      {!!financials.transactions?.length && (
+                        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 mt-1" onClick={() => setTxnOpen(true)}>
+                          <Receipt className="h-3.5 w-3.5 mr-1" /> View Payment Transactions
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex justify-between">
                     <span>Balance Due</span>
                     <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground pt-1">
                     Read-only view of the IPD Billing ledger for this admission. Charges, discounts, advances and payments are managed in IPD Billing.
+                    Payments collected at another counter keep their original source and reference; unallocated money stays an advance.
                   </p>
                 </div>
               )}
@@ -686,6 +742,50 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
             <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
               {saving ? "Discharging…" : "Confirm & Discharge Patient"}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment transaction history — read-only ledger view */}
+      <Dialog open={txnOpen} onOpenChange={setTxnOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" /> Payment Transactions</DialogTitle>
+            <DialogDescription>Every receipt recorded against this admission, with its original source.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full text-xs">
+              <thead className="text-muted-foreground border-b border-border">
+                <tr className="text-left">
+                  <th className="py-1.5 pr-2">Date / time</th>
+                  <th className="py-1.5 pr-2">Source</th>
+                  <th className="py-1.5 pr-2">Allocated to</th>
+                  <th className="py-1.5 pr-2">Mode</th>
+                  <th className="py-1.5 pr-2">Reference</th>
+                  <th className="py-1.5 pr-2">Staff</th>
+                  <th className="py-1.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(financials?.transactions || []).map((t) => (
+                  <tr key={t.id} className="border-b border-border/60">
+                    <td className="py-1.5 pr-2 whitespace-nowrap">{istDisplayDate(t.paidAt)} {new Date(t.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="py-1.5 pr-2">{t.sourceModule || "IPD Billing"}</td>
+                    <td className="py-1.5 pr-2">{t.allocationCategory || (t.kind === "advance" ? "Advance (unallocated)" : "On account")}</td>
+                    <td className="py-1.5 pr-2">{t.paymentMode}</td>
+                    <td className="py-1.5 pr-2 font-mono text-[11px]">{t.referenceNo || "—"}</td>
+                    <td className="py-1.5 pr-2">{t.receivedByName || "—"}</td>
+                    <td className="py-1.5 text-right font-medium">{money(t.amount)}</td>
+                  </tr>
+                ))}
+                {!financials?.transactions?.length && (
+                  <tr><td colSpan={7} className="py-3 text-center text-muted-foreground">No payments recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTxnOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

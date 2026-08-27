@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { istDisplayDate } from "@/lib/datetime";
-import { ipdBillingService, collectSourceCharges, type IpdBillBundle } from "./billing";
+import { ipdBillingService, collectSourceCharges, buildSettlementView, type IpdBillBundle, type IpdBillPayment } from "./billing";
 
 /**
  * Discharge helpers: pull what already exists in the patient's IPD record and
@@ -25,6 +25,8 @@ export interface FinancialLine {
   label: string;
   amount: number;
   paid: number;
+  /** amount - paid, floored at zero. */
+  due?: number;
   count?: number;
   note?: string;
 }
@@ -46,6 +48,10 @@ export interface IpdFinancials {
   billNo?: string | null;
   /** True when totals are an estimate because the billing ledger could not be read. */
   isEstimate?: boolean;
+  /** Money received without a category allocation — stays on account, never spread. */
+  unallocatedPaid?: number;
+  /** Full payment ledger for the transaction history view. */
+  transactions?: IpdBillPayment[];
 }
 
 
@@ -294,15 +300,14 @@ export function buildTreatmentSummary(src: SummarySources): string {
 
 /** Maps a loaded bill bundle into the shared discharge financial shape. */
 export function financialsFromBill(bundle: IpdBillBundle): IpdFinancials {
-  const items = bundle.items.filter((i) => !i.cancelledAt);
-  const byCategory = new Map<string, FinancialLine>();
-  for (const it of items) {
-    const line = byCategory.get(it.category) || { label: it.category, amount: 0, paid: 0, count: 0 };
-    line.amount += num(it.total);
-    line.count = (line.count || 0) + 1;
-    byCategory.set(it.category, line);
-  }
-  const lines = Array.from(byCategory.values()).filter((l) => l.amount !== 0);
+  const view = buildSettlementView(bundle);
+  const lines: FinancialLine[] = view.categories.map((c) => ({
+    label: c.category,
+    amount: c.total,
+    paid: c.paid,
+    due: c.due,
+    count: bundle.items.filter((i) => !i.cancelledAt && i.category === c.category).length,
+  }));
 
   const b = bundle.bill;
   const gross = num(b.grossTotal) || lines.reduce((s, l) => s + l.amount, 0);
@@ -315,8 +320,12 @@ export function financialsFromBill(bundle: IpdBillBundle): IpdFinancials {
   const status: IpdFinancials["status"] =
     balance <= 0 && netPayable > 0 ? "PAID" : amountPaid > 0 ? "PARTIALLY PAID" : "DUE";
 
-  return { lines, gross, discount, netPayable, advance, payments, amountPaid, balance, status, billNo: b.billNo, isEstimate: false };
-
+  return {
+    lines, gross, discount, netPayable, advance, payments, amountPaid, balance, status,
+    billNo: b.billNo, isEstimate: false,
+    unallocatedPaid: view.unallocatedPaid,
+    transactions: bundle.payments,
+  };
 }
 
 /**
