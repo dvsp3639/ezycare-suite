@@ -612,23 +612,75 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                       Estimated totals — the IPD billing ledger could not be read. Open IPD Billing to confirm.
                     </p>
                   )}
-                  {financials.lines.map((l) => (
-                    <div key={l.label} className="flex justify-between border-b border-border/60 py-1">
-                      <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
-                      <span className="font-medium">{money(l.amount)}</span>
-                    </div>
-                  ))}
+
+                  {/* Category-wise Total / Paid / Due — straight from the ledger */}
+                  <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 text-xs font-medium text-muted-foreground border-b border-border pb-1">
+                    <span>Charge Category</span>
+                    <span className="text-right w-20">Total</span>
+                    <span className="text-right w-20">Paid</span>
+                    <span className="text-right w-20">Due</span>
+                  </div>
+                  {financials.lines.map((l) => {
+                    const due = l.due ?? Math.max(l.amount - l.paid, 0);
+                    return (
+                      <div key={l.label} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-border/60 py-1">
+                        <span className="text-muted-foreground">{l.label}{l.note ? ` (${l.note})` : ""}</span>
+                        <span className="text-right w-20 font-medium">{money(l.amount)}</span>
+                        <span className="text-right w-20 font-medium text-success">{money(l.paid)}</span>
+                        <span className={`text-right w-20 font-medium ${due > 0 ? "text-destructive" : ""}`}>{money(due)}</span>
+                      </div>
+                    );
+                  })}
+
                   <div className="flex justify-between pt-1"><span>Gross Total</span><span className="font-medium">{money(financials.gross)}</span></div>
                   <div className="flex justify-between"><span>Discount</span><span className="font-medium">{money(financials.discount)}</span></div>
                   <div className="flex justify-between border-t border-foreground/30 pt-1 text-base font-bold"><span>Net Payable</span><span>{money(financials.netPayable)}</span></div>
-                  <div className="flex justify-between"><span>Advance Adjusted</span><span className="font-medium">{money(financials.advance)}</span></div>
-                  <div className="flex justify-between"><span>Total Paid</span><span className="font-medium text-success">{money(financials.payments)}</span></div>
+                  <div className="flex justify-between"><span>Advance (unallocated)</span><span className="font-medium">{money(financials.advance + (financials.unallocatedPaid || 0))}</span></div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaidOpen((v) => !v)}
+                    className="w-full flex justify-between items-center hover:bg-muted/50 rounded px-1 -mx-1 py-0.5"
+                  >
+                    <span className="flex items-center gap-1">
+                      {paidOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                      Total Paid
+                    </span>
+                    <span className="font-medium text-success">{money(financials.amountPaid)}</span>
+                  </button>
+                  {paidOpen && (
+                    <div className="rounded-md bg-muted/40 p-2 space-y-1 text-xs">
+                      <p className="font-semibold text-[11px] tracking-wide text-muted-foreground">PAYMENT BREAKDOWN</p>
+                      {financials.lines.filter((l) => l.paid > 0).map((l) => (
+                        <div key={l.label} className="flex justify-between">
+                          <span className="text-muted-foreground">{l.label}</span>
+                          <span className="font-medium">{money(l.paid)}</span>
+                        </div>
+                      ))}
+                      {(financials.advance + (financials.unallocatedPaid || 0)) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Advance / on account (not allocated)</span>
+                          <span className="font-medium">{money(financials.advance + (financials.unallocatedPaid || 0))}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between border-t border-border pt-1 font-semibold">
+                        <span>Total Paid</span><span>{money(financials.amountPaid)}</span>
+                      </div>
+                      {!!financials.transactions?.length && (
+                        <Button type="button" size="sm" variant="ghost" className="h-7 px-2 mt-1" onClick={() => setTxnOpen(true)}>
+                          <Receipt className="h-3.5 w-3.5 mr-1" /> View Payment Transactions
+                        </Button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex justify-between">
                     <span>Balance Due</span>
                     <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground pt-1">
                     Read-only view of the IPD Billing ledger for this admission. Charges, discounts, advances and payments are managed in IPD Billing.
+                    Payments collected at another counter keep their original source and reference; unallocated money stays an advance.
                   </p>
                 </div>
               )}
