@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
+import { PatientSearchSelect, type SelectablePatient } from "@/components/common/PatientSearchSelect";
 import {
   BedDouble, Search, Plus, User, Phone, Stethoscope, FileText, ArrowLeftRight,
   IndianRupee, Clock, CheckCircle, AlertTriangle, Edit, Trash2, Eye, Activity,
@@ -195,6 +196,8 @@ const IPD = () => {
   const [discharging, setDischarging] = useState(false);
 
   const [allocateForm, setAllocateForm] = useState({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
+  const [allocatePatient, setAllocatePatient] = useState<SelectablePatient | null>(null);
+  const [admitPatient, setAdmitPatient] = useState<SelectablePatient | null>(null);
 
   // ──── Computed ────
   const filteredAdmissions = useMemo(() => admissions.filter((a) => {
@@ -399,6 +402,7 @@ const IPD = () => {
     if (bed.status === "Available") {
       setSelectedBed(bed);
       setAllocateForm({ patientId: "", admittingDoctor: "", department: "", diagnosis: "", referredBy: "", insuranceInfo: "" });
+      setAllocatePatient(null);
       setShowBedAllocateDialog(true);
     } else if (bed.status === "Occupied" && bed.admissionId) {
       const adm = admissions.find((a) => a.id === bed.admissionId);
@@ -413,7 +417,7 @@ const IPD = () => {
     if (!selectedBed || !allocateForm.patientId || !allocateForm.admittingDoctor) {
       toast.error("Patient and doctor are required"); return;
     }
-    const patient = dbPatients.find((p: any) => p.id === allocateForm.patientId);
+    const patient: any = allocatePatient || dbPatients.find((p: any) => p.id === allocateForm.patientId);
     const ward = wards.find((w) => w.id === selectedBed.wardId);
     if (!patient || !ward) return;
 
@@ -454,7 +458,7 @@ const IPD = () => {
     }
     if (!availableBed) { toast.error("No beds available. Please free up a bed first."); return; }
 
-    const patient = dbPatients.find((p: any) => p.id === admitForm.patientId);
+    const patient: any = admitPatient || dbPatients.find((p: any) => p.id === admitForm.patientId);
     const ward = wards.find((w) => w.id === availableBed.wardId);
     if (!patient || !ward) return;
 
@@ -488,7 +492,7 @@ const IPD = () => {
       return;
     }
     setShowAdmitDialog(false);
-    setAdmitForm({});
+    setAdmitForm({}); setAdmitPatient(null);
     setAdmitBedId("");
     setAdmitWardId("");
     setAdmitAutoAssign(false);
@@ -799,7 +803,7 @@ const IPD = () => {
           </h1>
           <p className="text-sm text-muted-foreground">Admissions, bed management, daily entries & discharge</p>
         </div>
-        <Button size="sm" onClick={() => { setShowAdmitDialog(true); setAdmitForm({}); }}>
+        <Button size="sm" onClick={() => { setShowAdmitDialog(true); setAdmitForm({}); setAdmitPatient(null); }}>
           <Plus className="h-4 w-4 mr-1" /> Quick Admit
         </Button>
       </div>
@@ -1302,12 +1306,10 @@ const IPD = () => {
                   <p className="text-xs text-muted-foreground">{wards.find(w => w.id === selectedBed.wardId)?.type} • ₹{wards.find(w => w.id === selectedBed.wardId)?.chargePerDay}/day</p>
                 </div>
               </div>
-              <div><Label>Patient *</Label>
-                <Select value={allocateForm.patientId} onValueChange={(v) => setAllocateForm({ ...allocateForm, patientId: v })}>
-                  <SelectTrigger><SelectValue placeholder="Select registered patient" /></SelectTrigger>
-                  <SelectContent>{dbPatients.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.registrationNumber})</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
+              <PatientSearchSelect
+                value={allocatePatient}
+                onSelect={(p) => { setAllocatePatient(p); setAllocateForm({ ...allocateForm, patientId: p?.id || "" }); }}
+              />
               <div><Label>Admitting Doctor *</Label>
                 <Select value={allocateForm.admittingDoctor} onValueChange={(v) => setAllocateForm({ ...allocateForm, admittingDoctor: v })}>
                   <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
@@ -1330,12 +1332,10 @@ const IPD = () => {
           <DialogHeader><DialogTitle>Quick Admit Patient</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground -mt-2 mb-2">Beds come live from Bed Management. Only available beds can be selected.</p>
           <div className="space-y-3">
-            <div><Label>Patient *</Label>
-              <Select value={admitForm.patientId || ""} onValueChange={(v) => setAdmitForm({ ...admitForm, patientId: v })}>
-                <SelectTrigger><SelectValue placeholder="Select patient" /></SelectTrigger>
-                <SelectContent>{dbPatients.map((p: any) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.registrationNumber})</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
+            <PatientSearchSelect
+              value={admitPatient}
+              onSelect={(p) => { setAdmitPatient(p); setAdmitForm({ ...admitForm, patientId: p?.id || "" }); }}
+            />
             <div><Label>Admitting Doctor *</Label>
               <Select value={admitForm.admittingDoctor || ""} onValueChange={(v) => setAdmitForm({ ...admitForm, admittingDoctor: v })}>
                 <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
