@@ -492,7 +492,7 @@ const IPD = () => {
       return;
     }
     setShowAdmitDialog(false);
-    setAdmitForm({});
+    setAdmitForm({}); setAdmitPatient(null);
     setAdmitBedId("");
     setAdmitWardId("");
     setAdmitAutoAssign(false);
@@ -803,7 +803,7 @@ const IPD = () => {
           </h1>
           <p className="text-sm text-muted-foreground">Admissions, bed management, daily entries & discharge</p>
         </div>
-        <Button size="sm" onClick={() => { setShowAdmitDialog(true); setAdmitForm({}); }}>
+        <Button size="sm" onClick={() => { setShowAdmitDialog(true); setAdmitForm({}); setAdmitPatient(null); }}>
           <Plus className="h-4 w-4 mr-1" /> Quick Admit
         </Button>
       </div>
