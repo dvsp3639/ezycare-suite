@@ -206,6 +206,11 @@ export interface SettlementSnapshot {
   reference_no: string;
   notes?: string;
   paid_at?: string;
+  /** Charge category the money settles. Omit only for true on-account advances. */
+  category?: BillCategory | string;
+  source_module?: string;
+  source_ref_table?: string;
+  source_ref_id?: string;
 }
 
 export interface AdmissionBillRef {
