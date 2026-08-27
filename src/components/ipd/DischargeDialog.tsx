@@ -745,6 +745,50 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Payment transaction history — read-only ledger view */}
+      <Dialog open={txnOpen} onOpenChange={setTxnOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" /> Payment Transactions</DialogTitle>
+            <DialogDescription>Every receipt recorded against this admission, with its original source.</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full text-xs">
+              <thead className="text-muted-foreground border-b border-border">
+                <tr className="text-left">
+                  <th className="py-1.5 pr-2">Date / time</th>
+                  <th className="py-1.5 pr-2">Source</th>
+                  <th className="py-1.5 pr-2">Allocated to</th>
+                  <th className="py-1.5 pr-2">Mode</th>
+                  <th className="py-1.5 pr-2">Reference</th>
+                  <th className="py-1.5 pr-2">Staff</th>
+                  <th className="py-1.5 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(financials?.transactions || []).map((t) => (
+                  <tr key={t.id} className="border-b border-border/60">
+                    <td className="py-1.5 pr-2 whitespace-nowrap">{istDisplayDate(t.paidAt)} {new Date(t.paidAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="py-1.5 pr-2">{t.sourceModule || "IPD Billing"}</td>
+                    <td className="py-1.5 pr-2">{t.allocationCategory || (t.kind === "advance" ? "Advance (unallocated)" : "On account")}</td>
+                    <td className="py-1.5 pr-2">{t.paymentMode}</td>
+                    <td className="py-1.5 pr-2 font-mono text-[11px]">{t.referenceNo || "—"}</td>
+                    <td className="py-1.5 pr-2">{t.receivedByName || "—"}</td>
+                    <td className="py-1.5 text-right font-medium">{money(t.amount)}</td>
+                  </tr>
+                ))}
+                {!financials?.transactions?.length && (
+                  <tr><td colSpan={7} className="py-3 text-center text-muted-foreground">No payments recorded yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTxnOpen(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
