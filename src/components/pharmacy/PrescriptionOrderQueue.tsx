@@ -308,13 +308,13 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreview(null)}>Close</Button>
-            <Button
-              disabled={!preview || preview.items.every((i) => i.status === "Cancelled")}
-              onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}
-            >
-              <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
-            </Button>
+            {previewDispensable && (
+              <Button onClick={() => { if (preview) { onDispense(preview); setPreview(null); } }}>
+                <PackageCheck className="h-3.5 w-3.5 mr-1" /> Dispense
+              </Button>
+            )}
           </DialogFooter>
+
         </DialogContent>
       </Dialog>
 
