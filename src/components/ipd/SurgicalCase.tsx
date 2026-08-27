@@ -50,8 +50,9 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
   }), [admission.department, admission.diagnosis, admission.admittingDoctor]);
   const [form, setForm] = useState(blank);
   const [saving, setSaving] = useState(false);
+  const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
 
-  useEffect(() => { if (open) setForm(blank); }, [open, blank]);
+  useEffect(() => { if (open) { setForm(blank); setConflicts([]); } }, [open, blank]);
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -61,12 +62,34 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
     return doc?.specialization || form.department || null;
   }, [doctors, form.primarySurgeon, form.department]);
 
+  const plannedAtIso = useMemo(
+    () => (form.plannedDate ? new Date(`${form.plannedDate}T${form.plannedTime || "00:00"}:00+05:30`).toISOString() : null),
+    [form.plannedDate, form.plannedTime],
+  );
+
+  /** Clinician-level conflict check; extendable to OT/resource availability later. */
+  useEffect(() => {
+    if (!open || !plannedAtIso) { setConflicts([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const found = await findScheduleConflicts(plannedAtIso, {
+        primarySurgeon: form.primarySurgeon,
+        assistantSurgeon: form.assistantSurgeon,
+        anaesthetist: form.anaesthetist,
+      });
+      if (!cancelled) setConflicts(found);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [open, plannedAtIso, form.primarySurgeon, form.assistantSurgeon, form.anaesthetist]);
 
   const save = async () => {
     if (!form.procedureName.trim()) return toast.error("Procedure / surgery name is required");
     if (!form.primarySurgeon.trim()) return toast.error("Primary surgeon is required");
+    if (!form.plannedDate) return toast.error("Planned date is required");
+    if (form.plannedDate < istDateStr()) return toast.error("Planned date cannot be in the past");
     if (!form.preOpDiagnosis.trim()) return toast.error("Pre-operative diagnosis is required");
     setSaving(true);
+
     try {
       const plannedAt = form.plannedDate ? new Date(`${form.plannedDate}T${form.plannedTime || "00:00"}:00+05:30`).toISOString() : null;
       await surgicalService.create({
