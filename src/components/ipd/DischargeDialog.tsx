@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RxMedicineInput } from "@/components/clinic/RxMedicineInput";
-import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle } from "lucide-react";
+import { Plus, Trash2, Pill, AlertTriangle, Pencil, Check, X, RefreshCw, IndianRupee, CheckCircle2, Circle, ChevronDown, ChevronRight, Receipt } from "lucide-react";
 import { istDateStr, istDisplayDate } from "@/lib/datetime";
 import { toast } from "sonner";
 import type { Medicine } from "@/modules/pharmacy/types";
@@ -176,6 +176,8 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const [reviewed, setReviewed] = useState(false);
   const [summaryConfirmed, setSummaryConfirmed] = useState(false);
   const [autoDrafted, setAutoDrafted] = useState(false);
+  const [paidOpen, setPaidOpen] = useState(false);
+  const [txnOpen, setTxnOpen] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -193,6 +195,8 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
       setReviewed(false);
       setSummaryConfirmed(false);
       setConfirm(false);
+      setPaidOpen(false);
+      setTxnOpen(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
