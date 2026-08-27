@@ -139,13 +139,30 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
           />
 
           <div>
-            <Label>Planned Date</Label>
-            <DateInput value={form.plannedDate} onChange={(v) => set("plannedDate", v)} />
+            <Label>Planned Date *</Label>
+            <PlannedDatePicker value={form.plannedDate} onChange={(v) => set("plannedDate", v)} />
           </div>
           <div>
             <Label>Planned Time</Label>
             <Input type="time" value={form.plannedTime} onChange={(e) => set("plannedTime", e.target.value)} />
           </div>
+          {conflicts.length > 0 && (
+            <div className="md:col-span-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+              <p className="font-semibold flex items-center gap-2 text-warning">
+                <AlertTriangle className="h-4 w-4" /> Schedule conflict
+              </p>
+              <ul className="mt-1 space-y-1 text-foreground/90">
+                {conflicts.map((c) => (
+                  <li key={`${c.caseId}-${c.clinician}`}>
+                    {c.clinician} already has {c.procedureName} scheduled around this time on{" "}
+                    {formatPlannedDate(istDateStr(c.plannedAt))} at {istTimeStr(c.plannedAt)}.
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground mt-1">You can change the date/time, or continue if this is intended.</p>
+            </div>
+          )}
+
           <div>
             <Label>Surgical Site</Label>
             <Input value={form.surgicalSite} onChange={(e) => set("surgicalSite", e.target.value)} placeholder="e.g. Right lower abdomen" />
