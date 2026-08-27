@@ -467,12 +467,19 @@ const Pharmacy = () => {
               toast.info("Partially dispensed — remaining quantity stays pending for this admission");
             }
           } else {
-            await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+            const res = await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
+            if (res?.changed === false) toast.info(`Order was already ${res.status.toLowerCase()}`);
           }
           setActiveRxOrder(null);
+        } catch (e: any) {
+          console.warn("prescription order completion failed", e);
+          toast.error(e?.message || "Sale saved, but the order status could not be updated — please refresh");
+        } finally {
+          // Always re-read the queue from the database so pending counts stay truthful.
           setRxQueueToken((t) => t + 1);
-        } catch (e) { console.warn("prescription order completion failed", e); }
+        }
       }
+
       setOrderCompleted(true);
       toast.success(
         isReturn
