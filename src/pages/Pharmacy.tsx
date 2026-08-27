@@ -237,8 +237,15 @@ const Pharmacy = () => {
 
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
   const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+    // Hard guard — a finished or cancelled order can never be dispensed a second time.
+    if (["Dispensed", "Completed", "Cancelled"].includes(order.status)) {
+      toast.error(`This order is already ${order.status.toLowerCase()} and cannot be dispensed again`);
+      setRxQueueToken((t) => t + 1);
+      return;
+    }
     // Pharmacy acknowledgement — locks ward-side cancellation for IPD orders.
     prescriptionOrderService.accept(order.id).then(() => setRxQueueToken((t) => t + 1)).catch(() => {});
+
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
     // Prescription order details take precedence so age / gender / doctor are never blank.
     setSelectedPatient({
