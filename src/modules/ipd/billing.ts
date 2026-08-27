@@ -93,6 +93,12 @@ export interface IpdBillPayment {
   notes: string | null;
   paidAt: string;
   receivedByName: string | null;
+  /** Charge category this money settles. Null = unallocated (advance / on-account). */
+  allocationCategory: string | null;
+  /** Counter where the money was originally collected (Pharmacy, Diagnostics, OPD…). */
+  sourceModule: string | null;
+  sourceRefTable: string | null;
+  sourceRefId: string | null;
 }
 
 export interface IpdBillAuditRow {
