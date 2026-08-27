@@ -8,18 +8,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DateInput } from "@/components/ui/date-input";
-import { Scissors, ShieldCheck, ClipboardCheck, FileText, History, Ban, Eye, Plus } from "lucide-react";
+import { Scissors, ShieldCheck, ClipboardCheck, FileText, History, Ban, Eye, Plus, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { istDateStr, istDisplayDateTime, istTimeStr } from "@/lib/datetime";
 import {
   surgicalService, CHECKLIST_ITEMS, SIGN_IN_ITEMS, TIME_OUT_ITEMS, SIGN_OUT_ITEMS,
   ANAESTHESIA_TYPES, CONSENT_STATUSES, POST_OP_LOCATIONS, checklistBlockers, allChecked,
-  statusColor, type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
+  statusColor, findScheduleConflicts, type ScheduleConflict,
+  type SurgicalCase, type SurgicalAuditRow, type SurgicalChecklistState,
 } from "@/modules/ipd/surgical";
 import { AnaesthetistSelect } from "@/components/ipd/AnaesthetistSelect";
+import { PlannedDatePicker, formatPlannedDate } from "@/components/ipd/PlannedDatePicker";
 import { PreOpDiagnosisField, PromptTextarea } from "@/components/ipd/SurgicalSuggest";
+
 
 
 
@@ -47,8 +49,9 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
   }), [admission.department, admission.diagnosis, admission.admittingDoctor]);
   const [form, setForm] = useState(blank);
   const [saving, setSaving] = useState(false);
+  const [conflicts, setConflicts] = useState<ScheduleConflict[]>([]);
 
-  useEffect(() => { if (open) setForm(blank); }, [open, blank]);
+  useEffect(() => { if (open) { setForm(blank); setConflicts([]); } }, [open, blank]);
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -58,14 +61,36 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
     return doc?.specialization || form.department || null;
   }, [doctors, form.primarySurgeon, form.department]);
 
+  const plannedAtIso = useMemo(
+    () => (form.plannedDate ? new Date(`${form.plannedDate}T${form.plannedTime || "00:00"}:00+05:30`).toISOString() : null),
+    [form.plannedDate, form.plannedTime],
+  );
+
+  /** Clinician-level conflict check; extendable to OT/resource availability later. */
+  useEffect(() => {
+    if (!open || !plannedAtIso) { setConflicts([]); return; }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      const found = await findScheduleConflicts(plannedAtIso, {
+        primarySurgeon: form.primarySurgeon,
+        assistantSurgeon: form.assistantSurgeon,
+        anaesthetist: form.anaesthetist,
+      });
+      if (!cancelled) setConflicts(found);
+    }, 350);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [open, plannedAtIso, form.primarySurgeon, form.assistantSurgeon, form.anaesthetist]);
 
   const save = async () => {
     if (!form.procedureName.trim()) return toast.error("Procedure / surgery name is required");
     if (!form.primarySurgeon.trim()) return toast.error("Primary surgeon is required");
+    if (!form.plannedDate) return toast.error("Planned date is required");
+    if (form.plannedDate < istDateStr()) return toast.error("Planned date cannot be in the past");
     if (!form.preOpDiagnosis.trim()) return toast.error("Pre-operative diagnosis is required");
     setSaving(true);
+
     try {
-      const plannedAt = form.plannedDate ? new Date(`${form.plannedDate}T${form.plannedTime || "00:00"}:00+05:30`).toISOString() : null;
+      const plannedAt = plannedAtIso;
       await surgicalService.create({
         admission_id: admission.id,
         patient_id: admission.patientId || null,
@@ -139,13 +164,30 @@ export function SurgicalCaseDialog({ open, onOpenChange, admission, doctors, act
           />
 
           <div>
-            <Label>Planned Date</Label>
-            <DateInput value={form.plannedDate} onChange={(v) => set("plannedDate", v)} />
+            <Label>Planned Date *</Label>
+            <PlannedDatePicker value={form.plannedDate} onChange={(v) => set("plannedDate", v)} />
           </div>
           <div>
             <Label>Planned Time</Label>
             <Input type="time" value={form.plannedTime} onChange={(e) => set("plannedTime", e.target.value)} />
           </div>
+          {conflicts.length > 0 && (
+            <div className="md:col-span-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+              <p className="font-semibold flex items-center gap-2 text-warning">
+                <AlertTriangle className="h-4 w-4" /> Schedule conflict
+              </p>
+              <ul className="mt-1 space-y-1 text-foreground/90">
+                {conflicts.map((c) => (
+                  <li key={`${c.caseId}-${c.clinician}`}>
+                    {c.clinician} already has {c.procedureName} scheduled around this time on{" "}
+                    {formatPlannedDate(istDateStr(c.plannedAt))} at {istTimeStr(c.plannedAt)}.
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted-foreground mt-1">You can change the date/time, or continue if this is intended.</p>
+            </div>
+          )}
+
           <div>
             <Label>Surgical Site</Label>
             <Input value={form.surgicalSite} onChange={(e) => set("surgicalSite", e.target.value)} placeholder="e.g. Right lower abdomen" />

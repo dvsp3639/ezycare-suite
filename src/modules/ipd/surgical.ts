@@ -253,3 +253,68 @@ export const statusColor: Record<string, string> = {
   "Post-Op": "bg-success/10 text-success border-success/30",
   Cancelled: "bg-destructive/10 text-destructive border-destructive/30",
 };
+
+/* ───────────────────── Scheduling conflict detection ─────────────────────
+ * Basic clinician-level conflict check. Kept intentionally small so OT /
+ * resource availability can be layered on later without changing callers.
+ */
+
+export const CONFLICT_WINDOW_MIN = 90;
+
+export interface ScheduleConflict {
+  clinician: string;
+  role: "Primary Surgeon" | "Assistant Surgeon" | "Anaesthetist";
+  caseId: string;
+  procedureName: string;
+  patientName: string | null;
+  plannedAt: string;
+}
+
+/** Cases for the given clinicians within ±CONFLICT_WINDOW_MIN of `plannedAtIso`. */
+export async function findScheduleConflicts(
+  plannedAtIso: string,
+  people: { primarySurgeon?: string; assistantSurgeon?: string; anaesthetist?: string },
+  excludeCaseId?: string,
+): Promise<ScheduleConflict[]> {
+  const target = new Date(plannedAtIso);
+  if (isNaN(target.getTime())) return [];
+  const roles: [string, ScheduleConflict["role"]][] = [];
+  if (people.primarySurgeon?.trim()) roles.push([people.primarySurgeon.trim(), "Primary Surgeon"]);
+  if (people.assistantSurgeon?.trim()) roles.push([people.assistantSurgeon.trim(), "Assistant Surgeon"]);
+  if (people.anaesthetist?.trim()) roles.push([people.anaesthetist.trim(), "Anaesthetist"]);
+  if (!roles.length) return [];
+
+  const from = new Date(target.getTime() - CONFLICT_WINDOW_MIN * 60000).toISOString();
+  const to = new Date(target.getTime() + CONFLICT_WINDOW_MIN * 60000).toISOString();
+
+  let q = supabase
+    .from("surgical_cases")
+    .select("id, procedure_name, patient_name, planned_at, primary_surgeon, assistant_surgeon, anaesthetist, status")
+    .gte("planned_at", from)
+    .lte("planned_at", to)
+    .neq("status", "Cancelled");
+  if (excludeCaseId) q = q.neq("id", excludeCaseId);
+
+  const { data, error } = await q;
+  if (error) return [];
+
+  const out: ScheduleConflict[] = [];
+  for (const row of (data || []) as any[]) {
+    for (const [name, role] of roles) {
+      const match =
+        (role === "Primary Surgeon" && [row.primary_surgeon, row.assistant_surgeon, row.anaesthetist].some((n) => n && n === name)) ||
+        (role !== "Primary Surgeon" && [row.primary_surgeon, row.assistant_surgeon, row.anaesthetist].some((n) => n && n === name));
+      if (!match) continue;
+      out.push({
+        clinician: name,
+        role,
+        caseId: row.id,
+        procedureName: row.procedure_name,
+        patientName: row.patient_name,
+        plannedAt: row.planned_at,
+      });
+      break;
+    }
+  }
+  return out;
+}
