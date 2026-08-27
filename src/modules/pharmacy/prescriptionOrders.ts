@@ -9,6 +9,27 @@ export type PrescriptionOrderStatus =
   | "Cancelled";
 export type PrescriptionOrderItemStatus = "Pending" | "Cancelled";
 
+/** Where the order came from — drives which pharmacy screen it belongs to. */
+export type PrescriptionOrderSource = "OPD" | "IPD" | "Day Care";
+
+/** Simplified lifecycle used by the pharmacy screens: Pending → Dispensing → Dispensed → Cancelled. */
+export type OrderLifecycle = "Pending" | "Dispensing" | "Dispensed" | "Cancelled";
+
+export const LIFECYCLE_STATUSES: Record<OrderLifecycle, PrescriptionOrderStatus[]> = {
+  Pending: ["Pending"],
+  Dispensing: ["Accepted", "Partially Dispensed"],
+  Dispensed: ["Dispensed", "Completed"],
+  Cancelled: ["Cancelled"],
+};
+
+export function lifecycleOf(status: PrescriptionOrderStatus): OrderLifecycle {
+  if (status === "Cancelled") return "Cancelled";
+  if (status === "Dispensed" || status === "Completed") return "Dispensed";
+  if (status === "Accepted" || status === "Partially Dispensed") return "Dispensing";
+  return "Pending";
+}
+
+
 export interface PrescriptionOrderItem {
   id: string;
   medicineId: string | null;
