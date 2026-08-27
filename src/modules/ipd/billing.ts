@@ -733,4 +733,84 @@ export const ipdBillingService = {
   async cancel(billId: string, reason: string) {
     return rpc("ipd_bill_cancel", { _bill_id: billId, _reason: reason });
   },
+
+  /** Server-side category Total / Paid / Due straight from the billing ledger. */
+  async categoryBreakdown(billId: string) {
+    return rpc("ipd_bill_category_breakdown", { _bill_id: billId });
+  },
 };
+
+/* ───────────────────────── Category-wise settlement view ─────────────────────────
+ * Derived STRICTLY from the ledger: charges come from `ipd_bill_items`, paid
+ * amounts come from payments that carry an explicit `allocationCategory`.
+ * Money without an allocation stays an advance / on-account amount — it is
+ * NEVER distributed proportionally across categories.
+ */
+
+export interface CategorySettlement {
+  category: string;
+  total: number;
+  paid: number;
+  due: number;
+}
+
+export interface BillSettlementView {
+  categories: CategorySettlement[];
+  /** Paid amounts that carry a category allocation. */
+  allocatedPaid: number;
+  /** Payments received without a category allocation (kept as advance/on-account). */
+  unallocatedPaid: number;
+  /** Advance receipts. */
+  advance: number;
+  totalPaid: number;
+}
+
+const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+export function buildSettlementView(bundle: IpdBillBundle): BillSettlementView {
+  const totals = new Map<string, CategorySettlement>();
+  const row = (c: string) => {
+    const existing = totals.get(c);
+    if (existing) return existing;
+    const fresh = { category: c, total: 0, paid: 0, due: 0 };
+    totals.set(c, fresh);
+    return fresh;
+  };
+
+  for (const it of bundle.items) {
+    if (it.cancelledAt) continue;
+    row(it.category).total += num(it.total);
+  }
+
+  let allocatedPaid = 0;
+  let unallocatedPaid = 0;
+  let advance = 0;
+  for (const p of bundle.payments) {
+    const amt = num(p.amount);
+    if (p.kind === "advance") advance += amt;
+    if (p.allocationCategory) {
+      row(p.allocationCategory).paid += amt;
+      allocatedPaid += amt;
+    } else if (p.kind !== "advance") {
+      unallocatedPaid += amt;
+    }
+  }
+
+  const categories = Array.from(totals.values())
+    .map((r) => ({
+      category: r.category,
+      total: round2(r.total),
+      paid: round2(r.paid),
+      due: round2(Math.max(r.total - r.paid, 0)),
+    }))
+    .filter((r) => r.total !== 0 || r.paid !== 0)
+    .sort((a, b) => a.category.localeCompare(b.category));
+
+  return {
+    categories,
+    allocatedPaid: round2(allocatedPaid),
+    unallocatedPaid: round2(unallocatedPaid),
+    advance: round2(advance),
+    totalPaid: round2(allocatedPaid + unallocatedPaid + advance),
+  };
+}
