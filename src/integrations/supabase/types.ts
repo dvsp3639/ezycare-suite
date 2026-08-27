@@ -6486,6 +6486,14 @@ export type Database = {
         }
         Returns: string
       }
+      prescription_order_counts: {
+        Args: { _sources?: string[] }
+        Returns: {
+          cnt: number
+          source: string
+          status: string
+        }[]
+      }
       recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
       recalc_purchase_bill_payable: {
         Args: { _bill_id: string }
