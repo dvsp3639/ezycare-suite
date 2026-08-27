@@ -180,6 +180,10 @@ const mapPayment = (r: any): IpdBillPayment => ({
   notes: r.notes,
   paidAt: r.paid_at,
   receivedByName: r.received_by_name,
+  allocationCategory: r.allocation_category ?? null,
+  sourceModule: r.source_module ?? null,
+  sourceRefTable: r.source_ref_table ?? null,
+  sourceRefId: r.source_ref_id ?? null,
 });
 
 /** Snapshot payload sent to `ipd_bill_sync_charges`. */
