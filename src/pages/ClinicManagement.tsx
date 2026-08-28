@@ -20,6 +20,7 @@ import {
   CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun, BedDouble,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { HeightFtInInput } from "@/components/common/HeightFtInInput";
 import { resolveLabReportUrl } from "@/lib/labReports";
 import LabReportViewerDialog, { type LabReportViewerOrder } from "@/components/diagnostics/LabReportViewerDialog";
 import { useClinicData } from "@/contexts/ClinicDataContext";
@@ -1374,8 +1375,8 @@ const ClinicManagement = () => {
                   <Input value={nurseVitals.weight} onChange={(e) => setVitalField(setNurseVitals, "weight", e.target.value)} placeholder="70" inputMode="decimal" pattern="[0-9.]*" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Height (cm)</Label>
-                  <Input value={nurseVitals.height} onChange={(e) => setVitalField(setNurseVitals, "height", e.target.value)} placeholder="170" inputMode="decimal" pattern="[0-9.]*" />
+                  <Label className="text-xs">Height</Label>
+                  <HeightFtInInput value={nurseVitals.height} onChange={(cm) => setVitalField(setNurseVitals, "height", cm)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">SpO2 (%)</Label>
@@ -1451,8 +1452,8 @@ const ClinicManagement = () => {
                       <Input value={consultVitals.weight} onChange={(e) => setVitalField(setConsultVitals, "weight", e.target.value)} placeholder="70" disabled={isReadOnly} inputMode="decimal" pattern="[0-9.]*" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Height (cm)</Label>
-                      <Input value={consultVitals.height} onChange={(e) => setVitalField(setConsultVitals, "height", e.target.value)} placeholder="170" disabled={isReadOnly} inputMode="decimal" pattern="[0-9.]*" />
+                      <Label className="text-xs">Height</Label>
+                      <HeightFtInInput value={consultVitals.height} onChange={(cm) => setVitalField(setConsultVitals, "height", cm)} disabled={isReadOnly} />
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs">SpO2 (%)</Label>

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { patientService } from "@/modules/patients/services";
+import { formatHeightFtIn } from "@/lib/utils";
 
 interface Props {
   registrationNumber: string;
@@ -174,7 +175,7 @@ function VisitDetail({ v }: { v: any }) {
             <Row label="Temperature" value={vit.temperature} />
             <Row label="SpO2" value={vit.spo2} />
             <Row label="Weight" value={vit.weight} />
-            <Row label="Height" value={vit.height} />
+            <Row label="Height" value={vit.height ? formatHeightFtIn(vit.height) : vit.height} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">No vitals recorded.</p>
