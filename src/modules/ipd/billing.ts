@@ -244,6 +244,28 @@ const dayList = (fromIso: string, toIso: string): string[] => {
 export const CHARGE_SOURCES = ["Ward", "Consultation", "Services", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
 
+/**
+ * Source record types each charge source re-reads. Used to reconcile the ledger:
+ * an imported charge whose source record is no longer returned by a refreshed
+ * source is retired (cancelled with a reason), never silently left behind.
+ * A partial refresh only ever touches its own record types.
+ */
+export const SOURCE_REF_TABLES: Record<ChargeSource, string[]> = {
+  Ward: ["beds"],
+  Consultation: ["appointments"],
+  Services: ["billing_master_daily", "doctor_visit_notes"],
+  Pharmacy: ["pharmacy_order_items", "pharmacy_orders"],
+  Diagnostics: ["lab_orders"],
+  Procedures: ["surgical_cases"],
+  Nursing: [],
+  "Other Services": ["medicine_entries", "diagnostic_entries", "surgical_entries"],
+  "Day Care": ["daycare_bills"],
+};
+
+/** Flattens the source list of a (possibly partial) refresh into record types. */
+export const refTablesFor = (only?: readonly ChargeSource[]): string[] =>
+  Array.from(new Set((only || CHARGE_SOURCES).flatMap((s) => SOURCE_REF_TABLES[s] || [])));
+
 export interface CollectResult {
   charges: ChargeSnapshot[];
   settlements: SettlementSnapshot[];
