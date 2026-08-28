@@ -537,34 +537,29 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {bill && !locked && (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => setShowCancel(true)}>
+                <Button variant="outline" disabled={busy || finalizing} onClick={() => setShowCancel(true)}>
                   <X className="h-3.5 w-3.5 mr-1" /> Cancel bill
                 </Button>
-                <Button
-                  disabled={busy || !items.length}
-                  onClick={async () => {
-                    // Always finalise on the latest charges, never on stale data.
-                    await collect();
-                    const fresh = (await refetch()).data?.bill;
-                    const due = fresh?.balanceDue ?? bill.balanceDue;
-                    if (Object.keys(sourceErrors).length) {
-                      toast.error("Some charge sources failed to load. Retry them before finalising.");
-                      return;
-                    }
-                    if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
-                    run(() => ipdBillingService.finalize(bill.id), "Final bill generated and locked");
-                  }}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 mr-1" /> Generate final bill
+                <Button disabled={busy || finalizing || !items.length} onClick={finalizeBill}>
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+                  {finalizing ? "Finalising…" : postDischargeDraft ? "Finalize & Generate Final Bill" : "Generate final bill"}
                 </Button>
               </>
+            )}
+            {bill && finalized && bill.status !== "CANCELLED" && (
+              <Button variant="outline" disabled={busy} onClick={() => setShowAdjust(true)}>
+                <Percent className="h-3.5 w-3.5 mr-1" /> Recorded adjustment
+              </Button>
             )}
             {bill && (
               <>
-                <Button variant="outline" onClick={handlePrint}><Printer className="h-3.5 w-3.5 mr-1" /> Print</Button>
+                <Button variant="outline" onClick={handlePrint}>
+                  <Printer className="h-3.5 w-3.5 mr-1" /> Print {finalized ? "final bill" : "draft"}
+                </Button>
                 <Button variant="outline" onClick={handlePdf}><Download className="h-3.5 w-3.5 mr-1" /> Download PDF</Button>
               </>
             )}
+
           </DialogFooter>
         </DialogContent>
       </Dialog>
