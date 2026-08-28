@@ -762,13 +762,23 @@ export const ipdBillingService = {
     });
   },
 
+  /** One receipt can carry several tenders (Cash + UPI + Card), each optionally
+   *  tagged with the charge category it settles. */
   async addPayment(
     billId: string,
     kind: "advance" | "payment",
-    splits: { mode: string; amount: number; reference_no?: string; notes?: string }[],
+    splits: { mode: string; amount: number; reference_no?: string; notes?: string; category?: string }[],
     allowExcess = false,
   ) {
     return rpc("ipd_bill_add_payment", { _bill_id: billId, _kind: kind, _splits: splits, _allow_excess: allowExcess });
+  },
+
+  /** Records a refund against the bill. Reason is mandatory and audited. */
+  async addRefund(billId: string, v: { amount: number; mode: string; reason: string; referenceNo?: string }) {
+    return rpc("ipd_bill_add_refund", {
+      _bill_id: billId, _amount: v.amount, _mode: v.mode,
+      _reason: v.reason, _reference_no: v.referenceNo || null,
+    });
   },
 
   async setTaxRate(billId: string, taxRate: number) {
