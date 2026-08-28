@@ -289,6 +289,50 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     if (ok) { setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
   };
 
+  const [finalizing, setFinalizing] = useState(false);
+
+  /**
+   * Generates the final bill. Idempotent by construction: the button is locked
+   * while running and the RPC returns the existing final bill instead of
+   * creating a second one.
+   */
+  const finalizeBill = async () => {
+    if (!bill || finalizing || busy) return;
+    setFinalizing(true);
+    try {
+      // Always finalise on the latest ledger — ward, pharmacy, diagnostics,
+      // procedures, services, discounts, advances and payments.
+      await collect();
+      const fresh = (await refetch()).data?.bill;
+      if (fresh?.finalizedAt) {
+        toast.info(`Final bill ${fresh.billNo} already exists — opening it.`);
+        return;
+      }
+      if (Object.keys(sourceErrors).length) {
+        toast.error("Some charge sources failed to load. Retry them before finalising.");
+        return;
+      }
+      const due = fresh?.balanceDue ?? bill.balanceDue;
+      if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
+      const res: any = await ipdBillingService.finalize(bill.id);
+      await qc.invalidateQueries({ queryKey: key });
+      await refetch();
+      toast.success(
+        res?.already_finalized
+          ? "This bill was already finalised — showing the existing final bill."
+          : postDischargeDraft
+            ? "Final bill generated after discharge and locked"
+            : "Final bill generated and locked",
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Could not generate the final bill");
+    } finally {
+      setFinalizing(false);
+    }
+  };
+
+
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
