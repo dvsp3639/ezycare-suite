@@ -32,10 +32,12 @@ const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { mini
 
 const statusStyles: Record<string, string> = {
   DRAFT: "bg-muted text-foreground border-border",
+  FINAL: "bg-primary/10 text-primary border-primary/30",
   "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
   PAID: "bg-success/10 text-success border-success/30",
   CANCELLED: "bg-destructive/10 text-destructive border-destructive/30",
 };
+
 
 export interface BillingAdmission {
   id: string;
@@ -89,6 +91,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [showAudit, setShowAudit] = useState(false);
+
+  const [showAdjust, setShowAdjust] = useState(false);
+  const [adjustForm, setAdjustForm] = useState({ category: "Other Charges", description: "", amount: "", reason: "" });
+
 
   const key = ["ipd", "bill", admission?.id];
   /**
