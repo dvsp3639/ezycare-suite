@@ -345,6 +345,16 @@ const IPD = () => {
     refetchOnMount: "always",
   });
 
+  // Billing status of the selected admission — drives the Bill button label.
+  const { data: billStatus } = useQuery({
+    queryKey: ["ipd", "bill-status", selectedAdmission?.id, showBillDialog],
+    queryFn: () => ipdBillingService.statusForAdmission(selectedAdmission!.id),
+    enabled: !!selectedAdmission?.id,
+    staleTime: 0,
+  });
+
+
+
 
   const dischargeFinancials: IpdFinancials | null = useMemo(() => {
     if (billFinancials) return billFinancials;
