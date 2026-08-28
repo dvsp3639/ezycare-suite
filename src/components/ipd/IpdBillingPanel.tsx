@@ -543,8 +543,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                   <Row label="Advance Adjusted" value={money(bill.advanceTotal)} />
                   <Row label="Total Paid" value={money(bill.paidTotal)} />
                   {bill.refundDue > 0
-                    ? <Row label="Refund Due" value={money(bill.refundDue)} strong tone="warning" />
+                    ? <Row label="Refund Due" value={money(bill.refundDue)} strong tone="warning"
+                        action={bill.status !== "CANCELLED" ? <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => setShowRefund(true)}>Refund</Button> : undefined} />
                     : <Row label="Balance Due" value={money(bill.balanceDue)} strong tone={bill.balanceDue > 0 ? "danger" : "success"} />}
+                  {bill.lastSyncedAt && (
+                    <p className="text-[11px] text-muted-foreground pt-1">
+                      Charges reconciled with all modules on {istDisplayDateTime(bill.lastSyncedAt)}
+                    </p>
+                  )}
                   {bill.discountReason && (
                     <p className="text-[11px] text-muted-foreground pt-1">
                       Discount reason: {bill.discountReason}{bill.discountByName ? ` • by ${bill.discountByName}` : ""}
