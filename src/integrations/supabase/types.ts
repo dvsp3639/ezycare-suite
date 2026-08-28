@@ -2679,6 +2679,7 @@ export type Database = {
           gross_total: number
           hospital_id: string
           id: string
+          last_synced_at: string | null
           net_total: number
           notes: string | null
           paid_total: number
@@ -2712,6 +2713,7 @@ export type Database = {
           gross_total?: number
           hospital_id: string
           id?: string
+          last_synced_at?: string | null
           net_total?: number
           notes?: string | null
           paid_total?: number
@@ -2745,6 +2747,7 @@ export type Database = {
           gross_total?: number
           hospital_id?: string
           id?: string
+          last_synced_at?: string | null
           net_total?: number
           notes?: string | null
           paid_total?: number
@@ -6413,6 +6416,16 @@ export type Database = {
         }
         Returns: Json
       }
+      ipd_bill_add_refund: {
+        Args: {
+          _amount: number
+          _bill_id: string
+          _mode: string
+          _reason: string
+          _reference_no?: string
+        }
+        Returns: Json
+      }
       ipd_bill_add_service_item: {
         Args: {
           _bill_id: string
@@ -6469,7 +6482,12 @@ export type Database = {
         Returns: Json
       }
       ipd_bill_sync_charges: {
-        Args: { _bill_id: string; _items: Json; _settlements: Json }
+        Args: {
+          _bill_id: string
+          _items: Json
+          _settlements: Json
+          _sources?: string[]
+        }
         Returns: Json
       }
       next_lab_id: {
