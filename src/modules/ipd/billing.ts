@@ -718,8 +718,21 @@ export const ipdBillingService = {
     };
   },
 
-  async syncCharges(billId: string, charges: ChargeSnapshot[], settlements: SettlementSnapshot[]) {
-    return rpc("ipd_bill_sync_charges", { _bill_id: billId, _items: charges, _settlements: settlements });
+  /**
+   * Reconciles collected snapshots into the ledger: new charges are added,
+   * amounts already collected at other counters are kept in step with their
+   * source transaction, and charges whose source was cancelled are retired.
+   * `only` scopes the reconciliation to the sources that were refreshed.
+   */
+  async syncCharges(
+    billId: string,
+    charges: ChargeSnapshot[],
+    settlements: SettlementSnapshot[],
+    only?: readonly ChargeSource[],
+  ) {
+    return rpc("ipd_bill_sync_charges", {
+      _bill_id: billId, _items: charges, _settlements: settlements, _sources: refTablesFor(only),
+    });
   },
 
   async addCustomCharge(billId: string, v: { category: string; description: string; quantity: number; unitPrice: number; note?: string }) {
