@@ -148,10 +148,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           for (const s of only || CHARGE_SOURCES) delete next[s];
           return { ...next, ...errors };
         });
-        if (charges.length || settlements.length) {
-          await ipdBillingService.syncCharges(data.bill.id, charges, settlements);
-          await refetch();
-        }
+        // Always reconcile — this also retires charges whose source transaction
+        // was cancelled and re-reads money already collected at other counters.
+        await ipdBillingService.syncCharges(data.bill.id, charges, settlements, only);
+        await refetch();
       } catch (e: any) {
         toast.error(e?.message || "Could not refresh charges");
       } finally {
