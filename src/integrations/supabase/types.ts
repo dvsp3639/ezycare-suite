@@ -6439,6 +6439,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      ipd_bill_post_final_adjustment: {
+        Args: {
+          _amount: number
+          _bill_id: string
+          _category: string
+          _description: string
+          _reason: string
+        }
+        Returns: Json
+      }
       ipd_bill_recalc: { Args: { _bill_id: string }; Returns: Json }
       ipd_bill_remove_item: {
         Args: { _item_id: string; _reason: string }
