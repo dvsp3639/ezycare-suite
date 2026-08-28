@@ -25,6 +25,7 @@ const bill = (over: Partial<IpdBill> = {}): IpdBill => ({
   refundDue: 0,
   finalizedAt: null,
   finalizedByName: null,
+  lastSyncedAt: null,
   cancelledAt: null,
   cancelReason: null,
   createdByName: null,

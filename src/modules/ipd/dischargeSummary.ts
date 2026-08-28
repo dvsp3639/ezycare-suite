@@ -360,10 +360,10 @@ export async function loadBillFinancials(
         },
         { wardChargePerDay: opts.wardChargePerDay },
       );
-      if (charges.length || settlements.length) {
-        await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
-        return financialsFromBill(await ipdBillingService.load(adm.id));
-      }
+      // Always reconcile: this also retires charges whose source transaction was
+      // cancelled and re-syncs money already collected at another counter.
+      await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
+      return financialsFromBill(await ipdBillingService.load(adm.id));
     }
     return financialsFromBill(bundle);
   } catch {

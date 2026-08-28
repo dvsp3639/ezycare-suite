@@ -56,6 +56,8 @@ export interface IpdBill {
   refundDue: number;
   finalizedAt: string | null;
   finalizedByName: string | null;
+  /** Last time every source module was re-read and reconciled into this ledger. */
+  lastSyncedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
   createdByName: string | null;
@@ -142,6 +144,7 @@ function mapBill(r: any): IpdBill {
     refundDue: num(r.refund_due),
     finalizedAt: r.finalized_at,
     finalizedByName: r.finalized_by_name,
+    lastSyncedAt: r.last_synced_at ?? null,
     cancelledAt: r.cancelled_at,
     cancelReason: r.cancel_reason,
     createdByName: r.created_by_name,
@@ -240,6 +243,28 @@ const dayList = (fromIso: string, toIso: string): string[] => {
 /** Charge sources that can be loaded (and retried) independently. */
 export const CHARGE_SOURCES = ["Ward", "Consultation", "Services", "Pharmacy", "Diagnostics", "Procedures", "Nursing", "Other Services", "Day Care"] as const;
 export type ChargeSource = (typeof CHARGE_SOURCES)[number];
+
+/**
+ * Source record types each charge source re-reads. Used to reconcile the ledger:
+ * an imported charge whose source record is no longer returned by a refreshed
+ * source is retired (cancelled with a reason), never silently left behind.
+ * A partial refresh only ever touches its own record types.
+ */
+export const SOURCE_REF_TABLES: Record<ChargeSource, string[]> = {
+  Ward: ["beds"],
+  Consultation: ["appointments"],
+  Services: ["billing_master_daily", "doctor_visit_notes"],
+  Pharmacy: ["pharmacy_order_items", "pharmacy_orders"],
+  Diagnostics: ["lab_orders"],
+  Procedures: ["surgical_cases"],
+  Nursing: [],
+  "Other Services": ["medicine_entries", "diagnostic_entries", "surgical_entries"],
+  "Day Care": ["daycare_bills"],
+};
+
+/** Flattens the source list of a (possibly partial) refresh into record types. */
+export const refTablesFor = (only?: readonly ChargeSource[]): string[] =>
+  Array.from(new Set((only || CHARGE_SOURCES).flatMap((s) => SOURCE_REF_TABLES[s] || [])));
 
 export interface CollectResult {
   charges: ChargeSnapshot[];
@@ -693,8 +718,21 @@ export const ipdBillingService = {
     };
   },
 
-  async syncCharges(billId: string, charges: ChargeSnapshot[], settlements: SettlementSnapshot[]) {
-    return rpc("ipd_bill_sync_charges", { _bill_id: billId, _items: charges, _settlements: settlements });
+  /**
+   * Reconciles collected snapshots into the ledger: new charges are added,
+   * amounts already collected at other counters are kept in step with their
+   * source transaction, and charges whose source was cancelled are retired.
+   * `only` scopes the reconciliation to the sources that were refreshed.
+   */
+  async syncCharges(
+    billId: string,
+    charges: ChargeSnapshot[],
+    settlements: SettlementSnapshot[],
+    only?: readonly ChargeSource[],
+  ) {
+    return rpc("ipd_bill_sync_charges", {
+      _bill_id: billId, _items: charges, _settlements: settlements, _sources: refTablesFor(only),
+    });
   },
 
   async addCustomCharge(billId: string, v: { category: string; description: string; quantity: number; unitPrice: number; note?: string }) {
@@ -724,13 +762,23 @@ export const ipdBillingService = {
     });
   },
 
+  /** One receipt can carry several tenders (Cash + UPI + Card), each optionally
+   *  tagged with the charge category it settles. */
   async addPayment(
     billId: string,
     kind: "advance" | "payment",
-    splits: { mode: string; amount: number; reference_no?: string; notes?: string }[],
+    splits: { mode: string; amount: number; reference_no?: string; notes?: string; category?: string }[],
     allowExcess = false,
   ) {
     return rpc("ipd_bill_add_payment", { _bill_id: billId, _kind: kind, _splits: splits, _allow_excess: allowExcess });
+  },
+
+  /** Records a refund against the bill. Reason is mandatory and audited. */
+  async addRefund(billId: string, v: { amount: number; mode: string; reason: string; referenceNo?: string }) {
+    return rpc("ipd_bill_add_refund", {
+      _bill_id: billId, _amount: v.amount, _mode: v.mode,
+      _reason: v.reason, _reference_no: v.referenceNo || null,
+    });
   },
 
   async setTaxRate(billId: string, taxRate: number) {

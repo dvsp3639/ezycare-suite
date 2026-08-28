@@ -95,6 +95,9 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjustForm, setAdjustForm] = useState({ category: "Other Charges", description: "", amount: "", reason: "" });
 
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundForm, setRefundForm] = useState({ amount: "", mode: "Cash", reference_no: "", reason: "" });
+
 
   const key = ["ipd", "bill", admission?.id];
   /**
@@ -148,10 +151,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           for (const s of only || CHARGE_SOURCES) delete next[s];
           return { ...next, ...errors };
         });
-        if (charges.length || settlements.length) {
-          await ipdBillingService.syncCharges(data.bill.id, charges, settlements);
-          await refetch();
-        }
+        // Always reconcile — this also retires charges whose source transaction
+        // was cancelled and re-reads money already collected at other counters.
+        await ipdBillingService.syncCharges(data.bill.id, charges, settlements, only);
+        await refetch();
       } catch (e: any) {
         toast.error(e?.message || "Could not refresh charges");
       } finally {
@@ -540,8 +543,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                   <Row label="Advance Adjusted" value={money(bill.advanceTotal)} />
                   <Row label="Total Paid" value={money(bill.paidTotal)} />
                   {bill.refundDue > 0
-                    ? <Row label="Refund Due" value={money(bill.refundDue)} strong tone="warning" />
+                    ? <Row label="Refund Due" value={money(bill.refundDue)} strong tone="warning"
+                        action={bill.status !== "CANCELLED" ? <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => setShowRefund(true)}>Refund</Button> : undefined} />
                     : <Row label="Balance Due" value={money(bill.balanceDue)} strong tone={bill.balanceDue > 0 ? "danger" : "success"} />}
+                  {bill.lastSyncedAt && (
+                    <p className="text-[11px] text-muted-foreground pt-1">
+                      Charges reconciled with all modules on {istDisplayDateTime(bill.lastSyncedAt)}
+                    </p>
+                  )}
                   {bill.discountReason && (
                     <p className="text-[11px] text-muted-foreground pt-1">
                       Discount reason: {bill.discountReason}{bill.discountByName ? ` • by ${bill.discountByName}` : ""}
@@ -786,6 +795,63 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowPayment(false)}>Cancel</Button>
             <Button disabled={busy || splitTotal <= 0} onClick={submitPayment}>Record</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* Refund — reason mandatory, written to the audit trail */}
+      <Dialog open={showRefund} onOpenChange={setShowRefund}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Record refund</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            {bill && (
+              <p className="text-sm">
+                Received on this bill: <span className="font-semibold">{money(bill.advanceTotal + bill.paidTotal)}</span>
+                {bill.refundDue > 0 && <> • Refund due: <span className="font-semibold">{money(bill.refundDue)}</span></>}
+              </p>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">Amount</Label>
+                <Input className="h-9" type="number" min="0" value={refundForm.amount}
+                  onChange={(e) => setRefundForm({ ...refundForm, amount: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs">Mode</Label>
+                <Select value={refundForm.mode} onValueChange={(v) => setRefundForm({ ...refundForm, mode: v })}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>{IPD_PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Reference no. (optional)</Label>
+              <Input className="h-9" value={refundForm.reference_no}
+                onChange={(e) => setRefundForm({ ...refundForm, reference_no: e.target.value })} />
+            </div>
+            <div>
+              <Label className="text-xs">Reason *</Label>
+              <Textarea rows={2} value={refundForm.reason}
+                onChange={(e) => setRefundForm({ ...refundForm, reason: e.target.value })}
+                placeholder="Why is this money being returned?" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRefund(false)}>Close</Button>
+            <Button
+              disabled={busy || !(Number(refundForm.amount) > 0) || !refundForm.reason.trim()}
+              onClick={async () => {
+                const ok = await run(
+                  () => ipdBillingService.addRefund(bill!.id, {
+                    amount: Number(refundForm.amount), mode: refundForm.mode,
+                    reason: refundForm.reason.trim(), referenceNo: refundForm.reference_no.trim() || undefined,
+                  }),
+                  "Refund recorded",
+                );
+                if (ok) { setShowRefund(false); setRefundForm({ amount: "", mode: "Cash", reference_no: "", reason: "" }); }
+              }}
+            >Record refund</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
