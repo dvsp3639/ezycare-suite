@@ -46,8 +46,13 @@ export interface IpdFinancials {
   status: "PAID" | "PARTIALLY PAID" | "DUE";
   /** Bill number from the IPD billing ledger, when the authoritative bill was read. */
   billNo?: string | null;
+  /** True once the bill has been finalised (final bill generated and locked). */
+  finalized?: boolean;
+  /** Finalisation timestamp, when available. */
+  finalizedAt?: string | null;
   /** True when totals are an estimate because the billing ledger could not be read. */
   isEstimate?: boolean;
+
   /** Money received without a category allocation — stays on account, never spread. */
   unallocatedPaid?: number;
   /** Full payment ledger for the transaction history view. */
@@ -323,6 +328,8 @@ export function financialsFromBill(bundle: IpdBillBundle): IpdFinancials {
   return {
     lines, gross, discount, netPayable, advance, payments, amountPaid, balance, status,
     billNo: b.billNo, isEstimate: false,
+    finalized: !!b.finalizedAt, finalizedAt: b.finalizedAt,
+
     unallocatedPaid: view.unallocatedPaid,
     transactions: bundle.payments,
   };
