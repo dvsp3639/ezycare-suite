@@ -619,7 +619,7 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                   {!financials.isEstimate && (
                     financials.finalized ? (
                       <p className="text-[11px] text-success font-medium">
-                        Final bill generated{financials.finalizedAt ? ` on ${istDisplayDateTime(financials.finalizedAt)}` : ""} — entries locked.
+                        Final bill generated{financials.finalizedAt ? ` on ${istDisplayDate(financials.finalizedAt)}` : ""} — entries locked.
                       </p>
                     ) : (
                       <p className="text-[11px] text-warning font-medium">
