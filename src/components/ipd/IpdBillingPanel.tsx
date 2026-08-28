@@ -305,7 +305,37 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <p className="text-sm text-muted-foreground">No admission selected.</p>
           ) : (
             <div className="space-y-4">
+              {/* 0. Post-discharge exception banner — billing stays open, never blocked */}
+              {postDischargeDraft && (
+                <div className="rounded-lg border-2 border-warning/40 bg-warning/10 p-3 space-y-1">
+                  <p className="text-sm font-bold tracking-wide text-warning flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4" /> PATIENT DISCHARGED
+                  </p>
+                  <p className="text-xs text-foreground">
+                    Discharge Date: <span className="font-semibold">{dischargedAt ? istDisplayDateTime(dischargedAt) : "—"}</span>
+                    {"  •  "}Bill Status: <span className="font-semibold">DRAFT</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Review charges, payments and discount, then finalise. The audit trail will record
+                    “Final bill generated after discharge.”
+                  </p>
+                </div>
+              )}
+
+              {finalized && (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    Final bill <span className="font-semibold">{bill?.billNo}</span> generated{" "}
+                    {istDisplayDateTime(bill!.finalizedAt!)}
+                    {bill?.finalizedByName ? ` by ${bill.finalizedByName}` : ""}. Entries are locked — use a
+                    recorded adjustment for any change.
+                  </span>
+                </div>
+              )}
+
               {/* 1. Patient header */}
+
               <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-2 md:grid-cols-4 gap-y-2 gap-x-4 text-sm">
                 <Field label="Patient" value={admission.patientName} strong />
                 <Field label="UHID" value={admission.registrationNumber} />
