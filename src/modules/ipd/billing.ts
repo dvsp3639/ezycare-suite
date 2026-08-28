@@ -726,9 +726,32 @@ export const ipdBillingService = {
     return rpc("ipd_bill_set_tax", { _bill_id: billId, _tax_rate: taxRate });
   },
 
+  /**
+   * Generates the final bill. Idempotent — a bill that is already finalised is
+   * simply returned (`already_finalized: true`), never duplicated.
+   */
   async finalize(billId: string) {
-    return rpc("ipd_bill_finalize", { _bill_id: billId });
+    return rpc("ipd_bill_finalize", { _bill_id: billId }) as Promise<any>;
   },
+
+  /**
+   * Controlled adjustment on an already finalised bill. Nothing is deleted or
+   * overwritten — a signed adjustment line (positive charge / negative credit)
+   * is appended with a mandatory reason and written to the audit trail.
+   */
+  async postFinalAdjustment(
+    billId: string,
+    v: { category?: string; description: string; amount: number; reason: string },
+  ) {
+    return rpc("ipd_bill_post_final_adjustment", {
+      _bill_id: billId,
+      _category: v.category || "Other Charges",
+      _description: v.description,
+      _amount: v.amount,
+      _reason: v.reason,
+    });
+  },
+
 
   async cancel(billId: string, reason: string) {
     return rpc("ipd_bill_cancel", { _bill_id: billId, _reason: reason });
