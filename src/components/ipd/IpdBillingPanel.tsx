@@ -808,7 +808,52 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Controlled post-finalisation adjustment — appends, never overwrites */}
+      <Dialog open={showAdjust} onOpenChange={setShowAdjust}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Recorded adjustment on final bill</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground">
+              The finalised bill {bill?.billNo} is never edited. A signed adjustment line is appended with your
+              reason, name and time, and is visible in the audit trail. Use a negative amount for a credit.
+            </p>
+            <div>
+              <Label className="text-xs">Category</Label>
+              <Select value={adjustForm.category} onValueChange={(v) => setAdjustForm({ ...adjustForm, category: v })}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>{BILL_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs">Description</Label>
+              <Input className="h-9" value={adjustForm.description} placeholder="Missed oxygen charge / billing correction"
+                onChange={(e) => setAdjustForm({ ...adjustForm, description: e.target.value })} /></div>
+            <div><Label className="text-xs">Amount (₹) — negative for a credit</Label>
+              <Input className="h-9" type="number" value={adjustForm.amount}
+                onChange={(e) => setAdjustForm({ ...adjustForm, amount: e.target.value })} /></div>
+            <div><Label className="text-xs">Reason (mandatory)</Label>
+              <Textarea rows={2} value={adjustForm.reason}
+                onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })} /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAdjust(false)}>Cancel</Button>
+            <Button
+              disabled={busy || !adjustForm.reason.trim() || !adjustForm.description.trim() || !Number(adjustForm.amount)}
+              onClick={async () => {
+                const ok = await run(() => ipdBillingService.postFinalAdjustment(bill!.id, {
+                  category: adjustForm.category,
+                  description: adjustForm.description.trim(),
+                  amount: Number(adjustForm.amount),
+                  reason: adjustForm.reason.trim(),
+                }), "Adjustment recorded on the final bill");
+                if (ok) { setShowAdjust(false); setAdjustForm({ category: "Other Charges", description: "", amount: "", reason: "" }); }
+              }}
+            >Record adjustment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
+
   );
 }
 
