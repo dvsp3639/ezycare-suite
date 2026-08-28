@@ -175,8 +175,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const items = useMemo(() => (data?.items || []).filter((i) => !i.cancelledAt), [data]);
   const payments = data?.payments || [];
   const settledAtSource = payments.filter((p) => p.paymentMode?.startsWith("Collected at"));
-  const locked = !!bill?.finalizedAt || bill?.status === "CANCELLED";
+  const finalized = !!bill?.finalizedAt;
+  const locked = finalized || bill?.status === "CANCELLED";
+  const dischargedAt = admission?.dischargeDate || null;
+  const isDischarged = !!dischargedAt || admission?.status === "Discharged";
+  /** Discharged patient whose bill was never finalised — controlled exception path. */
+  const postDischargeDraft = isDischarged && !!bill && !finalized && bill.status !== "CANCELLED";
   const failedSources = Object.entries(sourceErrors) as [ChargeSource, string][];
+
 
 
   const grouped = useMemo(() => {
