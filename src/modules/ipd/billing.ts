@@ -56,6 +56,8 @@ export interface IpdBill {
   refundDue: number;
   finalizedAt: string | null;
   finalizedByName: string | null;
+  /** Last time every source module was re-read and reconciled into this ledger. */
+  lastSyncedAt: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
   createdByName: string | null;
@@ -142,6 +144,7 @@ function mapBill(r: any): IpdBill {
     refundDue: num(r.refund_due),
     finalizedAt: r.finalized_at,
     finalizedByName: r.finalized_by_name,
+    lastSyncedAt: r.last_synced_at ?? null,
     cancelledAt: r.cancelled_at,
     cancelReason: r.cancel_reason,
     createdByName: r.created_by_name,
