@@ -616,6 +616,18 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                       Estimated totals — the IPD billing ledger could not be read. Open IPD Billing to confirm.
                     </p>
                   )}
+                  {!financials.isEstimate && (
+                    financials.finalized ? (
+                      <p className="text-[11px] text-success font-medium">
+                        Final bill generated{financials.finalizedAt ? ` on ${istDisplayDate(financials.finalizedAt)}` : ""} — entries locked.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-warning font-medium">
+                        Final bill pending — discharge can proceed; generate the final bill in IPD Billing.
+                      </p>
+                    )
+                  )}
+
 
                   {/* Category-wise Total / Paid / Due — straight from the ledger */}
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 text-xs font-medium text-muted-foreground border-b border-border pb-1">

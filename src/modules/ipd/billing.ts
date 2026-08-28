@@ -13,7 +13,7 @@ import {
  * and no charge is ever recomputed from a master price once it is on the bill.
  */
 
-export type IpdBillStatus = "DRAFT" | "PARTIALLY PAID" | "PAID" | "CANCELLED";
+export type IpdBillStatus = "DRAFT" | "FINAL" | "PARTIALLY PAID" | "PAID" | "CANCELLED";
 
 export const BILL_CATEGORIES = [
   "Ward / Bed Charges",
@@ -663,6 +663,17 @@ const rpc = async (fn: string, args: Record<string, any>) => {
 
 export const ipdBillingService = {
   /** Returns the running bill (creating it on first use) with items, payments and audit trail. */
+  /**
+   * Lightweight billing status for an admission — never creates a bill.
+   * Used by list/detail screens to label the Bill button.
+   */
+  async statusForAdmission(admissionId: string): Promise<{ billNo: string | null; status: string; finalized: boolean } | null> {
+    const { data } = await (supabase.from("ipd_bills" as any) as any)
+      .select("bill_no,status,finalized_at").eq("admission_id", admissionId).maybeSingle();
+    if (!data) return null;
+    return { billNo: data.bill_no ?? null, status: data.status as string, finalized: !!data.finalized_at };
+  },
+
   async load(admissionId: string): Promise<IpdBillBundle> {
     const created = await rpc("ipd_bill_get_or_create", { _admission_id: admissionId });
     const billId = created.bill_id as string;
@@ -726,9 +737,32 @@ export const ipdBillingService = {
     return rpc("ipd_bill_set_tax", { _bill_id: billId, _tax_rate: taxRate });
   },
 
+  /**
+   * Generates the final bill. Idempotent — a bill that is already finalised is
+   * simply returned (`already_finalized: true`), never duplicated.
+   */
   async finalize(billId: string) {
-    return rpc("ipd_bill_finalize", { _bill_id: billId });
+    return rpc("ipd_bill_finalize", { _bill_id: billId }) as Promise<any>;
   },
+
+  /**
+   * Controlled adjustment on an already finalised bill. Nothing is deleted or
+   * overwritten — a signed adjustment line (positive charge / negative credit)
+   * is appended with a mandatory reason and written to the audit trail.
+   */
+  async postFinalAdjustment(
+    billId: string,
+    v: { category?: string; description: string; amount: number; reason: string },
+  ) {
+    return rpc("ipd_bill_post_final_adjustment", {
+      _bill_id: billId,
+      _category: v.category || "Other Charges",
+      _description: v.description,
+      _amount: v.amount,
+      _reason: v.reason,
+    });
+  },
+
 
   async cancel(billId: string, reason: string) {
     return rpc("ipd_bill_cancel", { _bill_id: billId, _reason: reason });

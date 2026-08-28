@@ -32,10 +32,12 @@ const money = (n: number) => `₹${Number(n || 0).toLocaleString("en-IN", { mini
 
 const statusStyles: Record<string, string> = {
   DRAFT: "bg-muted text-foreground border-border",
+  FINAL: "bg-primary/10 text-primary border-primary/30",
   "PARTIALLY PAID": "bg-warning/10 text-warning border-warning/30",
   PAID: "bg-success/10 text-success border-success/30",
   CANCELLED: "bg-destructive/10 text-destructive border-destructive/30",
 };
+
 
 export interface BillingAdmission {
   id: string;
@@ -89,6 +91,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [showAudit, setShowAudit] = useState(false);
+
+  const [showAdjust, setShowAdjust] = useState(false);
+  const [adjustForm, setAdjustForm] = useState({ category: "Other Charges", description: "", amount: "", reason: "" });
+
 
   const key = ["ipd", "bill", admission?.id];
   /**
@@ -169,8 +175,14 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const items = useMemo(() => (data?.items || []).filter((i) => !i.cancelledAt), [data]);
   const payments = data?.payments || [];
   const settledAtSource = payments.filter((p) => p.paymentMode?.startsWith("Collected at"));
-  const locked = !!bill?.finalizedAt || bill?.status === "CANCELLED";
+  const finalized = !!bill?.finalizedAt;
+  const locked = finalized || bill?.status === "CANCELLED";
+  const dischargedAt = admission?.dischargeDate || null;
+  const isDischarged = !!dischargedAt || admission?.status === "Discharged";
+  /** Discharged patient whose bill was never finalised — controlled exception path. */
+  const postDischargeDraft = isDischarged && !!bill && !finalized && bill.status !== "CANCELLED";
   const failedSources = Object.entries(sourceErrors) as [ChargeSource, string][];
+
 
 
   const grouped = useMemo(() => {
@@ -277,6 +289,50 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     if (ok) { setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
   };
 
+  const [finalizing, setFinalizing] = useState(false);
+
+  /**
+   * Generates the final bill. Idempotent by construction: the button is locked
+   * while running and the RPC returns the existing final bill instead of
+   * creating a second one.
+   */
+  const finalizeBill = async () => {
+    if (!bill || finalizing || busy) return;
+    setFinalizing(true);
+    try {
+      // Always finalise on the latest ledger — ward, pharmacy, diagnostics,
+      // procedures, services, discounts, advances and payments.
+      await collect();
+      const fresh = (await refetch()).data?.bill;
+      if (fresh?.finalizedAt) {
+        toast.info(`Final bill ${fresh.billNo} already exists — opening it.`);
+        return;
+      }
+      if (Object.keys(sourceErrors).length) {
+        toast.error("Some charge sources failed to load. Retry them before finalising.");
+        return;
+      }
+      const due = fresh?.balanceDue ?? bill.balanceDue;
+      if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
+      const res: any = await ipdBillingService.finalize(bill.id);
+      await qc.invalidateQueries({ queryKey: key });
+      await refetch();
+      toast.success(
+        res?.already_finalized
+          ? "This bill was already finalised — showing the existing final bill."
+          : postDischargeDraft
+            ? "Final bill generated after discharge and locked"
+            : "Final bill generated and locked",
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Could not generate the final bill");
+    } finally {
+      setFinalizing(false);
+    }
+  };
+
+
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -293,7 +349,37 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <p className="text-sm text-muted-foreground">No admission selected.</p>
           ) : (
             <div className="space-y-4">
+              {/* 0. Post-discharge exception banner — billing stays open, never blocked */}
+              {postDischargeDraft && (
+                <div className="rounded-lg border-2 border-warning/40 bg-warning/10 p-3 space-y-1">
+                  <p className="text-sm font-bold tracking-wide text-warning flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4" /> PATIENT DISCHARGED
+                  </p>
+                  <p className="text-xs text-foreground">
+                    Discharge Date: <span className="font-semibold">{dischargedAt ? istDisplayDateTime(dischargedAt) : "—"}</span>
+                    {"  •  "}Bill Status: <span className="font-semibold">DRAFT</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Review charges, payments and discount, then finalise. The audit trail will record
+                    “Final bill generated after discharge.”
+                  </p>
+                </div>
+              )}
+
+              {finalized && (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    Final bill <span className="font-semibold">{bill?.billNo}</span> generated{" "}
+                    {istDisplayDateTime(bill!.finalizedAt!)}
+                    {bill?.finalizedByName ? ` by ${bill.finalizedByName}` : ""}. Entries are locked — use a
+                    recorded adjustment for any change.
+                  </span>
+                </div>
+              )}
+
               {/* 1. Patient header */}
+
               <div className="rounded-lg border border-border bg-muted/30 p-3 grid grid-cols-2 md:grid-cols-4 gap-y-2 gap-x-4 text-sm">
                 <Field label="Patient" value={admission.patientName} strong />
                 <Field label="UHID" value={admission.registrationNumber} />
@@ -495,34 +581,29 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
             {bill && !locked && (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => setShowCancel(true)}>
+                <Button variant="outline" disabled={busy || finalizing} onClick={() => setShowCancel(true)}>
                   <X className="h-3.5 w-3.5 mr-1" /> Cancel bill
                 </Button>
-                <Button
-                  disabled={busy || !items.length}
-                  onClick={async () => {
-                    // Always finalise on the latest charges, never on stale data.
-                    await collect();
-                    const fresh = (await refetch()).data?.bill;
-                    const due = fresh?.balanceDue ?? bill.balanceDue;
-                    if (Object.keys(sourceErrors).length) {
-                      toast.error("Some charge sources failed to load. Retry them before finalising.");
-                      return;
-                    }
-                    if (due > 0 && !window.confirm(`Balance due of ${money(due)} is unpaid. Finalise anyway?`)) return;
-                    run(() => ipdBillingService.finalize(bill.id), "Final bill generated and locked");
-                  }}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 mr-1" /> Generate final bill
+                <Button disabled={busy || finalizing || !items.length} onClick={finalizeBill}>
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+                  {finalizing ? "Finalising…" : postDischargeDraft ? "Finalize & Generate Final Bill" : "Generate final bill"}
                 </Button>
               </>
+            )}
+            {bill && finalized && bill.status !== "CANCELLED" && (
+              <Button variant="outline" disabled={busy} onClick={() => setShowAdjust(true)}>
+                <Percent className="h-3.5 w-3.5 mr-1" /> Recorded adjustment
+              </Button>
             )}
             {bill && (
               <>
-                <Button variant="outline" onClick={handlePrint}><Printer className="h-3.5 w-3.5 mr-1" /> Print</Button>
+                <Button variant="outline" onClick={handlePrint}>
+                  <Printer className="h-3.5 w-3.5 mr-1" /> Print {finalized ? "final bill" : "draft"}
+                </Button>
                 <Button variant="outline" onClick={handlePdf}><Download className="h-3.5 w-3.5 mr-1" /> Download PDF</Button>
               </>
             )}
+
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -727,7 +808,52 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Controlled post-finalisation adjustment — appends, never overwrites */}
+      <Dialog open={showAdjust} onOpenChange={setShowAdjust}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Recorded adjustment on final bill</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <p className="text-[11px] text-muted-foreground">
+              The finalised bill {bill?.billNo} is never edited. A signed adjustment line is appended with your
+              reason, name and time, and is visible in the audit trail. Use a negative amount for a credit.
+            </p>
+            <div>
+              <Label className="text-xs">Category</Label>
+              <Select value={adjustForm.category} onValueChange={(v) => setAdjustForm({ ...adjustForm, category: v })}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>{BILL_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div><Label className="text-xs">Description</Label>
+              <Input className="h-9" value={adjustForm.description} placeholder="Missed oxygen charge / billing correction"
+                onChange={(e) => setAdjustForm({ ...adjustForm, description: e.target.value })} /></div>
+            <div><Label className="text-xs">Amount (₹) — negative for a credit</Label>
+              <Input className="h-9" type="number" value={adjustForm.amount}
+                onChange={(e) => setAdjustForm({ ...adjustForm, amount: e.target.value })} /></div>
+            <div><Label className="text-xs">Reason (mandatory)</Label>
+              <Textarea rows={2} value={adjustForm.reason}
+                onChange={(e) => setAdjustForm({ ...adjustForm, reason: e.target.value })} /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAdjust(false)}>Cancel</Button>
+            <Button
+              disabled={busy || !adjustForm.reason.trim() || !adjustForm.description.trim() || !Number(adjustForm.amount)}
+              onClick={async () => {
+                const ok = await run(() => ipdBillingService.postFinalAdjustment(bill!.id, {
+                  category: adjustForm.category,
+                  description: adjustForm.description.trim(),
+                  amount: Number(adjustForm.amount),
+                  reason: adjustForm.reason.trim(),
+                }), "Adjustment recorded on the final bill");
+                if (ok) { setShowAdjust(false); setAdjustForm({ category: "Other Charges", description: "", amount: "", reason: "" }); }
+              }}
+            >Record adjustment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
+
   );
 }
 

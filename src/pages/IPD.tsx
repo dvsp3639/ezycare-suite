@@ -48,6 +48,7 @@ import { DischargeDialog, EMPTY_DISCHARGE_FORM, CONDITION_OPTIONS, frequencyLabe
 import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders";
 import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, loadBillFinancials, type IpdFinancials } from "@/modules/ipd/dischargeSummary";
 import { IpdBillingPanel } from "@/components/ipd/IpdBillingPanel";
+import { ipdBillingService } from "@/modules/ipd/billing";
 
 
 
@@ -344,6 +345,16 @@ const IPD = () => {
     gcTime: 0,
     refetchOnMount: "always",
   });
+
+  // Billing status of the selected admission — drives the Bill button label.
+  const { data: billStatus } = useQuery({
+    queryKey: ["ipd", "bill-status", selectedAdmission?.id, showBillDialog],
+    queryFn: () => ipdBillingService.statusForAdmission(selectedAdmission!.id),
+    enabled: !!selectedAdmission?.id,
+    staleTime: 0,
+  });
+
+
 
 
   const dischargeFinancials: IpdFinancials | null = useMemo(() => {
@@ -1051,7 +1062,10 @@ const IPD = () => {
                           {(admDischarge as any)?.status === "Draft" ? "Continue Discharge" : "Discharge"}
                         </Button>
                       )}
-                      <Button size="sm" variant="secondary" onClick={() => setShowBillDialog(true)}><Receipt className="h-3.5 w-3.5 mr-1" /> Bill</Button>
+                      <Button size="sm" variant="secondary" onClick={() => setShowBillDialog(true)}>
+                        <Receipt className="h-3.5 w-3.5 mr-1" />
+                        {billStatus?.finalized ? "Final Bill" : "Bill — Draft"}
+                      </Button>
                     </div>
                   </div>
                 </CardContent>
