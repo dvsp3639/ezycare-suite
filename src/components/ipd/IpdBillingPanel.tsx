@@ -95,6 +95,9 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjustForm, setAdjustForm] = useState({ category: "Other Charges", description: "", amount: "", reason: "" });
 
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundForm, setRefundForm] = useState({ amount: "", mode: "Cash", reference_no: "", reason: "" });
+
 
   const key = ["ipd", "bill", admission?.id];
   /**
