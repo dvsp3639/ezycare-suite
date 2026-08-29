@@ -362,6 +362,9 @@ export async function collectSourceCharges(
     // are generated per day of stay. PER_VISIT doctor visits are generated only
     // for visits that were actually recorded.
     guard("Services", async () => {
+      // Tariff unavailable → the source did not load; never reconcile from it.
+      if (tariffError) throw new Error(tariffError);
+
       const dailyServices = tariff.filter(
         (t) =>
           t.autoDaily &&
@@ -689,7 +692,7 @@ export async function collectSourceCharges(
     }),
   ]);
 
-  return { charges, settlements, errors };
+  return { charges, settlements, errors, loaded: Array.from(loadedSet) };
 }
 
 
