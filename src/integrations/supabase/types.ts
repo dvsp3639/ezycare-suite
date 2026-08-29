@@ -2480,6 +2480,8 @@ export type Database = {
           billing_master_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
+          cancelled_by: string | null
+          cancelled_by_name: string | null
           category: string
           created_at: string
           created_by: string | null
@@ -2508,6 +2510,8 @@ export type Database = {
           billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           category: string
           created_at?: string
           created_by?: string | null
@@ -2536,6 +2540,8 @@ export type Database = {
           billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           category?: string
           created_at?: string
           created_by?: string | null
