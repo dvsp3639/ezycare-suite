@@ -133,7 +133,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
       if (data.bill.finalizedAt || data.bill.status === "CANCELLED") return;
       setSyncing(true);
       try {
-        const { charges, settlements, errors } = await collectSourceCharges(
+        const { charges, settlements, errors, loaded } = await collectSourceCharges(
           {
             id: admission.id,
             patientId: admission.patientId || undefined,
@@ -151,10 +151,13 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           for (const s of only || CHARGE_SOURCES) delete next[s];
           return { ...next, ...errors };
         });
-        // Always reconcile — this also retires charges whose source transaction
-        // was cancelled and re-reads money already collected at other counters.
-        await ipdBillingService.syncCharges(data.bill.id, charges, settlements, only);
+        // Reconcile ONLY the sources that were read successfully: this retires
+        // charges whose source transaction was cancelled and re-reads money
+        // collected at other counters, while a failed source can never wipe
+        // the charges and payments it previously imported.
+        await ipdBillingService.syncCharges(data.bill.id, charges, settlements, loaded);
         await refetch();
+
       } catch (e: any) {
         toast.error(e?.message || "Could not refresh charges");
       } finally {
