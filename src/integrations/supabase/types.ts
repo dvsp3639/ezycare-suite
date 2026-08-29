@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -2480,6 +2480,8 @@ export type Database = {
           billing_master_id: string | null
           cancel_reason: string | null
           cancelled_at: string | null
+          cancelled_by: string | null
+          cancelled_by_name: string | null
           category: string
           created_at: string
           created_by: string | null
@@ -2508,6 +2510,8 @@ export type Database = {
           billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           category: string
           created_at?: string
           created_by?: string | null
@@ -2536,6 +2540,8 @@ export type Database = {
           billing_master_id?: string | null
           cancel_reason?: string | null
           cancelled_at?: string | null
+          cancelled_by?: string | null
+          cancelled_by_name?: string | null
           category?: string
           created_at?: string
           created_by?: string | null
