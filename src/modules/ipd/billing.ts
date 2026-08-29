@@ -271,7 +271,14 @@ export interface CollectResult {
   settlements: SettlementSnapshot[];
   /** Sources that failed — the rest of the bill still loads. */
   errors: Partial<Record<ChargeSource, string>>;
+  /**
+   * Sources that were read successfully this run. Only these may be reconciled
+   * (retired / re-settled) — a source that failed or could not be priced must
+   * never retire the charges and payments it previously imported.
+   */
+  loaded: ChargeSource[];
 }
+
 
 const errMsg = (e: any) => e?.message || "Could not be loaded";
 
@@ -296,12 +303,14 @@ export async function collectSourceCharges(
   const charges: ChargeSnapshot[] = [];
   const settlements: SettlementSnapshot[] = [];
   const errors: Partial<Record<ChargeSource, string>> = {};
+  const loadedSet = new Set<ChargeSource>();
   const wants = (s: ChargeSource) => !opts.only || opts.only.includes(s);
 
   const guard = async (source: ChargeSource, fn: () => Promise<void>) => {
     if (!wants(source)) return;
     try {
       await fn();
+      loadedSet.add(source);
     } catch (e: any) {
       errors[source] = errMsg(e);
     }
@@ -315,10 +324,12 @@ export async function collectSourceCharges(
 
   // Central tariff (Billing Master). It only says HOW MUCH — never what happened.
   let tariff: BillingMasterItem[] = [];
+  let tariffError: string | null = null;
   try {
     tariff = await billingMasterService.list({ activeOnly: true });
-  } catch {
+  } catch (e: any) {
     tariff = [];
+    tariffError = errMsg(e);
   }
   const bedTariff = findTariff(tariff, { code: TARIFF_CODES.bed, name: "Bed" });
   const bedRate = bedTariff && bedTariff.defaultRate > 0 ? bedTariff.defaultRate : num(opts.wardChargePerDay);
@@ -326,7 +337,10 @@ export async function collectSourceCharges(
   await Promise.all([
     // ── Ward / bed: one snapshot per day at the rate in force ──
     guard("Ward", async () => {
-      if (num(bedRate) <= 0) return;
+      if (num(bedRate) <= 0) {
+        // No usable rate: treat as "not loaded" so existing bed charges survive.
+        throw new Error(tariffError || "Bed rate is not configured");
+      }
       for (const d of dayList(from, to)) {
         charges.push({
           category: "Ward / Bed Charges",
@@ -341,6 +355,7 @@ export async function collectSourceCharges(
         });
       }
     }),
+
 
     // ── Configured hospital services ──
     // PER_DAY services flagged "auto charge daily" (nursing, RMO, diet, monitoring)
