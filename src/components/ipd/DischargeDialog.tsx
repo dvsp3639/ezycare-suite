@@ -169,7 +169,17 @@ const Info = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, generateSummary, onSaveDraft, onDischarge }: Props) {
+/** Categories that must always appear on the pre-discharge final bill summary. */
+const CANONICAL_CATEGORIES = [
+  "Diagnostics / Laboratory",
+  "Medicines",
+  "Doctor / Consultation Charges",
+  "Ward / Bed Charges",
+  "Other IPD Services",
+  "Other Charges",
+];
+
+export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, onCollectPayment, generateSummary, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
   const [med, setMed] = useState<DischargeMedicine>(emptyMed());
