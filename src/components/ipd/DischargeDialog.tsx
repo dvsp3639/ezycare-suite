@@ -768,14 +768,32 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               detail={financials ? `${financials.status} · Net ${money(financials.netPayable)} · Balance ${money(financials.balance)}` : "No billing records"}
             />
           </div>
-          {financials && financials.balance > 0 && (
-            <p className="text-xs text-destructive font-medium">Balance Due: {money(financials.balance)} — collect through the billing workflow.</p>
+          {balanceDue > 0 && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2.5 space-y-1">
+              <p className="text-sm font-bold text-destructive">Balance Due: {money(balanceDue)}</p>
+              <p className="text-[11px] text-muted-foreground">
+                Discharging never collects this money. Collect it in IPD Billing, or discharge with the due left open on the ledger.
+              </p>
+            </div>
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
-              {saving ? "Discharging…" : "Confirm & Discharge Patient"}
-            </Button>
+            {balanceDue > 0 ? (
+              <>
+                {onCollectPayment && (
+                  <Button variant="default" onClick={() => { setConfirm(false); onCollectPayment(); }} disabled={saving}>
+                    <IndianRupee className="h-4 w-4 mr-1" /> Collect Payment
+                  </Button>
+                )}
+                <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
+                  {saving ? "Discharging…" : "Discharge With Due"}
+                </Button>
+              </>
+            ) : (
+              <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
+                {saving ? "Discharging…" : "Confirm & Discharge Patient"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
