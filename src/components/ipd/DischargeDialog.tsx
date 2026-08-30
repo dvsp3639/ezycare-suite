@@ -243,6 +243,16 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const summaryOk = !form.treatmentSummary.trim() || summaryConfirmed;
   const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk && summaryOk;
 
+  /** Ledger lines plus zero rows for any canonical category with no charges yet. */
+  const summaryLines = useMemo(() => {
+    const lines = financials?.lines ?? [];
+    const has = (c: string) => lines.some((l) => l.label.toLowerCase().startsWith(c.toLowerCase().split(" /")[0]));
+    const fillers = CANONICAL_CATEGORIES.filter((c) => !has(c)).map((c) => ({ label: c, amount: 0, paid: 0, due: 0 }));
+    return [...lines, ...fillers];
+  }, [financials]);
+
+  const balanceDue = Math.max(0, Number(financials?.balance || 0));
+
   const today = useMemo(() => istDisplayDate(), []);
 
   /** Keep the suggested quantity in sync until the user overrides it manually. */
