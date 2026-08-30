@@ -99,6 +99,8 @@ interface Props {
   financials?: IpdFinancials | null;
   financialsLoading?: boolean;
   onRefreshFinancials?: () => void;
+  /** Opens the IPD Billing workspace so the balance can be collected there. */
+  onCollectPayment?: () => void;
 
   /** Builds a treatment-summary draft from the patient's actual IPD records. */
   generateSummary?: () => string;
