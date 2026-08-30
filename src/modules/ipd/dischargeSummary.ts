@@ -347,7 +347,7 @@ export async function loadBillFinancials(
   try {
     const bundle = await ipdBillingService.load(adm.id);
     if (bundle.bill.status !== "CANCELLED" && !bundle.bill.finalizedAt) {
-      const { charges, settlements } = await collectSourceCharges(
+      const { charges, settlements, loaded } = await collectSourceCharges(
         {
           id: adm.id,
           patientId: adm.patientId,
@@ -360,9 +360,11 @@ export async function loadBillFinancials(
         },
         { wardChargePerDay: opts.wardChargePerDay },
       );
-      // Always reconcile: this also retires charges whose source transaction was
-      // cancelled and re-syncs money already collected at another counter.
-      await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements);
+      // Reconcile only the sources that loaded: retires charges whose source
+      // transaction was cancelled and re-syncs money collected at another
+      // counter, without letting a failed source wipe its existing entries.
+      await ipdBillingService.syncCharges(bundle.bill.id, charges, settlements, loaded);
+
       return financialsFromBill(await ipdBillingService.load(adm.id));
     }
     return financialsFromBill(bundle);
