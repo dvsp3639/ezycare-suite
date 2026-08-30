@@ -658,7 +658,7 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                     <span className="text-right w-20">Paid</span>
                     <span className="text-right w-20">Due</span>
                   </div>
-                  {financials.lines.map((l) => {
+                  {summaryLines.map((l: any) => {
                     const due = l.due ?? Math.max(l.amount - l.paid, 0);
                     return (
                       <div key={l.label} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-border/60 py-1">
