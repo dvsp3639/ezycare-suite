@@ -1839,6 +1839,7 @@ const IPD = () => {
         financials={dischargeFinancials}
         financialsLoading={dischargeCtxLoading || billFinancialsLoading}
         onRefreshFinancials={() => { void refetchBillFinancials(); }}
+        onCollectPayment={() => { setShowDischargeDialog(false); setShowBillDialog(true); }}
 
         generateSummary={generateTreatmentSummary}
         saving={discharging}

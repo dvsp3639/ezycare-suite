@@ -99,6 +99,8 @@ interface Props {
   financials?: IpdFinancials | null;
   financialsLoading?: boolean;
   onRefreshFinancials?: () => void;
+  /** Opens the IPD Billing workspace so the balance can be collected there. */
+  onCollectPayment?: () => void;
 
   /** Builds a treatment-summary draft from the patient's actual IPD records. */
   generateSummary?: () => string;
@@ -167,7 +169,17 @@ const Info = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, generateSummary, onSaveDraft, onDischarge }: Props) {
+/** Categories that must always appear on the pre-discharge final bill summary. */
+const CANONICAL_CATEGORIES = [
+  "Diagnostics / Laboratory",
+  "Medicines",
+  "Doctor / Consultation Charges",
+  "Ward / Bed Charges",
+  "Other IPD Services",
+  "Other Charges",
+];
+
+export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, onCollectPayment, generateSummary, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
   const [med, setMed] = useState<DischargeMedicine>(emptyMed());
@@ -230,6 +242,16 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
   const medsOk = form.medicines.length === 0 || reviewed;
   const summaryOk = !form.treatmentSummary.trim() || summaryConfirmed;
   const canDischarge = conditionValid && !!form.finalDiagnosis.trim() && medsOk && summaryOk;
+
+  /** Ledger lines plus zero rows for any canonical category with no charges yet. */
+  const summaryLines = useMemo(() => {
+    const lines = financials?.lines ?? [];
+    const has = (c: string) => lines.some((l) => l.label.toLowerCase().startsWith(c.toLowerCase().split(" /")[0]));
+    const fillers = CANONICAL_CATEGORIES.filter((c) => !has(c)).map((c) => ({ label: c, amount: 0, paid: 0, due: 0 }));
+    return [...lines, ...fillers];
+  }, [financials]);
+
+  const balanceDue = Math.max(0, Number(financials?.balance || 0));
 
   const today = useMemo(() => istDisplayDate(), []);
 
@@ -636,7 +658,7 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                     <span className="text-right w-20">Paid</span>
                     <span className="text-right w-20">Due</span>
                   </div>
-                  {financials.lines.map((l) => {
+                  {summaryLines.map((l: any) => {
                     const due = l.due ?? Math.max(l.amount - l.paid, 0);
                     return (
                       <div key={l.label} className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 border-b border-border/60 py-1">
@@ -694,6 +716,11 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                     <span>Balance Due</span>
                     <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
                   </div>
+                  {balanceDue > 0 && onCollectPayment && (
+                    <Button type="button" size="sm" className="w-full mt-1" onClick={onCollectPayment}>
+                      <IndianRupee className="h-4 w-4 mr-1" /> Collect Payment in IPD Billing
+                    </Button>
+                  )}
                   <p className="text-[11px] text-muted-foreground pt-1">
                     Read-only view of the IPD Billing ledger for this admission. Charges, discounts, advances and payments are managed in IPD Billing.
                     Payments collected at another counter keep their original source and reference; unallocated money stays an advance.
@@ -746,14 +773,32 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               detail={financials ? `${financials.status} · Net ${money(financials.netPayable)} · Balance ${money(financials.balance)}` : "No billing records"}
             />
           </div>
-          {financials && financials.balance > 0 && (
-            <p className="text-xs text-destructive font-medium">Balance Due: {money(financials.balance)} — collect through the billing workflow.</p>
+          {balanceDue > 0 && (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-2.5 space-y-1">
+              <p className="text-sm font-bold text-destructive">Balance Due: {money(balanceDue)}</p>
+              <p className="text-[11px] text-muted-foreground">
+                Discharging never collects this money. Collect it in IPD Billing, or discharge with the due left open on the ledger.
+              </p>
+            </div>
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirm(false)} disabled={saving}>Cancel</Button>
-            <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
-              {saving ? "Discharging…" : "Confirm & Discharge Patient"}
-            </Button>
+            {balanceDue > 0 ? (
+              <>
+                {onCollectPayment && (
+                  <Button variant="default" onClick={() => { setConfirm(false); onCollectPayment(); }} disabled={saving}>
+                    <IndianRupee className="h-4 w-4 mr-1" /> Collect Payment
+                  </Button>
+                )}
+                <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
+                  {saving ? "Discharging…" : "Discharge With Due"}
+                </Button>
+              </>
+            ) : (
+              <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
+                {saving ? "Discharging…" : "Confirm & Discharge Patient"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
