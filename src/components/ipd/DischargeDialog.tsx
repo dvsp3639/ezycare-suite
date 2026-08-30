@@ -716,6 +716,11 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                     <span>Balance Due</span>
                     <span className={financials.balance > 0 ? "font-bold text-destructive" : "font-medium text-success"}>{money(financials.balance)}</span>
                   </div>
+                  {balanceDue > 0 && onCollectPayment && (
+                    <Button type="button" size="sm" className="w-full mt-1" onClick={onCollectPayment}>
+                      <IndianRupee className="h-4 w-4 mr-1" /> Collect Payment in IPD Billing
+                    </Button>
+                  )}
                   <p className="text-[11px] text-muted-foreground pt-1">
                     Read-only view of the IPD Billing ledger for this admission. Charges, discounts, advances and payments are managed in IPD Billing.
                     Payments collected at another counter keep their original source and reference; unallocated money stays an advance.
