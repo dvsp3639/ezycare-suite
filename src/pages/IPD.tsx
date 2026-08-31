@@ -125,7 +125,7 @@ const IPD = () => {
 
   // Filters
   const [admSearch, setAdmSearch] = useState("");
-  const [admStatusFilter, setAdmStatusFilter] = useState("all");
+  const [admStatusFilter, setAdmStatusFilter] = useState("Active");
   const [selectedAdmission, setSelectedAdmission] = useState<IPDAdmission | null>(null);
   const [bedWardFilter, setBedWardFilter] = useState("all");
   const [bedStatusFilter, setBedStatusFilter] = useState("all");
@@ -843,11 +843,11 @@ const IPD = () => {
               <Input value={admSearch} onChange={(e) => setAdmSearch(e.target.value)} placeholder="Search patient name or reg no..." className="pl-9 h-9" />
             </div>
             <Select value={admStatusFilter} onValueChange={setAdmStatusFilter}>
-              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Active">Active Admissions</SelectItem>
                 <SelectItem value="Discharged">Discharged</SelectItem>
+                <SelectItem value="all">All Admissions</SelectItem>
                 <SelectItem value="LAMA">LAMA</SelectItem>
               </SelectContent>
             </Select>
