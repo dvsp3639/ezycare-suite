@@ -337,9 +337,13 @@ export async function collectSourceCharges(
   await Promise.all([
     // ── Ward / bed: one snapshot per day at the rate in force ──
     guard("Ward", async () => {
+      if (tariffError) {
+        // Tariff unavailable: treat as "not loaded" so existing bed charges survive.
+        throw new Error(tariffError);
+      }
       if (num(bedRate) <= 0) {
-        // No usable rate: treat as "not loaded" so existing bed charges survive.
-        throw new Error(tariffError || "Bed rate is not configured");
+        // Ward has no daily bed rate configured: skip ward charges (bill can still finalise).
+        return;
       }
       for (const d of dayList(from, to)) {
         charges.push({
