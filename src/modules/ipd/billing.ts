@@ -345,7 +345,9 @@ export async function collectSourceCharges(
         throw new Error(tariffError);
       }
       if (num(bedRate) <= 0) {
-        // Ward has no daily bed rate configured: skip ward charges (bill can still finalise).
+        // Ward has no daily bed rate configured: skip ward charges, but keep the
+        // source out of `loaded` so existing bed charges are never retired.
+        notPriced.add("Ward");
         return;
       }
       for (const d of dayList(from, to)) {
