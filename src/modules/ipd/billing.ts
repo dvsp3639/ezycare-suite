@@ -304,13 +304,16 @@ export async function collectSourceCharges(
   const settlements: SettlementSnapshot[] = [];
   const errors: Partial<Record<ChargeSource, string>> = {};
   const loadedSet = new Set<ChargeSource>();
+  /** Sources read fine but with nothing to price — they must stay out of `loaded` so
+   *  reconciliation never retires the charges they previously imported. */
+  const notPriced = new Set<ChargeSource>();
   const wants = (s: ChargeSource) => !opts.only || opts.only.includes(s);
 
   const guard = async (source: ChargeSource, fn: () => Promise<void>) => {
     if (!wants(source)) return;
     try {
       await fn();
-      loadedSet.add(source);
+      if (!notPriced.has(source)) loadedSet.add(source);
     } catch (e: any) {
       errors[source] = errMsg(e);
     }
@@ -342,7 +345,9 @@ export async function collectSourceCharges(
         throw new Error(tariffError);
       }
       if (num(bedRate) <= 0) {
-        // Ward has no daily bed rate configured: skip ward charges (bill can still finalise).
+        // Ward has no daily bed rate configured: skip ward charges, but keep the
+        // source out of `loaded` so existing bed charges are never retired.
+        notPriced.add("Ward");
         return;
       }
       for (const d of dayList(from, to)) {
