@@ -684,6 +684,7 @@ const IPD = () => {
     follow_up_date: f.followUpDate || "",
     follow_up_instructions: f.followUpInstructions,
     additional_instructions: f.additionalInstructions,
+    due_reason: f.dueReason || "",
     discharge_medicines: f.medicines,
     medications_on_discharge: f.medicines
       .map((m) => [m.name, m.dose, frequencyLabel(m.frequency), m.duration, m.quantity ? `Qty ${m.quantity}` : "", m.instructions].filter(Boolean).join(" — "))
@@ -717,32 +718,23 @@ const IPD = () => {
     finally { setDischarging(false); }
   };
 
+  const dischargeInFlight = useRef(false);
+  const handleApproveDischarge = async (f: DischargeFormValue) => {
+    if (!selectedAdmission || dischargeInFlight.current) return;
+    dischargeInFlight.current = true; setDischarging(true);
+    try {
+      await ipdService.approveDischarge(selectedAdmission.id, dischargePayload(f));
+      await refreshDischargeSummary(selectedAdmission.id);
+      toast.success("Doctor approval recorded; finalize billing before completing discharge");
+    } catch (error: any) { toast.error(error.message || "Discharge approval failed"); }
+    finally { dischargeInFlight.current = false; setDischarging(false); }
+  };
+
   const handleDischarge = async (f: DischargeFormValue) => {
-    if (!selectedAdmission) return;
+    if (!selectedAdmission || dischargeInFlight.current) return;
+    dischargeInFlight.current = true;
     setDischarging(true);
     try {
-      // Send discharge medicines to Pharmacy as a clinical order (no stock deduction here)
-      const rxItems = f.medicines.filter((m) => m.name?.trim() && Number(m.quantity) > 0);
-      if (rxItems.length > 0) {
-        try {
-          await prescriptionOrderService.createIpdOrder(
-            selectedAdmission.id,
-            rxItems.map((m) => ({
-              medicineId: m.medicineId || null,
-              medicineName: m.name,
-              dosage: m.dose || "",
-              route: "Oral",
-              frequency: `${frequencyLabel(m.frequency)}${m.frequency ? ` (${m.frequency})` : ""}`,
-              duration: m.duration || "",
-              instructions: [m.instructions, "Discharge medicine"].filter(Boolean).join(" · "),
-              quantity: Number(m.quantity),
-            })),
-          );
-          toast.success(`Discharge medicines sent to Pharmacy (${rxItems.length})`);
-        } catch (e: any) {
-          toast.error(e.message || "Could not send discharge medicines to Pharmacy");
-        }
-      }
       const res = await ipdService.saveDischarge({ admissionId: selectedAdmission.id, payload: dischargePayload(f), finalize: true });
 
       await refetchAdmissions();
@@ -755,7 +747,7 @@ const IPD = () => {
       setShowDischargeDialog(false);
       setDischargeForm(EMPTY_DISCHARGE_FORM);
     } catch (err: any) { toast.error(err.message || "Discharge failed"); }
-    finally { setDischarging(false); }
+    finally { dischargeInFlight.current = false; setDischarging(false); }
   };
 
   const openDischargeDialog = () => {
@@ -1849,6 +1841,7 @@ const IPD = () => {
         saving={discharging}
         onSaveDraft={handleSaveDischargeDraft}
         onDischarge={handleDischarge}
+        onApprove={handleApproveDischarge}
       />
 
 
