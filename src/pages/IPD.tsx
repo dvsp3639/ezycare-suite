@@ -49,6 +49,7 @@ import { prescriptionOrderService } from "@/modules/pharmacy/prescriptionOrders"
 import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, loadBillFinancials, type IpdFinancials } from "@/modules/ipd/dischargeSummary";
 import { IpdBillingPanel } from "@/components/ipd/IpdBillingPanel";
 import { ipdBillingService } from "@/modules/ipd/billing";
+import { IpdMonitoring } from "@/components/ipd/IpdMonitoring";
 
 
 
@@ -1120,6 +1121,8 @@ const IPD = () => {
                 onAddAddendum={(n) => { setAddendumParent(n); setShowNurseNoteDialog(true); }}
               />
 
+
+              <IpdMonitoring admissionId={selectedAdmission.id} active={selectedAdmission.status === "Active"} />
 
               {/* Medication Orders (ward → pharmacy) */}
               <IpdMedicationOrdersCard admissionId={selectedAdmission.id} refreshToken={medOrderToken} />
