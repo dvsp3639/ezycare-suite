@@ -109,7 +109,7 @@ const IPD = () => {
   useEffect(() => {
     if (dbAdmissions) {
       setAdmissions(dbAdmissions.map((a: any) => ({
-        id: a.id, patientId: a.patientId || a.id, patientName: a.patientName,
+        id: a.id, admissionNumber: a.admissionNumber, patientId: a.patientId || a.id, patientName: a.patientName,
         registrationNumber: a.registrationNumber, age: a.age || 0,
         gender: a.gender || "", contactNumber: a.contactNumber || "",
         referredBy: a.referredBy || "", admittingDoctor: a.admittingDoctor,
@@ -154,7 +154,7 @@ const IPD = () => {
         setDischargeSummaries((prev) => [...prev.filter((x: any) => x.admissionId !== d.admissionId), d]);
       }
 
-    }).catch(console.error);
+    }).catch(() => toast.error("Could not load all clinical records. Reopen the admission to retry."));
   }, [selectedAdmission?.id]);
 
   // Dialogs
@@ -229,7 +229,7 @@ const IPD = () => {
 
   const dischargeRegister = useMemo(() => {
     const mapAdmission = (a: any): IPDAdmission | undefined => a ? ({
-      id: a.id, patientId: a.patientId || a.id, patientName: a.patientName,
+      id: a.id, admissionNumber: a.admissionNumber, patientId: a.patientId || a.id, patientName: a.patientName,
       registrationNumber: a.registrationNumber, age: a.age || 0, gender: a.gender || "",
       contactNumber: a.contactNumber || "", referredBy: a.referredBy || "",
       admittingDoctor: a.admittingDoctor, department: a.department || "", diagnosis: a.diagnosis || "",
@@ -424,13 +424,24 @@ const IPD = () => {
     }
   };
 
+  const admissionInFlight = useRef(false);
+  const [admitting, setAdmitting] = useState(false);
+  const admissionRetry = useRef<{ signature: string; key: string } | null>(null);
+  const admissionKey = (patientId: string, bedId: string) => {
+    const signature = `${patientId}:${bedId}`;
+    if (admissionRetry.current?.signature !== signature) admissionRetry.current = { signature, key: crypto.randomUUID() };
+    return admissionRetry.current.key;
+  };
+
   const handleAllocateBed = async () => {
+    if (admissionInFlight.current) return;
     if (!selectedBed || !allocateForm.patientId || !allocateForm.admittingDoctor) {
       toast.error("Patient and doctor are required"); return;
     }
     const patient: any = allocatePatient || dbPatients.find((p: any) => p.id === allocateForm.patientId);
     const ward = wards.find((w) => w.id === selectedBed.wardId);
-    if (!patient || !ward) return;
+    if (!patient || !ward) { toast.error("Select a valid patient and ward"); return; }
+    admissionInFlight.current = true; setAdmitting(true);
 
     try {
       const created = await ipdService.createAdmission({
@@ -441,20 +452,21 @@ const IPD = () => {
         diagnosis: allocateForm.diagnosis || "", ward_id: ward.id, ward_name: ward.name,
         bed_id: selectedBed.id, bed_number: selectedBed.bedNumber,
         status: "Active", emergency_contact: patient.emergencyContact, insurance_info: allocateForm.insuranceInfo || "",
-      } as any);
-      await ipdService.updateBed(selectedBed.id, { status: "Occupied", patient_id: patient.id, admission_id: created.id } as any);
+      } as any, admissionKey(patient.id, selectedBed.id));
       await refetchAdmissions();
       queryClient.invalidateQueries({ queryKey: ["ipd"] });
       setBeds((prev) => prev.map((b) => b.id === selectedBed.id ? { ...b, status: "Occupied" as BedStatus, patientId: patient.id, patientName: patient.name, admissionId: created.id } : b));
+      admissionRetry.current = null;
       toast.success(`${patient.name} admitted to ${ward.name} - ${selectedBed.bedNumber}`);
+      setShowBedAllocateDialog(false);
+      setSelectedBed(null);
     } catch (err: any) {
       toast.error(err.message || "Failed to admit patient");
-    }
-    setShowBedAllocateDialog(false);
-    setSelectedBed(null);
+    } finally { admissionInFlight.current = false; setAdmitting(false); }
   };
 
   const handleAdmit = async () => {
+    if (admissionInFlight.current) return;
     if (!admitForm.patientId || !admitForm.admittingDoctor) {
       toast.error("Patient and doctor are required"); return;
     }
@@ -473,14 +485,7 @@ const IPD = () => {
     const ward = wards.find((w) => w.id === availableBed.wardId);
     if (!patient || !ward) return;
 
-    // Concurrency guard — only succeeds if the bed is still Available in the DB
-    const claimed = await ipdService.claimBed(availableBed.id, patient.id);
-    if (!claimed) {
-      toast.error("This bed is no longer available. Please select another bed.");
-      setBeds((prev) => prev.map((b) => b.id === availableBed!.id ? { ...b, status: "Occupied" as BedStatus } : b));
-      setAdmitBedId("");
-      return;
-    }
+    admissionInFlight.current = true; setAdmitting(true);
 
     try {
       const created = await ipdService.createAdmission({
@@ -491,17 +496,16 @@ const IPD = () => {
         diagnosis: admitForm.diagnosis || "", ward_id: ward.id, ward_name: ward.name,
         bed_id: availableBed.id, bed_number: availableBed.bedNumber,
         status: "Active", emergency_contact: patient.emergencyContact, insurance_info: admitForm.insuranceInfo || "",
-      } as any);
-      await ipdService.updateBed(availableBed.id, { status: "Occupied", patient_id: patient.id, admission_id: created.id } as any);
+      } as any, admissionKey(patient.id, availableBed.id));
       await refetchAdmissions();
       queryClient.invalidateQueries({ queryKey: ["ipd"] });
       setBeds((prev) => prev.map((b) => b.id === availableBed.id ? { ...b, status: "Occupied" as BedStatus, patientId: patient.id, patientName: patient.name, admissionId: created.id } : b));
       toast.success(`${patient.name} admitted — assigned to ${ward.name} / ${availableBed.bedNumber}.`);
     } catch (err: any) {
-      await ipdService.releaseBed(availableBed.id).catch(() => {});
       toast.error(err.message || "Failed to admit patient");
       return;
-    }
+    } finally { admissionInFlight.current = false; setAdmitting(false); }
+    admissionRetry.current = null;
     setShowAdmitDialog(false);
     setAdmitForm({}); setAdmitPatient(null);
     setAdmitBedId("");
@@ -870,12 +874,12 @@ const IPD = () => {
               <TableBody>
                 {filteredAdmissions.map((adm) => (
                   <TableRow key={adm.id} className="hover:bg-muted/30 cursor-pointer" onClick={() => { setSelectedAdmission(adm); setActiveTab("daily-entries"); }}>
-                    <TableCell className="font-medium">{adm.patientName}</TableCell>
+                    <TableCell className="font-medium">{adm.patientName}<span className="block text-xs text-muted-foreground">{adm.admissionNumber || `Legacy ${adm.id.slice(0, 8).toUpperCase()}`}</span></TableCell>
                     <TableCell className="text-xs text-muted-foreground">{adm.registrationNumber}</TableCell>
                     <TableCell className="text-sm">{adm.admittingDoctor}</TableCell>
                     <TableCell className="text-sm">{adm.wardName} / {adm.bedNumber}</TableCell>
                     <TableCell className="text-sm max-w-[150px] truncate">{adm.diagnosis}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{adm.admissionDate}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{istDisplayDateTime(adm.admissionDate)}</TableCell>
                     <TableCell><Badge variant="outline" className={cn("text-xs", admissionStatusColors[adm.status])}>{adm.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setSelectedAdmission(adm); setActiveTab("daily-entries"); }} title="View">
@@ -1304,7 +1308,7 @@ const IPD = () => {
       {/* ═══════════ DIALOGS ═══════════ */}
 
       {/* Bed Allocate Dialog */}
-      <Dialog open={showBedAllocateDialog} onOpenChange={setShowBedAllocateDialog}>
+      <Dialog open={showBedAllocateDialog} onOpenChange={(v) => { if (!admitting) setShowBedAllocateDialog(v); }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -1336,12 +1340,12 @@ const IPD = () => {
               <div><Label>Insurance (Optional)</Label><Input value={allocateForm.insuranceInfo} onChange={(e) => setAllocateForm({ ...allocateForm, insuranceInfo: e.target.value })} /></div>
             </div>
           )}
-          <DialogFooter><Button onClick={handleAllocateBed} className="bg-success hover:bg-success/90"><UserPlus className="h-4 w-4 mr-1" /> Assign & Admit</Button></DialogFooter>
+          <DialogFooter><Button disabled={admitting} onClick={handleAllocateBed} className="bg-success hover:bg-success/90"><UserPlus className="h-4 w-4 mr-1" /> Assign & Admit</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Quick Admit Dialog (with bed selection) */}
-      <Dialog open={showAdmitDialog} onOpenChange={setShowAdmitDialog}>
+      <Dialog open={showAdmitDialog} onOpenChange={(v) => { if (!admitting) setShowAdmitDialog(v); }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Quick Admit Patient</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground -mt-2 mb-2">Beds come live from Bed Management. Only available beds can be selected.</p>
@@ -1427,7 +1431,7 @@ const IPD = () => {
             <div><Label>Insurance Info (Optional)</Label><Input value={admitForm.insuranceInfo || ""} onChange={(e) => setAdmitForm({ ...admitForm, insuranceInfo: e.target.value })} /></div>
           </div>
           <DialogFooter>
-            <Button onClick={handleAdmit} disabled={!admitAutoAssign && !admitBedId}>Admit Patient</Button>
+            <Button onClick={handleAdmit} disabled={admitting || (!admitAutoAssign && !admitBedId)}>{admitting ? "Admitting…" : "Admit Patient"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
