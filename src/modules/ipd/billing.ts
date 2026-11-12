@@ -799,7 +799,7 @@ export const ipdBillingService = {
     kind: "advance" | "payment",
     splits: { mode: string; amount: number; reference_no?: string; notes?: string; category?: string }[],
     allowExcess = false,
-    idempotencyKey = crypto.randomUUID(),
+    idempotencyKey: string = crypto.randomUUID(),
   ) {
     return rpc("ipd_bill_add_payment", { _bill_id: billId, _kind: kind, _splits: splits, _allow_excess: allowExcess, _idempotency_key: idempotencyKey });
   },

@@ -84,7 +84,7 @@ export const ipdService = {
     return snakeToCamel(data || []) as IPDAdmission[];
   },
 
-  async createAdmission(admission: Partial<IPDAdmission>, requestId = crypto.randomUUID()): Promise<IPDAdmission> {
+  async createAdmission(admission: Partial<IPDAdmission>, requestId: string = crypto.randomUUID()): Promise<IPDAdmission> {
     const payload = camelToSnake(admission);
     if (!payload.patient_id || !payload.bed_id || !payload.admitting_doctor?.trim()) {
       throw new Error("Select a patient, doctor and available bed");

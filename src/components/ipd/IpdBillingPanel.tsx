@@ -41,6 +41,7 @@ const statusStyles: Record<string, string> = {
 
 export interface BillingAdmission {
   id: string;
+  admissionNumber?: string;
   patientId?: string | null;
   patientName: string;
   registrationNumber: string;
@@ -242,7 +243,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
       status: bill.status,
       patientName: admission.patientName,
       registrationNumber: admission.registrationNumber,
-      ipdNumber: admission.id.slice(0, 8).toUpperCase(),
+      ipdNumber: admission.admissionNumber || admission.id.slice(0, 8).toUpperCase(),
       ageGender: `${admission.age ?? "—"} / ${admission.gender || "—"}`,
       doctorName: admission.admittingDoctor || "—",
       department: admission.department || "—",
@@ -394,7 +395,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
                   <Lock className="h-3.5 w-3.5 text-primary" />
                   <span>
                     Final bill <span className="font-semibold">{bill?.billNo}</span> generated{" "}
-                    {istDisplayDateTime(bill!.finalizedAt!)}
+                    {bill?.finalizedAt ? istDisplayDateTime(bill.finalizedAt) : "—"}
                     {bill?.finalizedByName ? ` by ${bill.finalizedByName}` : ""}. Entries are locked — use a
                     recorded adjustment for any change.
                   </span>
@@ -673,7 +674,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button
               disabled={busy || !selectedService || !(Number(serviceForm.quantity) > 0)}
               onClick={async () => {
-                const ok = await run(() => ipdBillingService.addServiceCharge(bill!.id, {
+                if (!bill?.id) return;
+                const ok = await run(() => ipdBillingService.addServiceCharge(bill.id, {
                   masterId: serviceForm.masterId,
                   quantity: Number(serviceForm.quantity) || 1,
                   note: serviceForm.note.trim() || undefined,
@@ -759,7 +761,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button
               disabled={busy || !discountForm.reason.trim()}
               onClick={async () => {
-                const ok = await run(() => ipdBillingService.setDiscount(bill!.id, {
+                if (!bill?.id) return;
+                const ok = await run(() => ipdBillingService.setDiscount(bill.id, {
                   type: discountForm.type,
                   value: Number(discountForm.value) || 0,
                   reason: discountForm.reason.trim(),
@@ -863,8 +866,9 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button
               disabled={busy || !(Number(refundForm.amount) > 0) || !refundForm.reason.trim()}
               onClick={async () => {
+                if (!bill?.id) return;
                 const ok = await run(
-                  () => ipdBillingService.addRefund(bill!.id, {
+                  () => ipdBillingService.addRefund(bill.id, {
                     amount: Number(refundForm.amount), mode: refundForm.mode,
                     reason: refundForm.reason.trim(), referenceNo: refundForm.reference_no.trim() || undefined,
                   }),
@@ -888,7 +892,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button
               variant="destructive" disabled={busy || !cancelReason.trim()}
               onClick={async () => {
-                const ok = await run(() => ipdBillingService.cancel(bill!.id, cancelReason.trim()), "Bill cancelled");
+                if (!bill?.id) return;
+                const ok = await run(() => ipdBillingService.cancel(bill.id, cancelReason.trim()), "Bill cancelled");
                 if (ok) { setShowCancel(false); setCancelReason(""); }
               }}
             >Cancel bill</Button>
@@ -927,7 +932,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
             <Button
               disabled={busy || !adjustForm.reason.trim() || !adjustForm.description.trim() || !Number(adjustForm.amount)}
               onClick={async () => {
-                const ok = await run(() => ipdBillingService.postFinalAdjustment(bill!.id, {
+                if (!bill?.id) return;
+                const ok = await run(() => ipdBillingService.postFinalAdjustment(bill.id, {
                   category: adjustForm.category,
                   description: adjustForm.description.trim(),
                   amount: Number(adjustForm.amount),
