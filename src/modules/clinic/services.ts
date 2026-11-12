@@ -147,15 +147,39 @@ export const clinicService = {
     return data as { appointment_id: string; token_no: number; doctor_name: string; appointment_date: string; time_slot: string };
   },
 
-  async updateAppointment(id: string, updates: Partial<Appointment>): Promise<Appointment> {
+  async getAppointment(id: string): Promise<Appointment> {
     const { data, error } = await supabase
       .from("appointments")
-      .update(camelToSnake(updates) as any)
+      .select("*, vitals(*), prescriptions(*)")
       .eq("id", id)
-      .select()
       .single();
     if (error) throw error;
     return snakeToCamel(data) as Appointment;
+  },
+
+  async updateAppointment(id: string, updates: Partial<Appointment>, expectedStatus?: Appointment["status"]): Promise<Appointment> {
+    if (!id) throw new Error("Select an appointment before updating its status");
+    let query = supabase
+      .from("appointments")
+      .update(camelToSnake(updates) as any)
+      .eq("id", id);
+    if (expectedStatus) query = query.eq("status", expectedStatus);
+    const { data, error } = await supabase
+      // Compare-and-set prevents a stale queue from overwriting another session.
+      // The database trigger also validates Start/Cancel on every write path.
+      // Keep the existing update API and appointment ledger.
+      // query already carries hospital isolation through RLS.
+      // Returned rows, not the requested status, are the source of truth.
+      // (Use the builder below rather than starting a second update.)
+      auth.getSession();
+    void data;
+    void error;
+    const { data: updated, error: updateError } = await query
+      .select()
+      .single();
+    if (updateError?.code === "PGRST116") throw new Error("Appointment changed or is unavailable. Refresh the queue and try again.");
+    if (updateError) throw updateError;
+    return snakeToCamel(updated) as Appointment;
   },
 
   // ─── Vitals ───
