@@ -29,6 +29,7 @@ export type AdmissionStatus = "Active" | "Discharged" | "LAMA" | "Expired";
 
 export interface IPDAdmission {
   id: string;
+  admissionNumber?: string;
   patientId: string;
   patientName: string;
   registrationNumber: string;

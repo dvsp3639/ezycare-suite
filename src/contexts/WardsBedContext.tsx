@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, t
 import { istDateStr } from "@/lib/datetime";
 import { useWards as useIpdWards, useBeds as useIpdBeds } from "@/modules/ipd/hooks";
 import { ipdService } from "@/modules/ipd/services";
+import { toast } from "sonner";
 
 export type WardType = "General" | "Semi-Private" | "Private" | "ICU" | "NICU" | "Isolation" | "Maternity" | "Pediatric";
 export type BedStatus = "Available" | "Occupied" | "Under Maintenance";
@@ -212,13 +213,13 @@ export const WardsBedProvider = ({ children }: { children: ReactNode }) => {
   }, [refetchWards, refetchBeds]);
 
   const toggleBedMaintenance = useCallback(async (bedId: string) => {
-    setLocalBeds(prev => prev.map(b => {
-      if (b.id !== bedId) return b;
-      const newStatus: BedStatus = b.status === "Under Maintenance" ? "Available" : "Under Maintenance";
-      ipdService.updateBed(b.id, { status: newStatus } as any).catch(console.error);
-      return { ...b, status: newStatus };
-    }));
-  }, []);
+    const bed = localBeds.find(b => b.id === bedId);
+    if (!bed || bed.status === "Occupied") { toast.error("An occupied bed cannot be put under maintenance"); return; }
+    try {
+      await ipdService.updateBed(bedId, { status: bed.status === "Under Maintenance" ? "Available" : "Under Maintenance" });
+      await refetchBeds();
+    } catch (error: any) { toast.error(error.message || "Could not update bed status"); }
+  }, [localBeds, refetchBeds]);
 
   return (
     <WardsBedContext.Provider value={{
