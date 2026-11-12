@@ -220,6 +220,12 @@ export const ipdService = {
   },
 
   /** Save (draft) or finalise a discharge. Finalising also frees the bed and closes the admission atomically. */
+  async approveDischarge(admissionId: string, payload: Record<string, any>) {
+    const { data, error } = await supabase.rpc("approve_ipd_discharge", { _admission_id: admissionId, _payload: payload });
+    if (error) throw error;
+    return data;
+  },
+
   async saveDischarge(params: { admissionId: string; payload: Record<string, any>; finalize: boolean }) {
     const { data, error } = await supabase.rpc("save_ipd_discharge" as any, {
       _admission_id: params.admissionId,
