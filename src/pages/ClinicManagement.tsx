@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { format, startOfDay, isBefore, isToday, addDays, isSameDay } from "date-fns";
+import { format, startOfDay, isBefore, addDays, isSameDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import {
   CalendarPlus, Trash2, CheckCircle2, Save, Download, Sun, BedDouble,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { istNow, istDateStr } from "@/lib/datetime";
+import { generateSlotsFromRanges, validateSlotRanges, parseSlotTime, type SlotRange } from "@/modules/clinic/slotConfig";
 import { HeightFtInInput } from "@/components/common/HeightFtInInput";
 import { resolveLabReportUrl } from "@/lib/labReports";
 import LabReportViewerDialog, { type LabReportViewerOrder } from "@/components/diagnostics/LabReportViewerDialog";
@@ -136,12 +138,12 @@ const ClinicManagement = () => {
   const [queueFilter, setQueueFilter] = useState<string>("all");
   const [patientSearch, setPatientSearch] = useState("");
   const [editSlotDoctorId, setEditSlotDoctorId] = useState<string | null>(null);
-  const [slotDate, setSlotDate] = useState<Date>(new Date());
+  const [slotDate, setSlotDate] = useState<Date>(() => istNow());
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
 
   // Fetch schedules for selected slotDate (independent of context which is today-only)
   const slotDateStr = format(slotDate, "yyyy-MM-dd");
-  const { data: dateSchedulesRaw, refetch: refetchDateSchedules } = useDoctorSchedules(slotDateStr);
+  const { data: dateSchedulesRaw, error: scheduleLoadError, isLoading: schedulesLoading, refetch: refetchDateSchedules } = useDoctorSchedules(slotDateStr);
   const [autoCreating, setAutoCreating] = useState(false);
 
   // Refresh OP Queue data when component mounts or tab switches to queue
@@ -158,7 +160,7 @@ const ClinicManagement = () => {
 
   // Auto-create schedules for selected date if doctors don't have entries yet
   useEffect(() => {
-    if (dateSchedulesRaw === undefined || autoCreating) return; // still loading or already creating
+    if (slotDateStr < istDateStr() || dateSchedulesRaw === undefined || autoCreating) return; // still loading or already creating
     const autoCreate = async () => {
       try {
         const staffDoctors = await (await import("@/modules/staff/services")).staffService.getStaff({ role: "Doctor", status: "Active" });
@@ -217,9 +219,10 @@ const ClinicManagement = () => {
   }, [dateSchedulesRaw]);
 
   // Multi-range slot management
-  interface SlotRange { from: string; to: string; tokensPerSlot: number; }
   const [slotRanges, setSlotRanges] = useState<SlotRange[]>([]);
   const [savingSlots, setSavingSlots] = useState(false);
+  const slotSaveInFlight = useRef(false);
+  useEffect(() => { setEditSlotDoctorId(null); }, [slotDateStr]);
 
   // Removed: Add Doctor button and dialog - doctors auto-pull from staff
 
@@ -309,17 +312,17 @@ const ClinicManagement = () => {
   const printRef = useRef<HTMLDivElement>(null);
 
   // Date helpers
-  const isPastDate = isBefore(startOfDay(slotDate), startOfDay(new Date()));
-  const isTodayDate = isToday(slotDate);
+  const isPastDate = slotDateStr < istDateStr();
+  const isTodayDate = slotDateStr === istDateStr();
 
   // Live clock (minutes since midnight) so slots freeze in realtime without a reload
   const [nowMinutes, setNowMinutes] = useState(() => {
-    const n = new Date();
+    const n = istNow();
     return n.getHours() * 60 + n.getMinutes();
   });
   useEffect(() => {
     const id = setInterval(() => {
-      const n = new Date();
+      const n = istNow();
       setNowMinutes(n.getHours() * 60 + n.getMinutes());
     }, 30000);
     return () => clearInterval(id);
@@ -341,39 +344,7 @@ const ClinicManagement = () => {
 
   const editSlotDoctor = editSlotDoctorId ? dateSchedules.find((d) => d.id === editSlotDoctorId) ?? null : null;
 
-  // Helper: parse 12h time to minutes
-  const parseTime12 = (t: string): number => {
-    const [timePart, meridiem] = t.split(" ");
-    let [h, m] = timePart.split(":").map(Number);
-    if (meridiem === "PM" && h !== 12) h += 12;
-    if (meridiem === "AM" && h === 12) h = 0;
-    return h * 60 + m;
-  };
-
-  // Generate 30-min time slots from ranges
-  const generateSlotsFromRanges = (ranges: SlotRange[]): { time: string; maxPatients: number; bookedPatients: number; isActive: boolean }[] => {
-    const allSlots: { time: string; maxPatients: number; bookedPatients: number; isActive: boolean }[] = [];
-    const seen = new Set<string>();
-    for (const range of ranges) {
-      const fromMin = parseTime12(range.from);
-      let toMin = parseTime12(range.to);
-      // Overnight range (e.g. 10:00 PM → 2:00 AM) wraps past midnight
-      if (toMin <= fromMin) toMin += 24 * 60;
-      for (let t = fromMin; t < toMin; t += 30) {
-        const tm = t % (24 * 60);
-        const h24 = Math.floor(tm / 60);
-        const min = tm % 60;
-        const period = h24 < 12 ? "AM" : "PM";
-        const h12 = h24 === 0 ? 12 : h24 > 12 ? h24 - 12 : h24;
-        const timeStr = `${h12}:${min.toString().padStart(2, "0")} ${period}`;
-        if (!seen.has(timeStr)) {
-          seen.add(timeStr);
-          allSlots.push({ time: timeStr, maxPatients: range.tokensPerSlot, bookedPatients: 0, isActive: true });
-        }
-      }
-    }
-    return allSlots.sort((a, b) => parseTime12(a.time) - parseTime12(b.time));
-  };
+  const parseTime12 = parseSlotTime;
 
   // Extract ranges from existing time slots for editing
   const extractRangesFromSlots = (doc: DoctorSchedule): SlotRange[] => {
@@ -390,7 +361,7 @@ const ClinicManagement = () => {
       if (currMin - prevMin > 30 || currTokens !== prevTokens) {
         // Close previous range
         const endMin = prevMin + 30;
-        const endH24 = Math.floor(endMin / 60);
+        const endH24 = Math.floor((endMin % 1440) / 60);
         const endM = endMin % 60;
         const endPeriod = endH24 < 12 ? "AM" : "PM";
         const endH12 = endH24 === 0 ? 12 : endH24 > 12 ? endH24 - 12 : endH24;
@@ -402,7 +373,7 @@ const ClinicManagement = () => {
     }
     // Close last range
     const endMin2 = prevMin + 30;
-    const endH242 = Math.floor(endMin2 / 60);
+    const endH242 = Math.floor((endMin2 % 1440) / 60);
     const endM2 = endMin2 % 60;
     const endPeriod2 = endH242 < 12 ? "AM" : "PM";
     const endH122 = endH242 === 0 ? 12 : endH242 > 12 ? endH242 - 12 : endH242;
@@ -435,6 +406,7 @@ const ClinicManagement = () => {
     }
     return opts;
   }, []);
+  const slotValidationError = validateSlotRanges(slotRanges);
   const removeSlotRange = (idx: number) => setSlotRanges(prev => prev.filter((_, i) => i !== idx));
   const updateSlotRange = (idx: number, field: keyof SlotRange, value: string | number) => {
     setSlotRanges(prev => prev.map((r, i) => i === idx ? { ...r, [field]: value } : r));
@@ -442,41 +414,22 @@ const ClinicManagement = () => {
 
   // Save slot configuration to DB
   const handleSaveSlotConfig = async () => {
-    if (!editSlotDoctor) return;
-    // Overnight ranges are allowed (they wrap past midnight); only reject identical from/to
-    for (const range of slotRanges) {
-      if (parseTime12(range.to) === parseTime12(range.from)) {
-        toast.error("'From' and 'To' times cannot be the same");
-        return;
-      }
+    if (slotSaveInFlight.current) return;
+    if (!editSlotDoctor || isPastDate) {
+      toast.error("Select an editable doctor schedule before saving");
+      return;
     }
+    const validationError = validateSlotRanges(slotRanges);
+    if (validationError) { toast.error(validationError); return; }
+    slotSaveInFlight.current = true;
     setSavingSlots(true);
     try {
-      const newSlots = generateSlotsFromRanges(slotRanges);
-      // Merge with existing booked counts
-      const existingSlots = editSlotDoctor.timeSlots;
-      const mergedSlots = newSlots.map(ns => {
-        const existing = existingSlots.find(es => es.time === ns.time);
-        return existing ? { ...ns, bookedPatients: existing.bookedPatients } : ns;
-      });
-
-      // Persist: update schedule availability
-      await clinicService.updateSchedule(editSlotDoctor.id, {
-        availableFrom: slotRanges[0]?.from || "9:00 AM",
-        availableTo: slotRanges[slotRanges.length - 1]?.to || "5:00 PM",
-        consultationDuration: 30,
-      } as any);
-
-      // Persist time slots: delete all old slots and recreate
-      await clinicService.deleteTimeSlotsBySchedule(editSlotDoctor.id);
-      for (const slot of mergedSlots) {
-        await clinicService.createTimeSlot({
-          scheduleId: editSlotDoctor.id,
-          time: slot.time,
-          maxPatients: slot.maxPatients,
-          isActive: true,
-        });
-      }
+      await clinicService.saveSlotConfig(
+        editSlotDoctor.id, slotDateStr,
+        slotRanges[0]?.from || editSlotDoctor.availableFrom,
+        slotRanges[slotRanges.length - 1]?.to || editSlotDoctor.availableTo,
+        generateSlotsFromRanges(slotRanges),
+      );
 
       toast.success("Slot configuration saved");
       setEditSlotDoctorId(null);
@@ -485,6 +438,7 @@ const ClinicManagement = () => {
     } catch (err: any) {
       toast.error(err.message || "Error saving slot configuration");
     } finally {
+      slotSaveInFlight.current = false;
       setSavingSlots(false);
     }
   };
@@ -884,7 +838,7 @@ const ClinicManagement = () => {
         {/* ─── Doctor Slot Management ─── */}
         <TabsContent value="slots">
           <div className="flex flex-wrap items-center gap-2 mb-4">
-            <Button variant="outline" size="sm" onClick={() => setSlotDate(addDays(slotDate, -1))} disabled={isBefore(startOfDay(addDays(slotDate, -1)), startOfDay(new Date()))}>
+            <Button variant="outline" size="sm" onClick={() => setSlotDate(addDays(slotDate, -1))} disabled={isBefore(startOfDay(addDays(slotDate, -1)), startOfDay(istNow()))}>
               ‹ Prev
             </Button>
             <Popover>
@@ -899,7 +853,7 @@ const ClinicManagement = () => {
                   mode="single"
                   selected={slotDate}
                   onSelect={(d) => d && setSlotDate(d)}
-                  disabled={(date) => isBefore(startOfDay(date), startOfDay(new Date()))}
+                  disabled={(date) => isBefore(startOfDay(date), startOfDay(istNow()))}
                   initialFocus
                   className="p-3 pointer-events-auto"
                 />
@@ -909,8 +863,8 @@ const ClinicManagement = () => {
               Next ›
             </Button>
             <div className="flex items-center gap-1 ml-1">
-              <Button variant={isTodayDate ? "default" : "ghost"} size="sm" onClick={() => setSlotDate(new Date())}>Today</Button>
-              <Button variant={isSameDay(slotDate, addDays(new Date(), 1)) ? "default" : "ghost"} size="sm" onClick={() => setSlotDate(addDays(new Date(), 1))}>Tomorrow</Button>
+              <Button variant={isTodayDate ? "default" : "ghost"} size="sm" onClick={() => setSlotDate(istNow())}>Today</Button>
+              <Button variant={isSameDay(slotDate, addDays(istNow(), 1)) ? "default" : "ghost"} size="sm" onClick={() => setSlotDate(addDays(istNow(), 1))}>Tomorrow</Button>
             </div>
             {!isTodayDate && !isPastDate && (
               <Badge variant="outline" className="text-xs text-primary border-primary/30 bg-primary/5">
@@ -918,10 +872,10 @@ const ClinicManagement = () => {
               </Badge>
             )}
             <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
-              <SelectTrigger className="w-[220px] ml-auto"><SelectValue placeholder="Filter by doctor" /></SelectTrigger>
+              <SelectTrigger className="w-[220px] ml-auto"><SelectValue placeholder="Filter by doctor">{selectedDoctor === "all" ? "All Doctors" : selectedDoctor}</SelectValue></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Doctors</SelectItem>
-                {dateSchedules.map((d) => (<SelectItem key={d.id} value={d.id}>{d.doctorName}</SelectItem>))}
+                {dateSchedules.map((d) => (<SelectItem key={d.id} value={d.doctorName}>{d.doctorName}</SelectItem>))}
               </SelectContent>
             </Select>
           </div>
@@ -929,8 +883,10 @@ const ClinicManagement = () => {
             <p className="text-xs text-muted-foreground mb-3">Preparing schedules for {format(slotDate, "dd MMM yyyy")}…</p>
           )}
 
+          {scheduleLoadError && <p role="alert" className="text-sm text-destructive mb-3">Could not load doctor schedules. <Button variant="link" size="sm" onClick={() => refetchDateSchedules()}>Retry</Button></p>}
+          {schedulesLoading && <p role="status" className="text-sm text-muted-foreground mb-3">Loading schedules…</p>}
           <div className="space-y-4">
-            {dateSchedules.filter((d) => selectedDoctor === "all" || d.id === selectedDoctor).map((doc) => (
+            {dateSchedules.filter((d) => selectedDoctor === "all" || d.doctorName === selectedDoctor).map((doc) => (
               <div key={doc.id} className="bg-card rounded-xl border border-border p-5">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -944,7 +900,7 @@ const ClinicManagement = () => {
                 {isPastDate && <Badge variant="outline" className="text-xs text-muted-foreground">Read Only</Badge>}
                 <div className="flex items-center gap-4 text-xs text-muted-foreground mb-3">
                   <span className="flex items-center gap-1"><ClockIcon className="h-3.5 w-3.5" /> {doc.availableFrom} – {doc.availableTo}</span>
-                  <span>{doc.consultationDuration} min/slot</span>
+                  <span>{doc.consultationDuration} min/consultation</span>
                   <span>{doc.timeSlots.filter((s) => s.isActive).length} active slots</span>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -1024,7 +980,7 @@ const ClinicManagement = () => {
             </Popover>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="sm" onClick={() => setQueueDate(format(new Date(), "yyyy-MM-dd"))}>Today</Button>
-              <Button variant="ghost" size="sm" onClick={() => setQueueDate(format(addDays(new Date(), 1), "yyyy-MM-dd"))}>Tomorrow</Button>
+              <Button variant="ghost" size="sm" onClick={() => setQueueDate(format(addDays(istNow(), 1), "yyyy-MM-dd"))}>Tomorrow</Button>
             </div>
             <Select value={queueFilter} onValueChange={setQueueFilter}>
               <SelectTrigger className="w-[200px]"><SelectValue placeholder="Filter status" /></SelectTrigger>
@@ -1245,7 +1201,7 @@ const ClinicManagement = () => {
 
       {/* ─── Nurse Vitals Entry Dialog ─── */}
       {/* ─── Manage Slots Dialog ─── */}
-      <Dialog open={!!editSlotDoctor} onOpenChange={(v) => !v && setEditSlotDoctorId(null)}>
+      <Dialog open={!!editSlotDoctor} onOpenChange={(v) => !v && !savingSlots && setEditSlotDoctorId(null)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           {editSlotDoctor && (
             <>
@@ -1266,15 +1222,15 @@ const ClinicManagement = () => {
                         mode="single"
                         selected={slotDate}
                         onSelect={(d) => d && setSlotDate(d)}
-                        disabled={(date) => isBefore(startOfDay(date), startOfDay(new Date()))}
+                        disabled={(date) => isBefore(startOfDay(date), startOfDay(istNow()))}
                         initialFocus
                         className="p-3 pointer-events-auto"
                       />
                     </PopoverContent>
                   </Popover>
-                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(new Date())}>Today</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(addDays(new Date(), 1))}>Tomorrow</Button>
-                  <span className="text-xs text-muted-foreground">· 30-minute slots</span>
+                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(istNow())}>Today</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setSlotDate(addDays(istNow(), 1))}>Tomorrow</Button>
+                  <span className="text-xs text-muted-foreground">· 30-minute booking windows</span>
                 </div>
               </DialogHeader>
 
@@ -1337,9 +1293,10 @@ const ClinicManagement = () => {
                 </div>
               </div>
 
+              {slotValidationError && <p role="alert" className="text-sm text-destructive">{slotValidationError}</p>}
               <DialogFooter>
-                <Button variant="outline" onClick={() => setEditSlotDoctorId(null)}>Cancel</Button>
-                <Button onClick={handleSaveSlotConfig} disabled={savingSlots}>
+                <Button variant="outline" disabled={savingSlots} onClick={() => setEditSlotDoctorId(null)}>Cancel</Button>
+                <Button onClick={handleSaveSlotConfig} disabled={savingSlots || !!slotValidationError}>
                   <Save className="h-4 w-4 mr-1.5" /> {savingSlots ? "Saving…" : "Save Slots"}
                 </Button>
               </DialogFooter>
@@ -1750,7 +1707,7 @@ const ClinicManagement = () => {
                         mode="single"
                         selected={consultFollowUp}
                         onSelect={setConsultFollowUp}
-                        disabled={(date) => isBefore(date, startOfDay(new Date()))}
+                        disabled={(date) => isBefore(date, startOfDay(istNow()))}
                         initialFocus
                         className="p-3 pointer-events-auto"
                       />

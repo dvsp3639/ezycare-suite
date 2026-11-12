@@ -6599,6 +6599,16 @@ export type Database = {
         Args: { _adjustment_id: string; _approve: boolean; _notes: string }
         Returns: Json
       }
+      save_clinic_slot_config: {
+        Args: {
+          _available_from: string
+          _available_to: string
+          _schedule_date: string
+          _schedule_id: string
+          _slots: Json
+        }
+        Returns: undefined
+      }
       save_ipd_discharge: {
         Args: { _admission_id: string; _finalize?: boolean; _payload: Json }
         Returns: Json
