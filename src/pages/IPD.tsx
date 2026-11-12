@@ -55,6 +55,7 @@ import { IpdReconciliation } from "@/components/ipd/IpdReconciliation";
 
 
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 
 
@@ -145,7 +146,7 @@ const IPD = () => {
       ipdService.getBedTransfers(admId),
       ipdService.getDischargeSummary(admId),
     ]).then(([dn, nn, me, se, de, bt, ds]) => {
-      setDoctorNotes(dn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.visitDate, time: n.visitTime, doctor: n.doctor, notes: n.notes, instructions: n.instructions })));
+      setDoctorNotes(dn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.visitDate, time: n.visitTime, doctor: n.doctor, notes: n.notes, instructions: n.instructions, signedAt: n.signedAt })));
       setNurseNotes(nn as any);
       setMedicineEntries(me.map((m: any) => ({ id: m.id, admissionId: m.admissionId, date: m.entryDate, medicineName: m.medicineName, dosage: m.dosage, frequency: m.frequency, quantity: m.quantity, unitPrice: m.unitPrice, total: m.total })));
       setSurgicalEntries(se.map((s: any) => ({ id: s.id, admissionId: s.admissionId, date: s.entryDate, procedureName: s.procedureName, surgeon: s.surgeon, notes: s.notes, cost: s.cost })));
@@ -386,7 +387,7 @@ const IPD = () => {
         wardName: selectedAdmission.wardName,
         bedNumber: selectedAdmission.bedNumber,
       },
-      doctorNotes: admDoctorNotes.map((n) => ({ date: n.date, doctor: n.doctor, notes: n.notes, instructions: n.instructions })),
+      doctorNotes: admDoctorNotes.map((n) => ({ date: n.date, doctor: n.doctor, notes: n.notes, instructions: n.instructions, signedAt: n.signedAt })),
       nurseNotes: admNurseNotes as any[],
       transfers: admTransfers.map((t) => ({ fromWard: t.fromWard, fromBed: t.fromBed, toWard: t.toWard, toBed: t.toBed, transferDate: t.transferDate, reason: t.reason })),
       ctx: dischargeCtx,
@@ -612,7 +613,7 @@ const IPD = () => {
         doctor: noteForm.doctor || "Dr. Unknown", notes: noteForm.notes, instructions: noteForm.instructions,
       } as any);
       const dn = await ipdService.getDoctorNotes(selectedAdmission.id);
-      setDoctorNotes(dn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.visitDate, time: n.visitTime, doctor: n.doctor, notes: n.notes, instructions: n.instructions })));
+      setDoctorNotes(dn.map((n: any) => ({ id: n.id, admissionId: n.admissionId, date: n.visitDate, time: n.visitTime, doctor: n.doctor, notes: n.notes, instructions: n.instructions, signedAt: n.signedAt })));
       toast.success("Doctor note added");
     } catch (err: any) { toast.error(err.message || "Failed"); }
     setShowDoctorNoteDialog(false);
@@ -1109,6 +1110,12 @@ const IPD = () => {
                           </div>
                           <p className="text-sm text-foreground">{n.notes}</p>
                           {n.instructions && <p className="text-xs text-info mt-1">📋 {n.instructions}</p>}
+                          {(n as any).signedAt ? <Badge variant="outline">Signed {istDisplayDateTime((n as any).signedAt)}</Badge> : <Button size="sm" variant="outline" onClick={async () => {
+                            const { error } = await supabase.rpc("sign_ipd_doctor_note", { _note_id: n.id });
+                            if (error) { toast.error(error.message); return; }
+                            setDoctorNotes(prev => prev.map(note => note.id === n.id ? { ...note, signedAt: new Date().toISOString() } : note));
+                            toast.success("Doctor signature recorded");
+                          }}>Doctor sign-off</Button>}
                         </div>
                       ))}
                     </div>
