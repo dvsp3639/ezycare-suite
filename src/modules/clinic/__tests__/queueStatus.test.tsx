@@ -64,4 +64,34 @@ describe("confirmed queue status updates", () => {
     await act(async () => { resolve({ ...appointment, status: "In Consultation" }); await update; });
     hook.unmount();
   });
+  it("refetches a Cancelled record after a stale Start is rejected", async () => {
+    vi.mocked(clinicService.updateAppointment).mockRejectedValue(new Error("Only a Waiting appointment can be started"));
+    vi.mocked(clinicService.getAppointment).mockResolvedValue({ ...appointment, status: "Cancelled" } as any);
+    const hook = await setup();
+    await act(async () => {
+      try { await hook.result.current.updateQueueStatus(appointment.id, "In Consultation"); } catch { /* expected transition rejection */ }
+    });
+    expect(clinicService.updateAppointment).toHaveBeenCalledWith("queue-test", { status: "In Consultation" }, "Waiting");
+    expect(hook.result.current.queue[0]).toMatchObject({ id: "queue-test", tokenNo: 17, status: "Cancelled" });
+    hook.unmount();
+  });
+  it("does not write when the appointment is missing", async () => {
+    const hook = await setup();
+    await expect(hook.result.current.updateQueueStatus("missing", "Cancelled")).rejects.toThrow("Appointment is unavailable");
+    expect(clinicService.updateAppointment).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+  it("keeps the last confirmed status if failure recovery is also offline", async () => {
+    vi.mocked(clinicService.updateAppointment).mockRejectedValue(new Error("Offline"));
+    vi.mocked(clinicService.getAppointment).mockRejectedValue(new Error("Offline"));
+    const hook = await setup();
+    let error: unknown;
+    await act(async () => {
+      try { await hook.result.current.updateQueueStatus(appointment.id, "In Consultation"); } catch (e) { error = e; }
+    });
+    expect(String(error)).toContain("could not be refreshed");
+    expect(hook.result.current.queue[0].status).toBe("Waiting");
+    expect(hook.result.current.pendingQueueUpdates.size).toBe(0);
+    hook.unmount();
+  });
 });
