@@ -10,11 +10,14 @@
 - [x] Run regression and isolated browser checks; provide before/after report with testing limits.
 
 ## Complete IPD remediation
-- [ ] Atomic admission and bed allocation, independent admission numbers, authorization and audit protection.
-- [ ] Payment locking, idempotency, financial permissions and reliable billing reads.
-- [ ] Admission lifecycle, bed synchronization and reviewed historical conflict reconciliation.
-- [ ] Clinical sign-off/correction, admission-linked vitals and structured medication administration.
-- [ ] Pharmacy/lab retry, return and synchronization regression verification.
-- [ ] Discharge approval, authorized due discharge, finalization and historical correction.
-- [ ] Isolated regression/security/integration testing and implementation/readiness report.
+- [x] Atomic admission and bed allocation, independent admission numbers, authorization and audit protection (isolated checks passed).
+- [x] Payment locking, idempotency, financial permission guards and reliable billing reads (isolated checks passed).
+- [x] Add bed/admission polling and administrator historical conflict review without altering records.
+- [x] Add doctor note sign-off, append-only correction functions, admission-linked vitals and structured MAR recording.
+- [x] Add discharge approval, authorized due reason, finalized-ledger checks and transactional discharge medicines.
+- [x] Run 44 regression tests, authenticated read-only UI checks and deliver implementation/readiness report.
+- [ ] Historical conflicts and active uniqueness indexes: blocked by authorized human reconciliation; duplicates intentionally unchanged.
+- [ ] Complete staged clinical/MAR correction UI, automatic dose scheduling and discharge reopening: blocked by supervised clinical acceptance and agreed correction semantics.
+- [ ] Pharmacy/lab stock-return, retry and full journey regression verification: blocked by isolated staging hospital and role-specific test sessions.
+- [ ] Multi-session concurrency, direct-write RLS and complete discharge acceptance: blocked by independent staging sessions and full dependency-copy testing.
 - [ ] Production backup, staging-copy migration and rollback verification (requires verified backup/staging access).
