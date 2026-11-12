@@ -29,6 +29,13 @@
       "when": 1794466370806,
       "tag": "0003_ipd_payment_retry_and_permission_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794466470263,
+      "tag": "0004_ipd_discharge_approval_and_history_protection",
+      "breakpoints": true
     }
   ]
 }

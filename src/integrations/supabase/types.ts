@@ -1385,6 +1385,10 @@ export type Database = {
         Row: {
           additional_instructions: string | null
           admission_id: string
+          approved_at: string | null
+          approved_by: string | null
+          approved_payload: Json | null
+          collection_status: string | null
           condition_at_discharge: string | null
           created_at: string
           discharge_date: string
@@ -1392,6 +1396,9 @@ export type Database = {
           discharged_at: string | null
           discharged_by: string | null
           discharged_by_name: string | null
+          due_amount: number | null
+          due_approved_by: string | null
+          due_reason: string | null
           final_diagnosis: string | null
           follow_up_date: string | null
           follow_up_instructions: string | null
@@ -1407,6 +1414,10 @@ export type Database = {
         Insert: {
           additional_instructions?: string | null
           admission_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_payload?: Json | null
+          collection_status?: string | null
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
@@ -1414,6 +1425,9 @@ export type Database = {
           discharged_at?: string | null
           discharged_by?: string | null
           discharged_by_name?: string | null
+          due_amount?: number | null
+          due_approved_by?: string | null
+          due_reason?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -1429,6 +1443,10 @@ export type Database = {
         Update: {
           additional_instructions?: string | null
           admission_id?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_payload?: Json | null
+          collection_status?: string | null
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
@@ -1436,6 +1454,9 @@ export type Database = {
           discharged_at?: string | null
           discharged_by?: string | null
           discharged_by_name?: string | null
+          due_amount?: number | null
+          due_approved_by?: string | null
+          due_reason?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -6329,6 +6350,10 @@ export type Database = {
         Args: { _amount: number; _bill_id: string; _vendor_id: string }
         Returns: Json
       }
+      approve_ipd_discharge: {
+        Args: { _admission_id: string; _payload: Json }
+        Returns: Json
+      }
       billing_master_usage: {
         Args: never
         Returns: {
@@ -6598,6 +6623,10 @@ export type Database = {
           _settlements: Json
           _sources?: string[]
         }
+        Returns: Json
+      }
+      ipd_discharge_clinical_payload: {
+        Args: { _payload: Json }
         Returns: Json
       }
       ipd_require_permission: {
