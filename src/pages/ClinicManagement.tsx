@@ -872,7 +872,7 @@ const ClinicManagement = () => {
               </Badge>
             )}
             <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
-              <SelectTrigger className="w-[220px] ml-auto"><SelectValue placeholder="Filter by doctor" /></SelectTrigger>
+              <SelectTrigger className="w-[220px] ml-auto"><SelectValue placeholder="Filter by doctor">{selectedDoctor === "all" ? "All Doctors" : selectedDoctor}</SelectValue></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Doctors</SelectItem>
                 {dateSchedules.map((d) => (<SelectItem key={d.id} value={d.doctorName}>{d.doctorName}</SelectItem>))}
