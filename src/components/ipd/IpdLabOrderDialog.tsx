@@ -192,7 +192,7 @@ export const IpdLabOrdersCard = ({
   refreshToken?: number;
 }) => {
   const [reportOrder, setReportOrder] = useState<any | null>(null);
-  const { data: orders = [] } = useQuery({
+  const { data: orders = [], error, refetch } = useQuery({
     queryKey: ["ipd", "lab-orders", admissionId, refreshToken],
     queryFn: () => ipdLabService.getAdmissionLabOrders(admissionId),
     enabled: !!admissionId,
@@ -208,6 +208,7 @@ export const IpdLabOrdersCard = ({
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {error && <p role="alert" className="text-sm text-destructive">Diagnostic orders could not be loaded. <Button variant="link" onClick={() => refetch()}>Retry</Button></p>}
         {(orders as any[]).length === 0 ? (
           <p className="text-sm text-muted-foreground">No diagnostic tests ordered for this admission.</p>
         ) : (

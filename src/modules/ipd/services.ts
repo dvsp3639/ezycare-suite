@@ -47,7 +47,10 @@ export const ipdService = {
   },
 
   async updateBed(id: string, updates: Partial<Bed>): Promise<void> {
-    const { error } = await supabase.from("beds").update(camelToSnake(updates) as any).eq("id", id);
+    if (updates.status !== "Available" && updates.status !== "Under Maintenance") {
+      throw new Error("Use admission, transfer or discharge to change bed occupancy");
+    }
+    const { error } = await supabase.rpc("set_ipd_bed_maintenance", { _bed_id: id, _maintenance: updates.status === "Under Maintenance" });
     if (error) throw error;
   },
 
@@ -64,7 +67,7 @@ export const ipdService = {
   },
 
   async releaseBed(id: string): Promise<void> {
-    await supabase.from("beds").update({ status: "Available", patient_id: null, admission_id: null } as any).eq("id", id);
+    throw new Error("Beds can only be released through the approved discharge or transfer workflow");
   },
 
   async deleteBed(id: string): Promise<void> {
@@ -81,10 +84,16 @@ export const ipdService = {
     return snakeToCamel(data || []) as IPDAdmission[];
   },
 
-  async createAdmission(admission: Partial<IPDAdmission>): Promise<IPDAdmission> {
-    const { data, error } = await supabase.from("ipd_admissions").insert(camelToSnake(admission) as any).select().single();
+  async createAdmission(admission: Partial<IPDAdmission>, requestId: string = crypto.randomUUID()): Promise<IPDAdmission> {
+    const payload = camelToSnake(admission);
+    if (!payload.patient_id || !payload.bed_id || !payload.admitting_doctor?.trim()) {
+      throw new Error("Select a patient, doctor and available bed");
+    }
+    const { data, error } = await supabase.rpc("admit_ipd_patient", { _payload: payload, _request_id: requestId });
     if (error) throw error;
-    return snakeToCamel(data) as IPDAdmission;
+    const result = data as any;
+    if (!result?.success || !result.admission?.id) throw new Error(result?.error || "Admission was not confirmed");
+    return snakeToCamel(result.admission) as IPDAdmission;
   },
 
   async updateAdmission(id: string, updates: Partial<IPDAdmission>): Promise<void> {
@@ -211,6 +220,12 @@ export const ipdService = {
   },
 
   /** Save (draft) or finalise a discharge. Finalising also frees the bed and closes the admission atomically. */
+  async approveDischarge(admissionId: string, payload: Record<string, any>) {
+    const { data, error } = await supabase.rpc("approve_ipd_discharge", { _admission_id: admissionId, _payload: payload });
+    if (error) throw error;
+    return data;
+  },
+
   async saveDischarge(params: { admissionId: string; payload: Record<string, any>; finalize: boolean }) {
     const { data, error } = await supabase.rpc("save_ipd_discharge" as any, {
       _admission_id: params.admissionId,

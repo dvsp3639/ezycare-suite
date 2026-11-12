@@ -35,6 +35,7 @@ export interface DischargeFormValue {
   followUpDate: string;
   followUpInstructions: string;
   additionalInstructions: string;
+  dueReason?: string;
 }
 
 export const EMPTY_DISCHARGE_FORM: DischargeFormValue = {
@@ -101,6 +102,7 @@ interface Props {
   onRefreshFinancials?: () => void;
   /** Opens the IPD Billing workspace so the balance can be collected there. */
   onCollectPayment?: () => void;
+  onApprove?: (v: DischargeFormValue) => void;
 
   /** Builds a treatment-summary draft from the patient's actual IPD records. */
   generateSummary?: () => string;
@@ -179,7 +181,7 @@ const CANONICAL_CATEGORIES = [
   "Other Charges",
 ];
 
-export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, onCollectPayment, generateSummary, onSaveDraft, onDischarge }: Props) {
+export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft, saving, financials, financialsLoading, onRefreshFinancials, onCollectPayment, onApprove, generateSummary, onSaveDraft, onDischarge }: Props) {
   const [form, setForm] = useState<DischargeFormValue>(EMPTY_DISCHARGE_FORM);
   const [confirm, setConfirm] = useState(false);
   const [med, setMed] = useState<DischargeMedicine>(emptyMed());
@@ -790,7 +792,8 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
                     <IndianRupee className="h-4 w-4 mr-1" /> Collect Payment
                   </Button>
                 )}
-                <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving}>
+                <Input aria-label="Reason for discharge with due" placeholder="Administrator's reason for discharge with due" value={form.dueReason || ""} onChange={(e) => set("dueReason", e.target.value)} />
+                <Button variant="destructive" onClick={() => { setConfirm(false); onDischarge(form); }} disabled={saving || !form.dueReason?.trim()}>
                   {saving ? "Discharging…" : "Discharge With Due"}
                 </Button>
               </>
@@ -800,6 +803,7 @@ export function DischargeDialog({ open, onOpenChange, patient, initial, isDraft,
               </Button>
             )}
           </DialogFooter>
+          {onApprove && <Button variant="outline" disabled={saving || !canDischarge || !form.treatmentSummary.trim()} onClick={() => onApprove(form)}>Doctor sign-off &amp; approval</Button>}
         </DialogContent>
       </Dialog>
 

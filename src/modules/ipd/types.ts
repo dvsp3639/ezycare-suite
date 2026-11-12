@@ -29,6 +29,7 @@ export interface Bed {
 
 export interface IPDAdmission {
   id: string;
+  admission_number?: string;
   hospital_id: string;
   patient_id: string | null;
   patient_name: string;

@@ -720,8 +720,9 @@ export const ipdBillingService = {
    * Used by list/detail screens to label the Bill button.
    */
   async statusForAdmission(admissionId: string): Promise<{ billNo: string | null; status: string; finalized: boolean } | null> {
-    const { data } = await (supabase.from("ipd_bills" as any) as any)
+    const { data, error } = await (supabase.from("ipd_bills" as any) as any)
       .select("bill_no,status,finalized_at").eq("admission_id", admissionId).maybeSingle();
+    if (error) throw error;
     if (!data) return null;
     return { billNo: data.bill_no ?? null, status: data.status as string, finalized: !!data.finalized_at };
   },
@@ -735,6 +736,8 @@ export const ipdBillingService = {
       (supabase.from("ipd_bill_payments" as any) as any).select("*").eq("bill_id", billId).order("paid_at", { ascending: true }),
       (supabase.from("ipd_bill_audit" as any) as any).select("*").eq("bill_id", billId).order("created_at", { ascending: false }).limit(80),
     ]);
+    for (const result of [billRes, itemsRes, payRes, auditRes]) if (result.error) throw result.error;
+    if (!billRes.data) throw new Error("The current admission bill could not be loaded");
     return {
       bill: mapBill(billRes.data),
       items: ((itemsRes.data || []) as any[]).map(mapItem),
@@ -796,8 +799,9 @@ export const ipdBillingService = {
     kind: "advance" | "payment",
     splits: { mode: string; amount: number; reference_no?: string; notes?: string; category?: string }[],
     allowExcess = false,
+    idempotencyKey: string = crypto.randomUUID(),
   ) {
-    return rpc("ipd_bill_add_payment", { _bill_id: billId, _kind: kind, _splits: splits, _allow_excess: allowExcess });
+    return rpc("ipd_bill_add_payment", { _bill_id: billId, _kind: kind, _splits: splits, _allow_excess: allowExcess, _idempotency_key: idempotencyKey });
   },
 
   /** Records a refund against the bill. Reason is mandatory and audited. */

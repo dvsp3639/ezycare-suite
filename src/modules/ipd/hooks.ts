@@ -20,11 +20,11 @@ export function useWards() {
 }
 
 export function useBeds(wardId?: string) {
-  return useQuery({ queryKey: KEYS.beds(wardId), queryFn: () => ipdService.getBeds(wardId) });
+  return useQuery({ queryKey: KEYS.beds(wardId), queryFn: () => ipdService.getBeds(wardId), refetchInterval: 15000, refetchOnWindowFocus: true });
 }
 
 export function useAdmissions(status?: string) {
-  return useQuery({ queryKey: KEYS.admissions(status), queryFn: () => ipdService.getAdmissions(status) });
+  return useQuery({ queryKey: KEYS.admissions(status), queryFn: () => ipdService.getAdmissions(status), refetchInterval: 15000, refetchOnWindowFocus: true });
 }
 
 export function useDoctorNotes(admissionId: string) {
@@ -91,7 +91,7 @@ export function useCreateDoctorNote() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (note: Partial<DoctorVisitNote>) => ipdService.createDoctorNote(note),
-    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: KEYS.doctorNotes(vars.admission_id!) }),
+    onSuccess: (_, vars) => vars.admission_id ? qc.invalidateQueries({ queryKey: KEYS.doctorNotes(vars.admission_id) }) : undefined,
   });
 }
 
@@ -99,7 +99,7 @@ export function useCreateNurseNote() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (note: Partial<NurseNote>) => ipdService.createNurseNote(note),
-    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: KEYS.nurseNotes(vars.admission_id!) }),
+    onSuccess: (_, vars) => vars.admission_id ? qc.invalidateQueries({ queryKey: KEYS.nurseNotes(vars.admission_id) }) : undefined,
   });
 }
 
@@ -107,7 +107,7 @@ export function useCreateMedicineEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (entry: Partial<MedicineEntry>) => ipdService.createMedicineEntry(entry),
-    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: KEYS.medicineEntries(vars.admission_id!) }),
+    onSuccess: (_, vars) => vars.admission_id ? qc.invalidateQueries({ queryKey: KEYS.medicineEntries(vars.admission_id) }) : undefined,
   });
 }
 
@@ -115,7 +115,7 @@ export function useCreateSurgicalEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (entry: Partial<SurgicalEntry>) => ipdService.createSurgicalEntry(entry),
-    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: KEYS.surgicalEntries(vars.admission_id!) }),
+    onSuccess: (_, vars) => vars.admission_id ? qc.invalidateQueries({ queryKey: KEYS.surgicalEntries(vars.admission_id) }) : undefined,
   });
 }
 
@@ -123,7 +123,7 @@ export function useCreateDiagnosticEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (entry: Partial<DiagnosticEntry>) => ipdService.createDiagnosticEntry(entry),
-    onSuccess: (_, vars) => qc.invalidateQueries({ queryKey: KEYS.diagnosticEntries(vars.admission_id!) }),
+    onSuccess: (_, vars) => vars.admission_id ? qc.invalidateQueries({ queryKey: KEYS.diagnosticEntries(vars.admission_id) }) : undefined,
   });
 }
 

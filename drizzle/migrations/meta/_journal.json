@@ -15,6 +15,48 @@
       "when": 1794463886653,
       "tag": "0001_guard_op_queue_start_cancel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794466302430,
+      "tag": "0002_ipd_atomic_admission_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794466370806,
+      "tag": "0003_ipd_payment_retry_and_permission_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794466470263,
+      "tag": "0004_ipd_discharge_approval_and_history_protection",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794466585885,
+      "tag": "0005_ipd_structured_medication_administration_and_vitals",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794466677484,
+      "tag": "0006_ipd_clinical_corrections_and_reconciliation_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794466960791,
+      "tag": "0007_ipd_admission_cancellation_and_clinical_audit",
+      "breakpoints": true
     }
   ]
 }

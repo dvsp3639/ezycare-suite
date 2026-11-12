@@ -1385,6 +1385,10 @@ export type Database = {
         Row: {
           additional_instructions: string | null
           admission_id: string
+          approved_at: string | null
+          approved_by: string | null
+          approved_payload: Json | null
+          collection_status: string | null
           condition_at_discharge: string | null
           created_at: string
           discharge_date: string
@@ -1392,6 +1396,9 @@ export type Database = {
           discharged_at: string | null
           discharged_by: string | null
           discharged_by_name: string | null
+          due_amount: number | null
+          due_approved_by: string | null
+          due_reason: string | null
           final_diagnosis: string | null
           follow_up_date: string | null
           follow_up_instructions: string | null
@@ -1407,6 +1414,10 @@ export type Database = {
         Insert: {
           additional_instructions?: string | null
           admission_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_payload?: Json | null
+          collection_status?: string | null
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
@@ -1414,6 +1425,9 @@ export type Database = {
           discharged_at?: string | null
           discharged_by?: string | null
           discharged_by_name?: string | null
+          due_amount?: number | null
+          due_approved_by?: string | null
+          due_reason?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -1429,6 +1443,10 @@ export type Database = {
         Update: {
           additional_instructions?: string | null
           admission_id?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_payload?: Json | null
+          collection_status?: string | null
           condition_at_discharge?: string | null
           created_at?: string
           discharge_date?: string
@@ -1436,6 +1454,9 @@ export type Database = {
           discharged_at?: string | null
           discharged_by?: string | null
           discharged_by_name?: string | null
+          due_amount?: number | null
+          due_approved_by?: string | null
+          due_reason?: string | null
           final_diagnosis?: string | null
           follow_up_date?: string | null
           follow_up_instructions?: string | null
@@ -1515,34 +1536,46 @@ export type Database = {
       doctor_visit_notes: {
         Row: {
           admission_id: string
+          correction_reason: string | null
           created_at: string
           doctor: string
           hospital_id: string
           id: string
           instructions: string | null
           notes: string | null
+          parent_note_id: string | null
+          signed_at: string | null
+          signed_by: string | null
           visit_date: string
           visit_time: string | null
         }
         Insert: {
           admission_id: string
+          correction_reason?: string | null
           created_at?: string
           doctor: string
           hospital_id: string
           id?: string
           instructions?: string | null
           notes?: string | null
+          parent_note_id?: string | null
+          signed_at?: string | null
+          signed_by?: string | null
           visit_date?: string
           visit_time?: string | null
         }
         Update: {
           admission_id?: string
+          correction_reason?: string | null
           created_at?: string
           doctor?: string
           hospital_id?: string
           id?: string
           instructions?: string | null
           notes?: string | null
+          parent_note_id?: string | null
+          signed_at?: string | null
+          signed_by?: string | null
           visit_date?: string
           visit_time?: string | null
         }
@@ -1559,6 +1592,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doctor_visit_notes_parent_note_id_fkey"
+            columns: ["parent_note_id"]
+            isOneToOne: false
+            referencedRelation: "doctor_visit_notes"
             referencedColumns: ["id"]
           },
         ]
@@ -2312,9 +2352,57 @@ export type Database = {
           },
         ]
       }
+      ipd_admission_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          admission_id: string
+          created_at: string
+          details: Json
+          hospital_id: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          admission_id: string
+          created_at?: string
+          details?: Json
+          hospital_id: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          admission_id?: string
+          created_at?: string
+          details?: Json
+          hospital_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_admission_audit_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_admission_audit_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ipd_admissions: {
         Row: {
           admission_date: string
+          admission_number: string | null
+          admission_request_id: string | null
+          admission_type: string | null
           admitting_doctor: string
           age: number | null
           appointment_id: string | null
@@ -2342,6 +2430,9 @@ export type Database = {
         }
         Insert: {
           admission_date?: string
+          admission_number?: string | null
+          admission_request_id?: string | null
+          admission_type?: string | null
           admitting_doctor: string
           age?: number | null
           appointment_id?: string | null
@@ -2369,6 +2460,9 @@ export type Database = {
         }
         Update: {
           admission_date?: string
+          admission_number?: string | null
+          admission_request_id?: string | null
+          admission_type?: string | null
           admitting_doctor?: string
           age?: number | null
           appointment_id?: string | null
@@ -2603,6 +2697,7 @@ export type Database = {
           created_at: string
           hospital_id: string
           id: string
+          idempotency_key: string | null
           kind: string
           notes: string | null
           paid_at: string
@@ -2610,9 +2705,11 @@ export type Database = {
           received_by: string | null
           received_by_name: string | null
           reference_no: string | null
+          request_payload: Json | null
           source_module: string | null
           source_ref_id: string | null
           source_ref_table: string | null
+          split_index: number | null
         }
         Insert: {
           allocation_category?: string | null
@@ -2621,6 +2718,7 @@ export type Database = {
           created_at?: string
           hospital_id: string
           id?: string
+          idempotency_key?: string | null
           kind?: string
           notes?: string | null
           paid_at?: string
@@ -2628,9 +2726,11 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          request_payload?: Json | null
           source_module?: string | null
           source_ref_id?: string | null
           source_ref_table?: string | null
+          split_index?: number | null
         }
         Update: {
           allocation_category?: string | null
@@ -2639,6 +2739,7 @@ export type Database = {
           created_at?: string
           hospital_id?: string
           id?: string
+          idempotency_key?: string | null
           kind?: string
           notes?: string | null
           paid_at?: string
@@ -2646,9 +2747,11 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          request_payload?: Json | null
           source_module?: string | null
           source_ref_id?: string | null
           source_ref_table?: string | null
+          split_index?: number | null
         }
         Relationships: [
           {
@@ -2769,6 +2872,284 @@ export type Database = {
             columns: ["admission_id"]
             isOneToOne: true
             referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_medication_administrations: {
+        Row: {
+          admission_id: string
+          hospital_id: string
+          id: string
+          order_item_id: string
+          patient_id: string
+          reason: string | null
+          recorded_at: string
+          recorded_by: string
+          request_id: string
+          scheduled_at: string
+          status: string
+        }
+        Insert: {
+          admission_id: string
+          hospital_id: string
+          id?: string
+          order_item_id: string
+          patient_id: string
+          reason?: string | null
+          recorded_at?: string
+          recorded_by: string
+          request_id: string
+          scheduled_at: string
+          status: string
+        }
+        Update: {
+          admission_id?: string
+          hospital_id?: string
+          id?: string
+          order_item_id?: string
+          patient_id?: string
+          reason?: string | null
+          recorded_at?: string
+          recorded_by?: string
+          request_id?: string
+          scheduled_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_medication_administrations_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "prescription_order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_observations: {
+        Row: {
+          admission_id: string
+          blood_glucose: number | null
+          bp: string | null
+          height: number | null
+          hospital_id: string
+          id: string
+          notes: string | null
+          patient_id: string
+          pulse: number | null
+          recorded_at: string
+          recorded_by: string
+          request_id: string
+          respiratory_rate: number | null
+          spo2: number | null
+          temperature: number | null
+          weight: number | null
+        }
+        Insert: {
+          admission_id: string
+          blood_glucose?: number | null
+          bp?: string | null
+          height?: number | null
+          hospital_id: string
+          id?: string
+          notes?: string | null
+          patient_id: string
+          pulse?: number | null
+          recorded_at?: string
+          recorded_by: string
+          request_id: string
+          respiratory_rate?: number | null
+          spo2?: number | null
+          temperature?: number | null
+          weight?: number | null
+        }
+        Update: {
+          admission_id?: string
+          blood_glucose?: number | null
+          bp?: string | null
+          height?: number | null
+          hospital_id?: string
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          pulse?: number | null
+          recorded_at?: string
+          recorded_by?: string
+          request_id?: string
+          respiratory_rate?: number | null
+          spo2?: number | null
+          temperature?: number | null
+          weight?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_observations_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_observations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_observations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_operation_counters: {
+        Row: {
+          counter_key: string
+          hospital_id: string
+          value: number
+        }
+        Insert: {
+          counter_key: string
+          hospital_id: string
+          value?: number
+        }
+        Update: {
+          counter_key?: string
+          hospital_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_operation_counters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_reconciliation_reviews: {
+        Row: {
+          admission_id: string
+          decision: string
+          hospital_id: string
+          id: string
+          reason: string
+          reviewed_at: string
+          reviewed_by: string
+          snapshot: Json
+        }
+        Insert: {
+          admission_id: string
+          decision: string
+          hospital_id: string
+          id?: string
+          reason: string
+          reviewed_at?: string
+          reviewed_by: string
+          snapshot: Json
+        }
+        Update: {
+          admission_id?: string
+          decision?: string
+          hospital_id?: string
+          id?: string
+          reason?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_reconciliation_reviews_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_reconciliation_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_record_corrections: {
+        Row: {
+          admission_id: string
+          created_at: string
+          created_by: string
+          hospital_id: string
+          id: string
+          original_record: Json
+          proposed_correction: Json
+          reason: string
+          record_id: string
+          record_type: string
+        }
+        Insert: {
+          admission_id: string
+          created_at?: string
+          created_by: string
+          hospital_id: string
+          id?: string
+          original_record: Json
+          proposed_correction: Json
+          reason: string
+          record_id: string
+          record_type: string
+        }
+        Update: {
+          admission_id?: string
+          created_at?: string
+          created_by?: string
+          hospital_id?: string
+          id?: string
+          original_record?: Json
+          proposed_correction?: Json
+          reason?: string
+          record_id?: string
+          record_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_record_corrections_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_record_corrections_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
         ]
@@ -6232,8 +6613,16 @@ export type Database = {
     }
     Functions: {
       accept_prescription_order: { Args: { _order_id: string }; Returns: Json }
+      admit_ipd_patient: {
+        Args: { _payload: Json; _request_id?: string }
+        Returns: Json
+      }
       allocate_vendor_advance: {
         Args: { _amount: number; _bill_id: string; _vendor_id: string }
+        Returns: Json
+      }
+      approve_ipd_discharge: {
+        Args: { _admission_id: string; _payload: Json }
         Returns: Json
       }
       billing_master_usage: {
@@ -6287,6 +6676,10 @@ export type Database = {
             }
             Returns: Json
           }
+      cancel_ipd_admission: {
+        Args: { _admission_id: string; _reason: string }
+        Returns: Json
+      }
       cancel_ipd_medication_order: {
         Args: { _order_id: string; _reason: string }
         Returns: Json
@@ -6297,6 +6690,16 @@ export type Database = {
       }
       complete_prescription_order: {
         Args: { _order_id: string; _pharmacy_order_id?: string }
+        Returns: Json
+      }
+      correct_ipd_record: {
+        Args: {
+          _admission_id: string
+          _correction: Json
+          _reason: string
+          _record_id: string
+          _record_type: string
+        }
         Returns: Json
       }
       create_ipd_medication_order: {
@@ -6384,6 +6787,7 @@ export type Database = {
         Returns: string
       }
       expire_followup_entitlements: { Args: never; Returns: number }
+      get_ipd_reconciliation: { Args: never; Returns: Json }
       get_patient_followup_status: {
         Args: { _patient_id?: string; _registration_number?: string }
         Returns: Json
@@ -6413,15 +6817,26 @@ export type Database = {
         }
         Returns: Json
       }
-      ipd_bill_add_payment: {
-        Args: {
-          _allow_excess: boolean
-          _bill_id: string
-          _kind: string
-          _splits: Json
-        }
-        Returns: Json
-      }
+      ipd_bill_add_payment:
+        | {
+            Args: {
+              _allow_excess: boolean
+              _bill_id: string
+              _kind: string
+              _splits: Json
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _allow_excess: boolean
+              _bill_id: string
+              _idempotency_key: string
+              _kind: string
+              _splits: Json
+            }
+            Returns: Json
+          }
       ipd_bill_add_refund: {
         Args: {
           _amount: number
@@ -6496,6 +6911,14 @@ export type Database = {
         }
         Returns: Json
       }
+      ipd_discharge_clinical_payload: {
+        Args: { _payload: Json }
+        Returns: Json
+      }
+      ipd_require_permission: {
+        Args: { _hospital_id: string; _operation: string }
+        Returns: undefined
+      }
       next_lab_id: {
         Args: { _hospital_id: string; _kind: string }
         Returns: string
@@ -6546,6 +6969,21 @@ export type Database = {
         Args: { _bill_id: string }
         Returns: undefined
       }
+      record_ipd_medication_administration: {
+        Args: {
+          _admission_id: string
+          _order_item_id: string
+          _reason: string
+          _request_id: string
+          _scheduled_at: string
+          _status: string
+        }
+        Returns: Json
+      }
+      record_ipd_observation: {
+        Args: { _admission_id: string; _request_id: string; _values: Json }
+        Returns: Json
+      }
       record_medicine_pick: {
         Args: { _medicine_id: string; _query?: string }
         Returns: undefined
@@ -6595,6 +7033,10 @@ export type Database = {
         }
         Returns: Json
       }
+      review_ipd_reconciliation: {
+        Args: { _admission_id: string; _decision: string; _reason: string }
+        Returns: Json
+      }
       review_stock_adjustment: {
         Args: { _adjustment_id: string; _approve: boolean; _notes: string }
         Returns: Json
@@ -6613,8 +7055,13 @@ export type Database = {
         Args: { _admission_id: string; _finalize?: boolean; _payload: Json }
         Returns: Json
       }
+      set_ipd_bed_maintenance: {
+        Args: { _bed_id: string; _maintenance: boolean }
+        Returns: Json
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      sign_ipd_doctor_note: { Args: { _note_id: string }; Returns: Json }
       transfer_ipd_bed: {
         Args: {
           _admission_id: string
