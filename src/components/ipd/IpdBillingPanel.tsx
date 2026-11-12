@@ -74,6 +74,8 @@ type SplitRow = { mode: string; amount: string; reference_no: string };
 export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDay, profile }: Props) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
+  const paymentRetry = useRef<{ key: string; signature: string } | null>(null);
 
   const [showCustom, setShowCustom] = useState(false);
   const [customForm, setCustomForm] = useState({ category: "Other Charges", description: "", quantity: "1", unitPrice: "", note: "" });
@@ -109,7 +111,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     queryKey: key,
     enabled: open && !!admission?.id,
     retry: 1,
-    queryFn: () => ipdBillingService.load(admission!.id),
+    queryFn: () => {
+      if (!admission?.id) throw new Error("Select an admission first");
+      return ipdBillingService.load(admission.id);
+    },
   });
 
   /** Configured hospital services staff can bill on demand (Billing Master). */
@@ -129,8 +134,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
 
   const collect = useCallback(
     async (only?: readonly ChargeSource[]) => {
-      if (!admission || !data?.bill) return;
-      if (data.bill.finalizedAt || data.bill.status === "CANCELLED") return;
+      if (!admission || !data?.bill) return false;
+      if (data.bill.finalizedAt || data.bill.status === "CANCELLED") return true;
       setSyncing(true);
       try {
         const { charges, settlements, errors, loaded } = await collectSourceCharges(
@@ -157,9 +162,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
         // the charges and payments it previously imported.
         await ipdBillingService.syncCharges(data.bill.id, charges, settlements, loaded);
         await refetch();
-
+        return Object.keys(errors).length === 0;
       } catch (e: any) {
         toast.error(e?.message || "Could not refresh charges");
+        return false;
       } finally {
         setSyncing(false);
       }
@@ -196,8 +202,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     for (const i of items) map.set(i.category, [...(map.get(i.category) || []), i]);
     return BILL_CATEGORIES.filter((c) => map.has(c)).map((c) => ({
       category: c as string,
-      items: map.get(c)!,
-      subtotal: map.get(c)!.reduce((s, i) => s + i.total, 0),
+      items: map.get(c) || [],
+      subtotal: (map.get(c) || []).reduce((s, i) => s + i.total, 0),
     }));
   }, [items]);
 
@@ -210,6 +216,8 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   }, [admission]);
 
   const run = async (fn: () => Promise<any>, okMsg: string) => {
+    if (actionInFlight.current || !bill?.id || !admission?.id) return false;
+    actionInFlight.current = true;
     setBusy(true);
     try {
       await fn();
@@ -221,6 +229,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
       toast.error(err?.message || "Action failed");
       return false;
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   };
@@ -271,6 +280,7 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
   const splitTotal = splits.reduce((s, r) => s + (Number(r.amount) || 0), 0);
 
   const submitPayment = async () => {
+    if (!bill?.id || !admission?.id || actionInFlight.current) return;
     const rows = splits
       .filter((r) => Number(r.amount) > 0)
       .map((r) => ({ mode: r.mode, amount: Number(r.amount), reference_no: r.reference_no || undefined }));
@@ -287,12 +297,19 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
       if (!keep) return;
       allowExcess = true;
     }
+    const signature = JSON.stringify([bill.id, paymentKind, rows, allowExcess]);
+    if (paymentRetry.current && paymentRetry.current.signature !== signature) {
+      toast.error("Verify the previous payment in the ledger before changing a failed payment request");
+      return;
+    }
+    if (!paymentRetry.current) paymentRetry.current = { signature, key: crypto.randomUUID() };
+    const retryKey = paymentRetry.current.key;
     const ok = await run(
-      () => ipdBillingService.addPayment(bill!.id, paymentKind, rows, allowExcess),
+      () => ipdBillingService.addPayment(bill.id, paymentKind, rows, allowExcess, retryKey),
       "Payment recorded",
     );
 
-    if (ok) { setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
+    if (ok) { paymentRetry.current = null; setShowPayment(false); setSplits([{ mode: "Cash", amount: "", reference_no: "" }]); }
   };
 
   const [finalizing, setFinalizing] = useState(false);
@@ -308,13 +325,13 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
     try {
       // Always finalise on the latest ledger — ward, pharmacy, diagnostics,
       // procedures, services, discounts, advances and payments.
-      await collect();
+      const sourcesReady = await collect();
       const fresh = (await refetch()).data?.bill;
       if (fresh?.finalizedAt) {
         toast.info(`Final bill ${fresh.billNo} already exists — opening it.`);
         return;
       }
-      if (Object.keys(sourceErrors).length) {
+      if (!sourcesReady) {
         toast.error("Some charge sources failed to load. Retry them before finalising.");
         return;
       }
@@ -695,9 +712,10 @@ export function IpdBillingPanel({ open, onOpenChange, admission, wardChargePerDa
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCustom(false)}>Cancel</Button>
             <Button
-              disabled={busy || !customForm.description.trim() || !(Number(customForm.unitPrice) > 0)}
+              disabled={busy || !bill?.id || !admission?.id || isDischarged || locked || !customForm.description.trim() || !(Number(customForm.quantity) > 0) || !(Number(customForm.unitPrice) >= 0)}
               onClick={async () => {
-                const ok = await run(() => ipdBillingService.addCustomCharge(bill!.id, {
+                if (!bill?.id || !admission?.id) { toast.error("Select the current admission bill before adding a charge"); return; }
+                const ok = await run(() => ipdBillingService.addCustomCharge(bill.id, {
                   category: customForm.category,
                   description: customForm.description.trim(),
                   quantity: Number(customForm.quantity) || 1,
