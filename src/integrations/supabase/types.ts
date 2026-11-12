@@ -1536,34 +1536,46 @@ export type Database = {
       doctor_visit_notes: {
         Row: {
           admission_id: string
+          correction_reason: string | null
           created_at: string
           doctor: string
           hospital_id: string
           id: string
           instructions: string | null
           notes: string | null
+          parent_note_id: string | null
+          signed_at: string | null
+          signed_by: string | null
           visit_date: string
           visit_time: string | null
         }
         Insert: {
           admission_id: string
+          correction_reason?: string | null
           created_at?: string
           doctor: string
           hospital_id: string
           id?: string
           instructions?: string | null
           notes?: string | null
+          parent_note_id?: string | null
+          signed_at?: string | null
+          signed_by?: string | null
           visit_date?: string
           visit_time?: string | null
         }
         Update: {
           admission_id?: string
+          correction_reason?: string | null
           created_at?: string
           doctor?: string
           hospital_id?: string
           id?: string
           instructions?: string | null
           notes?: string | null
+          parent_note_id?: string | null
+          signed_at?: string | null
+          signed_by?: string | null
           visit_date?: string
           visit_time?: string | null
         }
@@ -1580,6 +1592,13 @@ export type Database = {
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "doctor_visit_notes_parent_note_id_fkey"
+            columns: ["parent_note_id"]
+            isOneToOne: false
+            referencedRelation: "doctor_visit_notes"
             referencedColumns: ["id"]
           },
         ]
@@ -3026,6 +3045,108 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "ipd_operation_counters_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_reconciliation_reviews: {
+        Row: {
+          admission_id: string
+          decision: string
+          hospital_id: string
+          id: string
+          reason: string
+          reviewed_at: string
+          reviewed_by: string
+          snapshot: Json
+        }
+        Insert: {
+          admission_id: string
+          decision: string
+          hospital_id: string
+          id?: string
+          reason: string
+          reviewed_at?: string
+          reviewed_by: string
+          snapshot: Json
+        }
+        Update: {
+          admission_id?: string
+          decision?: string
+          hospital_id?: string
+          id?: string
+          reason?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_reconciliation_reviews_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_reconciliation_reviews_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_record_corrections: {
+        Row: {
+          admission_id: string
+          created_at: string
+          created_by: string
+          hospital_id: string
+          id: string
+          original_record: Json
+          proposed_correction: Json
+          reason: string
+          record_id: string
+          record_type: string
+        }
+        Insert: {
+          admission_id: string
+          created_at?: string
+          created_by: string
+          hospital_id: string
+          id?: string
+          original_record: Json
+          proposed_correction: Json
+          reason: string
+          record_id: string
+          record_type: string
+        }
+        Update: {
+          admission_id?: string
+          created_at?: string
+          created_by?: string
+          hospital_id?: string
+          id?: string
+          original_record?: Json
+          proposed_correction?: Json
+          reason?: string
+          record_id?: string
+          record_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_record_corrections_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_record_corrections_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: false
             referencedRelation: "hospitals"
@@ -6567,6 +6688,16 @@ export type Database = {
         Args: { _order_id: string; _pharmacy_order_id?: string }
         Returns: Json
       }
+      correct_ipd_record: {
+        Args: {
+          _admission_id: string
+          _correction: Json
+          _reason: string
+          _record_id: string
+          _record_type: string
+        }
+        Returns: Json
+      }
       create_ipd_medication_order: {
         Args: { _admission_id: string; _items: Json }
         Returns: Json
@@ -6652,6 +6783,7 @@ export type Database = {
         Returns: string
       }
       expire_followup_entitlements: { Args: never; Returns: number }
+      get_ipd_reconciliation: { Args: never; Returns: Json }
       get_patient_followup_status: {
         Args: { _patient_id?: string; _registration_number?: string }
         Returns: Json
@@ -6897,6 +7029,10 @@ export type Database = {
         }
         Returns: Json
       }
+      review_ipd_reconciliation: {
+        Args: { _admission_id: string; _decision: string; _reason: string }
+        Returns: Json
+      }
       review_stock_adjustment: {
         Args: { _adjustment_id: string; _approve: boolean; _notes: string }
         Returns: Json
@@ -6921,6 +7057,7 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      sign_ipd_doctor_note: { Args: { _note_id: string }; Returns: Json }
       transfer_ipd_bed: {
         Args: {
           _admission_id: string
