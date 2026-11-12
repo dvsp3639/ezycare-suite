@@ -7,3 +7,6 @@
 - IPD admissions use one authorized database transaction for admission, bed and existing bill creation, with hospital-serialized duplicate checks and request keys; historical conflicts must never be automatically merged or renumbered.
 - IPD financial mutations lock the existing bill and payment submissions retain a request key across uncertain retries; clinical and financial history must not be silently overwritten or deleted.
 - IPD boards poll confirmed admissions and beds without creating schedules or changing unsaved clinical fields.
+- IPD monitoring uses admission-linked observations alongside the unchanged appointment-linked OPD vitals; medication administrations reference existing doctor order items and enforce one immutable record per scheduled dose.
+- IPD discharge requires a doctor-approved clinical payload, the finalized existing ledger and an administrator reason for dues; discharge medication creation and bed release share the discharge transaction.
+- IPD conflict reviews and record corrections append actor-attributed records; a review never silently applies a historical correction.

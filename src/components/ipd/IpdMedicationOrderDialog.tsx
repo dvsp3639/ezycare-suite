@@ -281,11 +281,17 @@ export function IpdMedicationOrdersCard({ admissionId, refreshToken, onChanged }
     if (!admissionId) return;
     setLoading(true);
     try { setOrders(await prescriptionOrderService.listForAdmission(admissionId)); }
-    catch { setOrders([]); }
+    catch { toast.error("Medication orders could not be refreshed. Existing orders are preserved."); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [admissionId, refreshToken]);
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(load, 15000);
+    window.addEventListener("focus", load);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", load); };
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [admissionId, refreshToken]);
 
   const confirmCancel = async () => {
     if (!cancelTarget || !reason.trim()) return;
