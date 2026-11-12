@@ -22,6 +22,13 @@
       "when": 1794466302430,
       "tag": "0002_ipd_atomic_admission_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794466370806,
+      "tag": "0003_ipd_payment_retry_and_permission_guards",
+      "breakpoints": true
     }
   ]
 }

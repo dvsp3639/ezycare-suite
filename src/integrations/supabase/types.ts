@@ -2657,6 +2657,7 @@ export type Database = {
           created_at: string
           hospital_id: string
           id: string
+          idempotency_key: string | null
           kind: string
           notes: string | null
           paid_at: string
@@ -2664,9 +2665,11 @@ export type Database = {
           received_by: string | null
           received_by_name: string | null
           reference_no: string | null
+          request_payload: Json | null
           source_module: string | null
           source_ref_id: string | null
           source_ref_table: string | null
+          split_index: number | null
         }
         Insert: {
           allocation_category?: string | null
@@ -2675,6 +2678,7 @@ export type Database = {
           created_at?: string
           hospital_id: string
           id?: string
+          idempotency_key?: string | null
           kind?: string
           notes?: string | null
           paid_at?: string
@@ -2682,9 +2686,11 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          request_payload?: Json | null
           source_module?: string | null
           source_ref_id?: string | null
           source_ref_table?: string | null
+          split_index?: number | null
         }
         Update: {
           allocation_category?: string | null
@@ -2693,6 +2699,7 @@ export type Database = {
           created_at?: string
           hospital_id?: string
           id?: string
+          idempotency_key?: string | null
           kind?: string
           notes?: string | null
           paid_at?: string
@@ -2700,9 +2707,11 @@ export type Database = {
           received_by?: string | null
           received_by_name?: string | null
           reference_no?: string | null
+          request_payload?: Json | null
           source_module?: string | null
           source_ref_id?: string | null
           source_ref_table?: string | null
+          split_index?: number | null
         }
         Relationships: [
           {
@@ -6497,15 +6506,26 @@ export type Database = {
         }
         Returns: Json
       }
-      ipd_bill_add_payment: {
-        Args: {
-          _allow_excess: boolean
-          _bill_id: string
-          _kind: string
-          _splits: Json
-        }
-        Returns: Json
-      }
+      ipd_bill_add_payment:
+        | {
+            Args: {
+              _allow_excess: boolean
+              _bill_id: string
+              _kind: string
+              _splits: Json
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _allow_excess: boolean
+              _bill_id: string
+              _idempotency_key: string
+              _kind: string
+              _splits: Json
+            }
+            Returns: Json
+          }
       ipd_bill_add_refund: {
         Args: {
           _amount: number
