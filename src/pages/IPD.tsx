@@ -50,6 +50,7 @@ import { fetchDischargeContext, computeFinancials, buildTreatmentSummary, loadBi
 import { IpdBillingPanel } from "@/components/ipd/IpdBillingPanel";
 import { ipdBillingService } from "@/modules/ipd/billing";
 import { IpdMonitoring } from "@/components/ipd/IpdMonitoring";
+import { IpdReconciliation } from "@/components/ipd/IpdReconciliation";
 
 
 
@@ -892,6 +893,7 @@ const IPD = () => {
               </TableBody>
             </Table>
           </div>
+          {roles.some(r => r.role === "hospital_admin" || r.role === "super_admin") && <IpdReconciliation onOpenAdmission={(id) => { const a = admissions.find(a => a.id === id); if (a) { setSelectedAdmission(a); setActiveTab("daily-entries"); } }} />}
         </TabsContent>
 
         {/* ════════ BED MANAGEMENT TAB ════════ */}
