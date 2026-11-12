@@ -164,16 +164,7 @@ export const clinicService = {
       .update(camelToSnake(updates) as any)
       .eq("id", id);
     if (expectedStatus) query = query.eq("status", expectedStatus);
-    const { data, error } = await supabase
-      // Compare-and-set prevents a stale queue from overwriting another session.
-      // The database trigger also validates Start/Cancel on every write path.
-      // Keep the existing update API and appointment ledger.
-      // query already carries hospital isolation through RLS.
-      // Returned rows, not the requested status, are the source of truth.
-      // (Use the builder below rather than starting a second update.)
-      auth.getSession();
-    void data;
-    void error;
+    // Compare-and-set rejects stale writes; RLS and the trigger remain authoritative.
     const { data: updated, error: updateError } = await query
       .select()
       .single();
