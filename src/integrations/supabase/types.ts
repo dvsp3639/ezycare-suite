@@ -6676,6 +6676,10 @@ export type Database = {
             }
             Returns: Json
           }
+      cancel_ipd_admission: {
+        Args: { _admission_id: string; _reason: string }
+        Returns: Json
+      }
       cancel_ipd_medication_order: {
         Args: { _order_id: string; _reason: string }
         Returns: Json
