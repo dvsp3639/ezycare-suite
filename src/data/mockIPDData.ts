@@ -54,6 +54,7 @@ export interface IPDAdmission {
 // ──── Daily Entries ────
 export interface DoctorVisitNote {
   id: string;
+  signedAt?: string;
   admissionId: string;
   date: string;
   time: string;
