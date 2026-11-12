@@ -21,8 +21,21 @@ export const clinicService = {
       .insert(camelToSnake(schedule) as any)
       .select()
       .single();
+    if (error?.code === "23505" && schedule.scheduleDate && schedule.doctorName) {
+      const existing = (await clinicService.getSchedules(schedule.scheduleDate)).find(s => s.doctorName.toLowerCase() === schedule.doctorName?.toLowerCase());
+      if (existing) return existing;
+    }
     if (error) throw error;
     return snakeToCamel(data) as DoctorSchedule;
+  },
+
+  async saveSlotConfig(scheduleId: string, scheduleDate: string, from: string, to: string, slots: { time: string; maxPatients: number }[]) {
+    if (!scheduleId || !scheduleDate) throw new Error("Select a doctor and date before saving slots");
+    const { error } = await (supabase as any).rpc("save_clinic_slot_config", {
+      _schedule_id: scheduleId, _schedule_date: scheduleDate,
+      _available_from: from, _available_to: to, _slots: slots,
+    });
+    if (error) throw error;
   },
 
   async updateSchedule(id: string, updates: Partial<DoctorSchedule>): Promise<DoctorSchedule> {

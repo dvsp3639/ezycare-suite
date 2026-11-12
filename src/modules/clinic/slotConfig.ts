@@ -22,6 +22,19 @@ export function generateSlotsFromRanges(ranges: SlotRange[]) {
   return slots.sort((a, b) => parseSlotTime(a.time) - parseSlotTime(b.time));
 }
 export function validateSlotRanges(ranges: SlotRange[]): string | null {
+  if (!ranges.length) return "At least one session is required";
+  const minutes = new Set<number>();
   for (const range of ranges) if (parseSlotTime(range.from) === parseSlotTime(range.to)) return "'From' and 'To' times cannot be the same";
+  for (const range of ranges) {
+    if (!Number.isInteger(range.tokensPerSlot) || range.tokensPerSlot < 1) return "Tokens must be a positive whole number";
+    const from = parseSlotTime(range.from);
+    let to = parseSlotTime(range.to);
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return "Choose valid session times";
+    if (to <= from) to += 1440;
+    for (let t = from; t < to; t++) {
+      if (minutes.has(t % 1440)) return "Sessions overlap. Choose separate working hours";
+      minutes.add(t % 1440);
+    }
+  }
   return null;
 }
