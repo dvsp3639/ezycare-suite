@@ -147,15 +147,30 @@ export const clinicService = {
     return data as { appointment_id: string; token_no: number; doctor_name: string; appointment_date: string; time_slot: string };
   },
 
-  async updateAppointment(id: string, updates: Partial<Appointment>): Promise<Appointment> {
+  async getAppointment(id: string): Promise<Appointment> {
     const { data, error } = await supabase
       .from("appointments")
-      .update(camelToSnake(updates) as any)
+      .select("*, vitals(*), prescriptions(*)")
       .eq("id", id)
-      .select()
       .single();
     if (error) throw error;
     return snakeToCamel(data) as Appointment;
+  },
+
+  async updateAppointment(id: string, updates: Partial<Appointment>, expectedStatus?: Appointment["status"]): Promise<Appointment> {
+    if (!id) throw new Error("Select an appointment before updating its status");
+    let query = supabase
+      .from("appointments")
+      .update(camelToSnake(updates) as any)
+      .eq("id", id);
+    if (expectedStatus) query = query.eq("status", expectedStatus);
+    // Compare-and-set rejects stale writes; RLS and the trigger remain authoritative.
+    const { data: updated, error: updateError } = await query
+      .select()
+      .single();
+    if (updateError?.code === "PGRST116") throw new Error("Appointment changed or is unavailable. Refresh the queue and try again.");
+    if (updateError) throw updateError;
+    return snakeToCamel(updated) as Appointment;
   },
 
   // ─── Vitals ───

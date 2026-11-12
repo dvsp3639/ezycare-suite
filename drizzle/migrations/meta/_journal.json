@@ -8,6 +8,13 @@
       "when": 1794461502304,
       "tag": "0000_clinic_atomic_slot_configuration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794463886653,
+      "tag": "0001_guard_op_queue_start_cancel",
+      "breakpoints": true
     }
   ]
 }

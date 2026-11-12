@@ -22,7 +22,8 @@ interface ClinicDataContextType {
   setQueue: React.Dispatch<React.SetStateAction<QueueEntry[]>>;
   clinicPatients: ClinicPatient[];
   addToQueue: (entry: Omit<QueueEntry, "id" | "tokenNo">) => void;
-  updateQueueStatus: (id: string, status: QueueEntry["status"]) => void;
+  updateQueueStatus: (id: string, status: QueueEntry["status"]) => Promise<void>;
+  pendingQueueUpdates: ReadonlySet<string>;
   updateQueueConsultation: (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => void;
   updateQueueVitals: (id: string, vitals: Vitals) => void;
   updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => Promise<LabOrder[]>;
@@ -106,6 +107,12 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(true);
   const [queueDate, setQueueDate] = useState<string>(() => istDateStr());
   const today = queueDate;
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  const queueDateRef = useRef(queueDate);
+  queueDateRef.current = queueDate;
+  const queueUpdatesInFlight = useRef(new Set<string>());
+  const [pendingQueueUpdates, setPendingQueueUpdates] = useState<ReadonlySet<string>>(new Set());
 
   const refreshData = useCallback(async () => {
     try {
@@ -162,11 +169,52 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
-  const updateQueueStatus = useCallback((id: string, status: QueueEntry["status"]) => {
-    setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, status } : q)));
-    // Persist to DB
-    clinicService.updateAppointment(id, { status } as any).catch(console.error);
+  const updateQueueStatus = useCallback(async (id: string, status: QueueEntry["status"]): Promise<void> => {
+    const entry = queueRef.current.find(q => q.id === id);
+    if (!entry) throw new Error("Appointment is unavailable. Refresh the queue and try again.");
+    if (queueUpdatesInFlight.current.has(id)) throw new Error("This appointment is already being updated.");
+    const updateDate = queueDateRef.current;
+    const applyConfirmedStatus = (actual: Appointment) => {
+      if (queueDateRef.current !== updateDate) return;
+      setQueue(prev => prev.map(q => q.id === id ? { ...q, status: actual.status } : q));
+    };
+    queueUpdatesInFlight.current.add(id);
+    setPendingQueueUpdates(new Set(queueUpdatesInFlight.current));
+    try {
+      const actual = await clinicService.updateAppointment(id, { status }, entry.status);
+      applyConfirmedStatus(actual);
+    } catch (error) {
+      // No optimistic status was applied. Reconcile an ambiguous failure or stale session.
+      try {
+        applyConfirmedStatus(await clinicService.getAppointment(id));
+      } catch {
+        throw new Error("Update could not be confirmed and the appointment could not be refreshed. Check your connection and refresh the queue.");
+      }
+      throw error;
+    } finally {
+      queueUpdatesInFlight.current.delete(id);
+      setPendingQueueUpdates(new Set(queueUpdatesInFlight.current));
+    }
   }, []);
+
+  // Refresh only appointment status (never auto-create schedules) for other sessions.
+  useEffect(() => {
+    let disposed = false;
+    const refreshQueueStatuses = async () => {
+      try {
+        const actual = await clinicService.getAppointments(queueDate);
+        if (disposed) return;
+        const byId = new Map(actual.map(a => [a.id, a]));
+        setQueue(prev => prev.map(q => {
+          const persisted = byId.get(q.id);
+          return persisted && !queueUpdatesInFlight.current.has(q.id) ? { ...q, status: persisted.status } : q;
+        }));
+      } catch { /* Keep the last confirmed status while offline. */ }
+    };
+    const timer = window.setInterval(refreshQueueStatuses, 15000);
+    window.addEventListener("focus", refreshQueueStatuses);
+    return () => { disposed = true; window.clearInterval(timer); window.removeEventListener("focus", refreshQueueStatuses); };
+  }, [queueDate]);
 
   const updateQueueConsultation = useCallback((id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => {
     setQueue((prev) =>
@@ -362,7 +410,7 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <ClinicDataContext.Provider
-      value={{ schedules, setSchedules, queue, setQueue, clinicPatients, addToQueue, updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp, incrementSlotBooked, allLabOrders, updateLabOrderStatus, updateLabOrderResults, updateLabOrderPayment, isLoading, refreshData, queueDate, setQueueDate }}
+      value={{ schedules, setSchedules, queue, setQueue, clinicPatients, addToQueue, updateQueueStatus, pendingQueueUpdates, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp, incrementSlotBooked, allLabOrders, updateLabOrderStatus, updateLabOrderResults, updateLabOrderPayment, isLoading, refreshData, queueDate, setQueueDate }}
     >
       {children}
     </ClinicDataContext.Provider>

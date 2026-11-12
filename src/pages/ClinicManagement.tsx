@@ -120,7 +120,7 @@ const ClinicManagement = () => {
   const {
     schedules, setSchedules, queue, setQueue,
     updateQueueStatus, updateQueueConsultation, updateQueueVitals, updateQueueLabOrders, updateQueueFollowUp,
-    refreshData, queueDate, setQueueDate,
+    refreshData, queueDate, setQueueDate, pendingQueueUpdates,
   } = useClinicData();
   const navigate = useNavigate();
   const { roles } = useAuth();
@@ -444,9 +444,13 @@ const ClinicManagement = () => {
   };
 
   // Queue actions
-  const handleStartConsultation = (entry: QueueEntry) => {
-    updateQueueStatus(entry.id, "In Consultation");
-    toast.success(`Started consultation for ${entry.patientName}`);
+  const handleStartConsultation = async (entry: QueueEntry) => {
+    try {
+      await updateQueueStatus(entry.id, "In Consultation");
+      toast.success(`Started consultation for ${entry.patientName}`);
+    } catch (err: any) {
+      toast.error("Could not start consultation: " + (err.message || "Please refresh the queue and try again."));
+    }
   };
 
   const handleSendToDayCare = async (entry: QueueEntry) => {
@@ -485,7 +489,7 @@ const ClinicManagement = () => {
         age: patient?.age ?? null,
       } as any);
       // The OP encounter stays intact but leaves the active queue.
-      updateQueueStatus(entry.id, "Day Care");
+      await updateQueueStatus(entry.id, "Day Care");
       setDaycareByAppointment((prev) => ({
         ...prev,
         [entry.id]: { id: (created as any).id, status: "In Progress" },
@@ -1063,7 +1067,7 @@ const ClinicManagement = () => {
                     </TableCell>
                     <TableCell className="text-right space-x-1">
                       {q.status === "Waiting" && (
-                        <Button size="sm" variant="outline" onClick={() => handleStartConsultation(q)}>Start</Button>
+                        <Button size="sm" variant="outline" disabled={pendingQueueUpdates.has(q.id)} onClick={() => handleStartConsultation(q)}>{pendingQueueUpdates.has(q.id) ? "Starting…" : "Start"}</Button>
                       )}
                       {q.status === "In Consultation" && (
                         <>
@@ -1109,6 +1113,7 @@ const ClinicManagement = () => {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={pendingQueueUpdates.has(q.id)}
                             onClick={() =>
                               setRescheduleTarget({
                                 id: q.id,
@@ -1123,7 +1128,7 @@ const ClinicManagement = () => {
                           >
                             <CalendarPlus className="h-3.5 w-3.5 mr-1" /> Reschedule
                           </Button>
-                          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelTarget(q)}>
+                          <Button size="sm" variant="ghost" disabled={pendingQueueUpdates.has(q.id)} className="text-destructive hover:text-destructive" onClick={() => setCancelTarget(q)}>
                             <X className="h-3.5 w-3.5 mr-1" /> Cancel
                           </Button>
                         </>
@@ -1836,7 +1841,7 @@ const ClinicManagement = () => {
       />
 
       {/* ─── Cancel Appointment confirmation ─── */}
-      <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && setCancelTarget(null)}>
+      <Dialog open={!!cancelTarget} onOpenChange={(o) => !o && !pendingQueueUpdates.has(cancelTarget?.id || "") && setCancelTarget(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Cancel Appointment?</DialogTitle>
@@ -1845,17 +1850,22 @@ const ClinicManagement = () => {
             {cancelTarget?.patientName} (Token {cancelTarget?.tokenNo}) will be removed from today's active queue.
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelTarget(null)}>Keep Appointment</Button>
+            <Button variant="outline" disabled={pendingQueueUpdates.has(cancelTarget?.id || "")} onClick={() => setCancelTarget(null)}>Keep Appointment</Button>
             <Button
               variant="destructive"
-              onClick={() => {
+              disabled={pendingQueueUpdates.has(cancelTarget?.id || "")}
+              onClick={async () => {
                 if (!cancelTarget) return;
-                updateQueueStatus(cancelTarget.id, "Cancelled");
-                toast.success(`Appointment cancelled for ${cancelTarget.patientName}`);
-                setCancelTarget(null);
+                try {
+                  await updateQueueStatus(cancelTarget.id, "Cancelled");
+                  toast.success(`Appointment cancelled for ${cancelTarget.patientName}`);
+                  setCancelTarget(null);
+                } catch (err: any) {
+                  toast.error("Could not cancel appointment: " + (err.message || "Please refresh the queue and try again."));
+                }
               }}
             >
-              Cancel Appointment
+              {pendingQueueUpdates.has(cancelTarget?.id || "") ? "Cancelling…" : "Cancel Appointment"}
             </Button>
           </DialogFooter>
         </DialogContent>

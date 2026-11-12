@@ -34,7 +34,7 @@ export interface Appointment {
   doctorName: string;
   timeSlot: string;
   opdType: "Normal" | "Emergency" | "Follow Up";
-  status: "Waiting" | "In Consultation" | "Completed" | "No Show";
+  status: "Waiting" | "In Consultation" | "Completed" | "No Show" | "Cancelled" | "Day Care" | "Converted to IPD";
   checkInTime: string;
   chiefComplaint?: string;
   diagnosis: string;
