@@ -36,6 +36,13 @@
       "when": 1794466470263,
       "tag": "0004_ipd_discharge_approval_and_history_protection",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794466585885,
+      "tag": "0005_ipd_structured_medication_administration_and_vitals",
+      "breakpoints": true
     }
   ]
 }

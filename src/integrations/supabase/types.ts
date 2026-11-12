@@ -2857,6 +2857,156 @@ export type Database = {
           },
         ]
       }
+      ipd_medication_administrations: {
+        Row: {
+          admission_id: string
+          hospital_id: string
+          id: string
+          order_item_id: string
+          patient_id: string
+          reason: string | null
+          recorded_at: string
+          recorded_by: string
+          request_id: string
+          scheduled_at: string
+          status: string
+        }
+        Insert: {
+          admission_id: string
+          hospital_id: string
+          id?: string
+          order_item_id: string
+          patient_id: string
+          reason?: string | null
+          recorded_at?: string
+          recorded_by: string
+          request_id: string
+          scheduled_at: string
+          status: string
+        }
+        Update: {
+          admission_id?: string
+          hospital_id?: string
+          id?: string
+          order_item_id?: string
+          patient_id?: string
+          reason?: string | null
+          recorded_at?: string
+          recorded_by?: string
+          request_id?: string
+          scheduled_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_medication_administrations_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "prescription_order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_medication_administrations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ipd_observations: {
+        Row: {
+          admission_id: string
+          blood_glucose: number | null
+          bp: string | null
+          height: number | null
+          hospital_id: string
+          id: string
+          notes: string | null
+          patient_id: string
+          pulse: number | null
+          recorded_at: string
+          recorded_by: string
+          request_id: string
+          respiratory_rate: number | null
+          spo2: number | null
+          temperature: number | null
+          weight: number | null
+        }
+        Insert: {
+          admission_id: string
+          blood_glucose?: number | null
+          bp?: string | null
+          height?: number | null
+          hospital_id: string
+          id?: string
+          notes?: string | null
+          patient_id: string
+          pulse?: number | null
+          recorded_at?: string
+          recorded_by: string
+          request_id: string
+          respiratory_rate?: number | null
+          spo2?: number | null
+          temperature?: number | null
+          weight?: number | null
+        }
+        Update: {
+          admission_id?: string
+          blood_glucose?: number | null
+          bp?: string | null
+          height?: number | null
+          hospital_id?: string
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          pulse?: number | null
+          recorded_at?: string
+          recorded_by?: string
+          request_id?: string
+          respiratory_rate?: number | null
+          spo2?: number | null
+          temperature?: number | null
+          weight?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ipd_observations_admission_id_fkey"
+            columns: ["admission_id"]
+            isOneToOne: false
+            referencedRelation: "ipd_admissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_observations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ipd_observations_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ipd_operation_counters: {
         Row: {
           counter_key: string
@@ -6682,6 +6832,21 @@ export type Database = {
       recalc_purchase_bill_payable: {
         Args: { _bill_id: string }
         Returns: undefined
+      }
+      record_ipd_medication_administration: {
+        Args: {
+          _admission_id: string
+          _order_item_id: string
+          _reason: string
+          _request_id: string
+          _scheduled_at: string
+          _status: string
+        }
+        Returns: Json
+      }
+      record_ipd_observation: {
+        Args: { _admission_id: string; _request_id: string; _values: Json }
+        Returns: Json
       }
       record_medicine_pick: {
         Args: { _medicine_id: string; _query?: string }
