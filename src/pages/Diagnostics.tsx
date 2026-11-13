@@ -26,6 +26,7 @@ import { generateLabReportPdfAsync } from "@/lib/labReportPdf";
 import { useAuth } from "@/contexts/AuthContext";
 
 import { loadLabReportConfig, classifyResult } from "@/lib/labReportConfig";
+import { resolveReferenceRange } from "@/modules/diagnostics/rangeResolution";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import { labCategoryColors } from "@/data/mockDiagnosticsData";
 import {
@@ -312,6 +313,15 @@ const Diagnostics = () => {
   };
 
   const handleOpenResultEntry = (order: DisplayLabOrder) => {
+    try {
+      if (order.category !== "Radiology") {
+        const test = (labTestCatalog as any[]).find((t) => t.name?.toLowerCase() === order.testName.toLowerCase());
+        for (const parameter of test?.parameters || []) resolveReferenceRange(parameter.ranges || [], order.patientAge, order.patientGender);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Reference ranges require laboratory review");
+      return;
+    }
     setResultOrder(order);
     setReportNotes("");
     setReportFile(null);
@@ -327,7 +337,7 @@ const Diagnostics = () => {
               parameter: p.name,
               value: "",
               unit: p.unit || "",
-              normalRange: p.ranges?.[0]?.normalRange || p.ranges?.[0]?.normal_range || "",
+              normalRange: resolveReferenceRange(p.ranges || [], order.patientAge, order.patientGender),
               isAbnormal: false,
             }))
           : [{ parameter: "", value: "", unit: "", normalRange: "", isAbnormal: false }]
@@ -709,7 +719,7 @@ const Diagnostics = () => {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 flex h-auto flex-wrap justify-start gap-1">
           <TabsTrigger value="pending"><Clock className="h-4 w-4 mr-1.5" /> Pending ({pendingOrders.length})</TabsTrigger>
           <TabsTrigger value="completed"><CheckCircle2 className="h-4 w-4 mr-1.5" /> Completed ({completedOrders.length})</TabsTrigger>
           <TabsTrigger value="cancelled"><Ban className="h-4 w-4 mr-1.5" /> Cancelled ({cancelledOrders.length})</TabsTrigger>
