@@ -326,10 +326,10 @@ function buildDoc(
 
   // ─── INVESTIGATION DETAILS ───
   const investRows: [string, string][] = [
-    ["Sample Type", input.sampleType || defaultSampleType(input.category)],
+    ["Sample Type", input.sampleType || "—"],
     ["Registered", input.registeredAt || input.orderedAt || "—"],
-    ["Collected", input.sampleCollectedAt || input.orderedAt || "—"],
-    ["Reported", input.completedAt || istDisplayDateTime()],
+    ["Collected", input.sampleCollectedAt || "—"],
+    ["Reported", input.completedAt || "—"],
     ["Collected By", input.collectedBy || "—"],
     ["Location", input.collectionLocation || hospital.name || "—"],
   ];
@@ -350,7 +350,7 @@ function buildDoc(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(90);
-  const tatLabel = `TAT: ${input.turnaroundTime || config.turnaroundTime}`;
+  const tatLabel = input.turnaroundTime ? `TAT: ${input.turnaroundTime}` : "";
   doc.text(
     isPanel ? `${input.results.length} parameters   •   ${tatLabel}` : tatLabel,
     pageWidth - M - 8,
@@ -371,9 +371,7 @@ function buildDoc(
 
   const body = input.results.map((r) => {
     const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
-    const resultCell = cls.isAbnormal
-      ? `${r.value}  ${cls.status === "high" ? "↑" : cls.status === "low" ? "↓" : ""}`.trim()
-      : r.value;
+    const resultCell = r.value;
     const row = [
       r.parameter,
       resultCell,
