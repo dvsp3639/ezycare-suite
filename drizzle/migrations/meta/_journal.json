@@ -57,6 +57,13 @@
       "when": 1794466960791,
       "tag": "0007_ipd_admission_cancellation_and_clinical_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794552480484,
+      "tag": "0008_restrict_chronic_conditions_read",
+      "breakpoints": true
     }
   ]
 }
