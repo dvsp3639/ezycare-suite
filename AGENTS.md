@@ -10,3 +10,5 @@
 - IPD monitoring uses admission-linked observations alongside the unchanged appointment-linked OPD vitals; medication administrations reference existing doctor order items and enforce one immutable record per scheduled dose.
 - IPD discharge requires a doctor-approved clinical payload, the finalized existing ledger and an administrator reason for dues; discharge medication creation and bed release share the discharge transaction.
 - IPD conflict reviews and record corrections append actor-attributed records; a review never silently applies a historical correction.
+- Laboratory classification uses strict numeric parsing and configured reference bounds only; missing/qualitative ranges remain unclassified or not applicable, never inferred critical.
+- Laboratory range resolution rejects overlapping applicability and uninterpreted legacy age bounds instead of selecting the first range.
