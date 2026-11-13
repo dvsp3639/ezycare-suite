@@ -23,6 +23,7 @@
 - [ ] Production backup, staging-copy migration and rollback verification (requires verified backup/staging access).
 
 ## Diagnostics & Laboratory remediation
+- [x] Read the new complete-remediation brief and independent audit DQA-01 through DQA-22; resume implementation rather than read-only inspection.
 - [x] Inspect existing order/result services, screens, encounter integrations, database policies and report storage access.
 - [ ] Implement atomic, idempotent encounter-linked ordering and preserve cancellation/billing history.
 - [ ] Add specimen lifecycle, safe processing transitions, collection/rejection/recollection audit.
