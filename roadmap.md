@@ -25,6 +25,10 @@
 ## Diagnostics & Laboratory remediation
 - [x] Read the new complete-remediation brief and independent audit DQA-01 through DQA-22; resume implementation rather than read-only inspection.
 - [x] Inspect existing order/result services, screens, encounter integrations, database policies and report storage access.
+- [x] Remove inferred critical/borderline thresholds and resolve age/sex ranges without first-row selection; 10 focused tests passed.
+- [x] Remove default accreditation, unsupported QR, fabricated signing/verification and TAT claims from newly generated reports; existing stored PDFs unchanged.
+- [ ] Verify generated PDF pages and compact navigation in browser; authenticated session currently fails to render Diagnostics.
+- [ ] Confirm isolated hosted staging and backup evidence before enabling database workflow changes; awaiting user-provided staging/backup confirmation.
 - [ ] Implement atomic, idempotent encounter-linked ordering and preserve cancellation/billing history.
 - [ ] Add specimen lifecycle, safe processing transitions, collection/rejection/recollection audit.
 - [ ] Implement draft results, separate verification/release permissions and immutable amendments.

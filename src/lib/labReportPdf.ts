@@ -1,7 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { istDisplayDateTime } from "./datetime";
-import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
@@ -102,15 +101,8 @@ export function generateLabReportPdf(input: LabReportPdfInput): Blob {
  */
 export async function generateLabReportPdfAsync(input: LabReportPdfInput): Promise<Blob> {
   const config = { ...DEFAULT_LAB_REPORT_CONFIG, ...(input.config || {}) };
-  let qrDataUrl: string | null = null;
-  if (config.showQrCode) {
-    const verifyUrl = `${config.verifyBaseUrl}/verify/lab/${input.reportId || input.patientRegNo || "report"}`;
-    try {
-      qrDataUrl = await QRCode.toDataURL(verifyUrl, { margin: 0, width: 256 });
-    } catch {
-      qrDataUrl = null;
-    }
-  }
+  // No working verification endpoint exists yet; suppress unsupported QR claims.
+  const qrDataUrl: string | null = null;
   let logoDataUrl: string | null = null;
   if (config.logoUrl) {
     try {
@@ -238,7 +230,8 @@ function buildDoc(
   contactLines.forEach((line, i) => doc.text(line, headerLeft, y + 28 + i * 11, { maxWidth: headerWidth }));
 
   // Accreditation chips
-  if (config.showAccreditation && config.accreditation.length) {
+  // Approval evidence is not stored yet; suppress unvalidated accreditation.
+  if (false && config.showAccreditation && config.accreditation.length) {
     const chipY = y + 28 + contactLines.length * 11 + 4;
     let chipX = headerLeft;
     doc.setFontSize(8);
@@ -374,7 +367,7 @@ function buildDoc(
     : [["Test / Parameter", "Result", "Unit", "Reference Range", "Flag"]];
 
   const flagLabel = (status: string, abnormal: boolean) =>
-    status === "high" ? "High (H)" : status === "low" ? "Low (L)" : abnormal ? "Abnormal (A)" : "Normal";
+    status === "high" ? "High (H)" : status === "low" ? "Low (L)" : abnormal ? "Abnormal (A)" : status === "normal" ? "Normal" : status === "not-applicable" ? "Not Applicable" : "Unclassified";
 
   const body = input.results.map((r) => {
     const cls = classifyResult(r.value, r.normalRange, r.isAbnormal);
@@ -482,7 +475,7 @@ function buildDoc(
     doc.setFontSize(7.5);
     doc.setTextColor(120, 120, 120);
     doc.text(
-      `Digitally signed on ${istDisplayDateTime()}`,
+      "Prepared by (not a digital signature)",
       M,
       cursorY + 54
     );
@@ -494,11 +487,7 @@ function buildDoc(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(80, 80, 80);
-  doc.text(config.pathologistName || "Consultant Pathologist", M + sigColW, cursorY + 24);
-  if (config.pathologistReg) {
-    doc.text(`Reg No: ${config.pathologistReg}`, M + sigColW, cursorY + 36);
-  }
-  doc.text(`Verified: ${input.completedAt || istDisplayDateTime()}`, M + sigColW, cursorY + 48);
+  doc.text("Verification not recorded", M + sigColW, cursorY + 24);
 
   // ─── Footer (every page) — confidentiality + page numbers ───
   const pageCount = doc.getNumberOfPages();
@@ -520,7 +509,7 @@ function buildDoc(
       .filter(Boolean)
       .join("  •  ");
     doc.text(contact, M, pageHeight - 12, { maxWidth: pageWidth / 2 - M });
-    doc.text(`TAT: ${input.turnaroundTime || config.turnaroundTime}`, pageWidth / 2 + 40, pageHeight - 12, { align: "center" });
+    if (input.turnaroundTime) doc.text(`TAT: ${input.turnaroundTime}`, pageWidth / 2 + 40, pageHeight - 12, { align: "center" });
     doc.text(`Page ${p} of ${pageCount}`, pageWidth - M, pageHeight - 12, { align: "right" });
   }
 

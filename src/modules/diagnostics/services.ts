@@ -15,6 +15,8 @@ export const diagnosticsService = {
     ]);
     const { data, error } = own;
     if (error) throw error;
+    if (master.error) throw master.error;
+    if (overrides.error) throw overrides.error;
     const hospitalTests = (data || []).map((d: any) => ({
       ...snakeToCamel(d),
       isMaster: false,

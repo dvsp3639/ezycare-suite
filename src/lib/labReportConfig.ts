@@ -38,9 +38,9 @@ export const DEFAULT_LAB_REPORT_CONFIG: LabReportConfig = {
   showTrend: true,
   showWatermark: false,
   watermarkText: "ORIGINAL",
-  showQrCode: true,
-  showAccreditation: true,
-  accreditation: ["NABL"],
+  showQrCode: false,
+  showAccreditation: false,
+  accreditation: [],
   preparedByLabel: "Prepared By",
   verifiedByLabel: "Verified By",
   pathologistName: "",
@@ -48,7 +48,7 @@ export const DEFAULT_LAB_REPORT_CONFIG: LabReportConfig = {
   confidentialityNotice:
     "This report is confidential and intended solely for the named patient and the referring clinician. Test results should always be correlated clinically.",
   customerSupport: "support@ezyop.in",
-  turnaroundTime: "Routine: 24h • STAT: 2h",
+  turnaroundTime: "",
   verifyBaseUrl: typeof window !== "undefined" ? window.location.origin : "https://ezyop.in",
   language: "en",
 };
@@ -74,7 +74,7 @@ export function saveLabReportConfig(patch: Partial<LabReportConfig>) {
 }
 
 // ─── Result classification (Normal / Borderline / Critical / High / Low) ───
-export type ResultStatus = "normal" | "borderline" | "critical" | "high" | "low";
+export type ResultStatus = "normal" | "critical" | "high" | "low" | "not-applicable" | "unclassified";
 
 export interface ResultClassification {
   status: ResultStatus;
@@ -88,15 +88,15 @@ export interface ResultClassification {
  * "70-100", "< 200", "> 40", "0.4-4.0". Returns null when the range can't be
  * parsed (e.g. textual ranges like "Non-Reactive" / "Negative").
  */
-function parseRange(range: string): { low: number | null; high: number | null } | null {
+function parseRange(range: string): { low: number | null; high: number | null; lowExclusive?: boolean; highExclusive?: boolean } | null {
   if (!range) return null;
   const cleaned = range.replace(/[,\s]/g, "").replace(/–|—/g, "-");
   const lt = cleaned.match(/^<=?(-?\d+(\.\d+)?)$/);
-  if (lt) return { low: null, high: Number(lt[1]) };
+  if (lt) return { low: null, high: Number(lt[1]), highExclusive: !cleaned.startsWith("<=") };
   const gt = cleaned.match(/^>=?(-?\d+(\.\d+)?)$/);
-  if (gt) return { low: Number(gt[1]), high: null };
+  if (gt) return { low: Number(gt[1]), high: null, lowExclusive: !cleaned.startsWith(">=") };
   const between = cleaned.match(/^(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/);
-  if (between) return { low: Number(between[1]), high: Number(between[2]) };
+  if (between && Number(between[1]) <= Number(between[2])) return { low: Number(between[1]), high: Number(between[2]) };
   return null;
 }
 
@@ -105,33 +105,22 @@ export function classifyResult(
   normalRange: string,
   fallbackAbnormal = false,
 ): ResultClassification {
-  const numeric = Number(String(value).replace(/[^\d.\-]/g, ""));
+  const raw = String(value).trim();
+  const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw) ? Number(raw) : NaN;
   const range = parseRange(normalRange);
-  if (!range || Number.isNaN(numeric) || value.trim() === "") {
-    return fallbackAbnormal
-      ? { status: "critical", label: "🔴 Abnormal", isAbnormal: true }
-      : { status: "normal", label: "🟢 Normal", isAbnormal: false };
+  if (!range || !Number.isFinite(numeric)) {
+    return {
+      status: raw && !Number.isFinite(numeric) ? "not-applicable" : "unclassified",
+      label: fallbackAbnormal ? "Abnormal (unclassified)" : raw && !Number.isFinite(numeric) ? "Not Applicable" : "Unclassified",
+      isAbnormal: fallbackAbnormal,
+    };
   }
   const { low, high } = range;
-
-  // Critical thresholds = 25% beyond the reference window.
-  const span = (high ?? 0) - (low ?? 0);
-  const margin = Math.max(Math.abs(span) * 0.25, Math.abs(high ?? low ?? 1) * 0.1);
-
-  if (low !== null && numeric < low) {
-    if (numeric < low - margin) return { status: "critical", label: "🔴 Critical Low", isAbnormal: true };
+  if (low !== null && (numeric < low || (range.lowExclusive && numeric === low))) {
     return { status: "low", label: "↓ Low", isAbnormal: true };
   }
-  if (high !== null && numeric > high) {
-    if (numeric > high + margin) return { status: "critical", label: "🔴 Critical High", isAbnormal: true };
+  if (high !== null && (numeric > high || (range.highExclusive && numeric === high))) {
     return { status: "high", label: "↑ High", isAbnormal: true };
-  }
-  // Borderline if within 5% of either edge of a two-sided range.
-  if (low !== null && high !== null) {
-    const edge = Math.abs(high - low) * 0.05;
-    if (numeric <= low + edge || numeric >= high - edge) {
-      return { status: "borderline", label: "🟡 Borderline", isAbnormal: false };
-    }
   }
   return { status: "normal", label: "🟢 Normal", isAbnormal: false };
 }
@@ -141,7 +130,8 @@ export function statusRgb(status: ResultStatus): [number, number, number] {
     case "critical": return [220, 38, 38];
     case "high":
     case "low": return [217, 119, 6];
-    case "borderline": return [202, 138, 4];
+    case "not-applicable":
+    case "unclassified": return [100, 100, 100];
     default: return [22, 163, 74];
   }
 }
