@@ -1,7 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { istDisplayDateTime } from "./datetime";
-import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 import type { HospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
 import {
@@ -102,16 +101,8 @@ export function generateLabReportPdf(input: LabReportPdfInput): Blob {
  */
 export async function generateLabReportPdfAsync(input: LabReportPdfInput): Promise<Blob> {
   const config = { ...DEFAULT_LAB_REPORT_CONFIG, ...(input.config || {}) };
-  let qrDataUrl: string | null = null;
   // No working verification endpoint exists yet; suppress unsupported QR claims.
-  if (false && config.showQrCode) {
-    const verifyUrl = `${config.verifyBaseUrl}/verify/lab/${input.reportId || input.patientRegNo || "report"}`;
-    try {
-      qrDataUrl = await QRCode.toDataURL(verifyUrl, { margin: 0, width: 256 });
-    } catch {
-      qrDataUrl = null;
-    }
-  }
+  const qrDataUrl: string | null = null;
   let logoDataUrl: string | null = null;
   if (config.logoUrl) {
     try {
