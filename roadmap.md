@@ -21,3 +21,13 @@
 - [ ] Pharmacy/lab stock-return, retry and full journey regression verification: blocked by isolated staging hospital and role-specific test sessions.
 - [ ] Multi-session concurrency, direct-write RLS and complete discharge acceptance: blocked by independent staging sessions and full dependency-copy testing.
 - [ ] Production backup, staging-copy migration and rollback verification (requires verified backup/staging access).
+
+## Diagnostics & Laboratory remediation
+- [x] Inspect existing order/result services, screens, encounter integrations, database policies and report storage access.
+- [ ] Implement atomic, idempotent encounter-linked ordering and preserve cancellation/billing history.
+- [ ] Add specimen lifecycle, safe processing transitions, collection/rejection/recollection audit.
+- [ ] Implement draft results, separate verification/release permissions and immutable amendments.
+- [ ] Secure report access and configured critical-result acknowledgement without inventing medical thresholds.
+- [ ] Audit catalog, reconcile existing billing integrations, improve queue accuracy and pagination without redesign.
+- [ ] Run isolated synthetic end-to-end, permission, concurrency, PDF and integration tests.
+- [ ] Deliver evidence-based readiness report and migration/rollback guidance; verify staging and backup prerequisites before production changes.
