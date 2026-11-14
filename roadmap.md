@@ -37,3 +37,14 @@
 - [ ] Audit catalog, reconcile existing billing integrations, improve queue accuracy and pagination without redesign.
 - [ ] Run isolated synthetic end-to-end, permission, concurrency, PDF and integration tests.
 - [ ] Deliver evidence-based readiness report and migration/rollback guidance; verify staging and backup prerequisites before production changes.
+
+## Accounts & Revenue complete remediation
+- [x] Read the complete supplied brief and original independent audit ARQA-01 through ARQA-24; inspect Accounts, Payables, financial source linkage and live database metadata.
+- [ ] Confirm an isolated backend copy and recent restorable backup before applying financial migrations; the current backend is shared with production.
+- [ ] Complete source ownership, collection-date and accounting-policy mapping; agree fine-grained financial permissions and tax/return policies.
+- [ ] Correct authoritative IPD reporting, source deduplication, Day Care Diagnostics recognition, partial receivables and split collections.
+- [ ] Harden supplier posting, advance allocation, purchase returns, future invoice uniqueness, permissions and immutable audit with isolated regression evidence.
+- [ ] Replace unsafe header-only purchase posting and hard deletion with existing procurement and reasoned audited correction workflows.
+- [ ] Repair cash/accrual reporting, GST limitations, IST filtering, errors, pagination, exports, print and tenant-scoped refresh without redesign.
+- [ ] Produce historical reconciliation review reports without changing original figures or references.
+- [ ] Run synthetic financial, security, concurrency, cross-module, print/export and recovery acceptance tests; deliver findings-to-fix readiness report.
