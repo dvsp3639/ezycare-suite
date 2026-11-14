@@ -64,6 +64,13 @@
       "when": 1794552480484,
       "tag": "0008_restrict_chronic_conditions_read",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794643190929,
+      "tag": "0009_tenant_checks_and_billing_guards",
+      "breakpoints": true
     }
   ]
 }
