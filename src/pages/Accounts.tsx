@@ -590,17 +590,17 @@ const KpiCard = ({ label, value, icon, accent, subtitle, loading }: { label: str
   return (
     <Card>
       <CardContent className="pt-6">
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
+        <div className="relative">
+          <div className="min-w-0">
             <div className="text-xs text-muted-foreground uppercase tracking-wide">{label}</div>
             {loading ? <Skeleton className="h-8 w-28 mt-2" /> : (
-              <div className="text-2xl font-bold mt-1 tabular-nums flex items-center">
+              <div className="text-xl lg:text-2xl font-bold mt-1 tabular-nums flex flex-wrap items-center break-all">
                 <IndianRupee className="h-5 w-5" />{value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
             )}
             {subtitle && <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>}
           </div>
-          <div className={`p-2 rounded-lg ${colorClass}`}>{icon}</div>
+          <div className={`absolute right-0 top-0 p-1 rounded-md ${colorClass}`}>{icon}</div>
         </div>
       </CardContent>
     </Card>
