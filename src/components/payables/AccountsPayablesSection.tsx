@@ -4,16 +4,32 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertTriangle, Banknote, IndianRupee, Receipt, Undo2, Wallet } from "lucide-react";
 import { usePayableInvoices, usePurchaseReturns, useVendorPayments } from "@/modules/payables/hooks";
 import { payablesService } from "@/modules/payables/services";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { istDisplayDateTime } from "@/lib/datetime";
 
 const inr = (n: number) => `₹${(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 export function AccountsPayablesSection() {
-  const { data: invoices = [] } = usePayableInvoices();
-  const { data: payments = [] } = useVendorPayments();
-  const { data: returns = [] } = usePurchaseReturns();
+  const invoicesQuery = usePayableInvoices();
+  const paymentsQuery = useVendorPayments();
+  const returnsQuery = usePurchaseReturns();
+  const invoices = invoicesQuery.data || [];
+  const payments = paymentsQuery.data || [];
+  const returns = returnsQuery.data || [];
 
   const totals = useMemo(() => payablesService.summarise(invoices, payments, returns), [invoices, payments, returns]);
   const summaries = useMemo(() => payablesService.supplierSummaries(invoices, payments, returns), [invoices, payments, returns]);
+
+  if (invoicesQuery.error || paymentsQuery.error || returnsQuery.error) return (
+    <div role="alert" className="border border-destructive p-4 text-destructive">
+      <p>Supplier balances unavailable. Incomplete balances are not shown.</p>
+      <Button variant="outline" className="mt-2" onClick={() => {
+        invoicesQuery.refetch(); paymentsQuery.refetch(); returnsQuery.refetch();
+      }}>Retry</Button>
+    </div>
+  );
+  if (invoicesQuery.isLoading || paymentsQuery.isLoading || returnsQuery.isLoading) return <Skeleton className="h-64 w-full" />;
 
   const cards = [
     { label: "Total Purchases", value: totals.totalPurchases, icon: Receipt },
@@ -26,6 +42,7 @@ export function AccountsPayablesSection() {
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">All-time supplier ledger · current balances · Generated {istDisplayDateTime()} IST</p>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         {cards.map((c) => (
           <Card key={c.label}>
@@ -40,7 +57,7 @@ export function AccountsPayablesSection() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Supplier payables</CardTitle>
-          <CardDescription>Vendor liabilities only — patient revenue is reported separately. Manage payments in Inventory → Payables.</CardDescription>
+          <CardDescription>All-time vendor liabilities, independent of the Accounts period. Patient revenue is separate.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border max-h-[500px] overflow-auto">

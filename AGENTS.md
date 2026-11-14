@@ -14,3 +14,7 @@
 - Laboratory range resolution rejects overlapping applicability and uninterpreted legacy age bounds instead of selecting the first range.- Privileged database functions verify the caller belongs to the target row's hospital via `user_in_hospital`, never a NULL-tolerant `get_user_hospital_id` comparison; multi-hospital users must not bypass tenancy.
 - Edge functions that spend AI credits or use the service role validate the caller with `_shared/auth.ts`; anonymous calls are rejected.
 - Day Care bill payment state and totals are set only by server functions/triggers; client inserts are forced to Pending.
+- Accounts display arithmetic uses minor-unit aggregation and IST half-open timestamp filters; PostgreSQL numeric remains authoritative for posting.
+- Accounts financial reads reject failed pages instead of reporting partial totals; capped supplier detail arrays must not be presented as complete balances.
+- Accounts may not delete financial history or create arbitrary paid purchase headers; procurement and audited correction workflows own those writes.
+- Accounts reports remain explicitly provisional until source ownership, payment-event coverage and accounting policies are verified; recorded tax must not be inferred into jurisdiction-specific splits.
