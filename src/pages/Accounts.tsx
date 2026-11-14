@@ -488,10 +488,10 @@ const Accounts = () => {
                 <CardTitle className="text-base">Provisional Operating Statement</CardTitle>
                 <CardDescription>{reportHospital || "Hospital identity unavailable"} · {format(parseISO(from), "dd/MM/yyyy")} to {format(parseISO(to), "dd/MM/yyyy")} · Mixed source basis · Generated {istDisplayDateTime()} IST</CardDescription>
               </div>
-              <Button size="sm" variant="outline" className="accounts-no-print" onClick={() => window.print()}><Printer className="h-4 w-4 mr-1" /> Print</Button>
+              <Button size="sm" variant="outline" className="accounts-no-print" disabled={loadingRev || loadingExp || loadingPurchases || !reportHospital} onClick={() => window.print()}><Printer className="h-4 w-4 mr-1" /> Print</Button>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4 max-w-2xl">
+              {loadingRev || loadingExp || loadingPurchases ? <Skeleton className="h-64 w-full" /> : <div className="space-y-4 max-w-2xl">
                 <div>
                   <h3 className="font-semibold text-success mb-2 flex items-center gap-2"><ArrowUpRight className="h-4 w-4" /> INCOME</h3>
                   <div className="space-y-1 pl-4">
@@ -531,7 +531,7 @@ const Accounts = () => {
                     </div>
                   </div>
                 </div>
-              </div>
+              </div>}
             </CardContent>
           </Card>
         </TabsContent>
