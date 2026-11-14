@@ -1,3 +1,4 @@
+import { getAuthedUser, unauthorized } from "../_shared/auth.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 
 const GATEWAY = 'https://ai.gateway.lovable.dev/v1/chat/completions';
@@ -58,6 +59,7 @@ Rules:
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (!(await getAuthedUser(req))) return unauthorized(corsHeaders);
   try {
     const { fileBase64, mimeType, hint } = await req.json();
     if (!fileBase64 || !mimeType) {

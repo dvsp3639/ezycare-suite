@@ -314,11 +314,15 @@ export const daycareService = {
   async searchActiveSessions(query: string): Promise<any[]> {
     const q = query.trim();
     if (q.length < 2) return [];
+    // Strip filter-syntax characters and quote the value so search text can never alter the query.
+    const safe = q.replace(/[^\p{L}\p{N}\s.\-\/]/gu, "").slice(0, 80);
+    if (safe.trim().length < 2) return [];
+    const like = `"%${safe}%"`;
     const { data, error } = await supabase
       .from("daycare_sessions")
       .select("*")
       .neq("status", "Completed")
-      .or(`patient_name.ilike.%${q}%,registration_number.ilike.%${q}%,mobile.ilike.%${q}%`)
+      .or(`patient_name.ilike.${like},registration_number.ilike.${like},mobile.ilike.${like}`)
       .order("created_at", { ascending: false })
       .limit(15);
     if (error) throw error;

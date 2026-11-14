@@ -7075,6 +7075,10 @@ export type Database = {
         Args: { _appointment_id: string; _diagnosis?: string; _items: Json }
         Returns: Json
       }
+      user_in_hospital: {
+        Args: { _hospital_id: string; _user_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       ai_event_status: "success" | "error" | "low_confidence" | "blocked"

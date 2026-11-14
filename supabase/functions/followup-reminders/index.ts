@@ -1,3 +1,4 @@
+import { getAuthedUser, unauthorized } from "../_shared/auth.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -18,10 +19,19 @@ function buildMessage(p: {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
+  const caller = await getAuthedUser(req);
+  if (!caller) return unauthorized(corsHeaders);
+
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
     const hospitalFilter: string | undefined = body?.hospital_id;
+    // Callers may only process reminders for a hospital they belong to (super admins: any).
+    if (!caller.isSuperAdmin) {
+      if (!hospitalFilter || !caller.hospitalIds.includes(hospitalFilter)) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
 
     await admin.rpc("expire_followup_entitlements");
 
