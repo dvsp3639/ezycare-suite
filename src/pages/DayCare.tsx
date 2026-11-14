@@ -222,10 +222,12 @@ const DayCare = () => {
       createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }),
     };
     try {
-      await daycareService.createBill(
-        { session_id: billingPatientId, subtotal: billingSubtotal, discount: billingDiscount, tax: billingTax, grand_total: billingGrandTotal, payment_status: paymentStatus, payment_mode: paymentStatus === "Paid" ? billingPaymentMode : null, hospital_id: hospitalId } as any,
+      const created = await daycareService.createBill(
+        { session_id: billingPatientId, subtotal: billingSubtotal, discount: billingDiscount, tax: billingTax, grand_total: billingGrandTotal, payment_status: "Pending", hospital_id: hospitalId } as any,
         billingItems.map((i) => ({ description: i.description, category: i.category, qty: i.qty, unit_price: i.unitPrice, total: i.total, hospital_id: hospitalId }))
       );
+      // Payment is recorded only through the server-side payment function.
+      if (paymentStatus === "Paid") await daycareService.markBillPaid((created as any).id, billingPaymentMode);
       await daycareService.updateSession(billingPatientId, { status: "Completed" } as any);
       setPatients((prev) => prev.map((p) => p.id === billingPatientId ? { ...p, bill, status: "Completed" as const } : p));
       toast({ title: paymentStatus === "Paid" ? "Bill Paid" : "Bill Saved", description: `₹${billingGrandTotal.toLocaleString()}` });

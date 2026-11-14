@@ -163,10 +163,16 @@ const Accounts = () => {
   };
 
   // ─── CSV Export ───
+  // Neutralises spreadsheet formula prefixes so stored text can never execute when opened in Excel.
+  const csvCell = (v: unknown) => {
+    let t = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return JSON.stringify(t);
+  };
   const exportCsv = (rows: any[], filename: string) => {
     if (!rows.length) return toast.error("Nothing to export");
     const headers = Object.keys(rows[0]);
-    const csv = [headers.join(","), ...rows.map(r => headers.map(h => JSON.stringify(r[h] ?? "")).join(","))].join("\n");
+    const csv = [headers.join(","), ...rows.map(r => headers.map(h => csvCell(r[h])).join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
