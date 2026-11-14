@@ -1,4 +1,4 @@
-import { financialPeriod, readAllPages } from "./reporting";
+import { financialDate, financialPeriod, readAllPages } from "./reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { snakeToCamel, camelToSnake } from "@/lib/caseConverter";
 import type {
@@ -132,7 +132,7 @@ export const accountsService = {
       if (amount <= 0) return;
       txns.push({
         id: `lab-${l.id}`,
-        date: String(l.ordered_at).slice(0, 10),
+        date: financialDate(l.ordered_at),
         source: "Diagnostics",
         reference: l.patient_reg_no,
         patient: l.patient_name,
@@ -149,7 +149,7 @@ export const accountsService = {
       const adm = d.ipd_admissions || {};
       txns.push({
         id: `ipd-${d.id}`,
-        date: String(d.discharge_date).slice(0, 10),
+        date: financialDate(d.discharge_date),
         source: "IPD",
         reference: adm.registration_number || "—",
         patient: adm.patient_name || "—",
@@ -166,7 +166,7 @@ export const accountsService = {
       const s = b.daycare_sessions || {};
       txns.push({
         id: `dc-${b.id}`,
-        date: String(b.created_at).slice(0, 10),
+        date: financialDate(b.created_at),
         source: "Day Care",
         reference: s.registration_number || "—",
         patient: s.patient_name || "—",

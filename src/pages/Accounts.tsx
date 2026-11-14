@@ -1,4 +1,6 @@
 import { useState, useMemo, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +48,15 @@ const Accounts = () => {
   const { roles } = useAuth();
   const expenseInFlight = useRef(false);
   const hospitalId = roles?.[0]?.hospital_id || "";
+  const { data: reportHospital } = useQuery({
+    queryKey: ["accounts", "hospital-label", hospitalId],
+    enabled: !!hospitalId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("hospitals").select("name").eq("id", hospitalId).single();
+      if (error) throw error;
+      return data.name;
+    },
+  });
 
   const [preset, setPreset] = useState<Preset>("month");
   const [from, setFrom] = useState(format(startOfMonth(istNow()), "yyyy-MM-dd"));
@@ -475,7 +486,7 @@ const Accounts = () => {
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base">Provisional Operating Statement</CardTitle>
-                <CardDescription>{format(parseISO(from), "dd/MM/yyyy")} to {format(parseISO(to), "dd/MM/yyyy")} · Mixed source basis · Generated {istDisplayDateTime()} IST</CardDescription>
+                <CardDescription>{reportHospital || "Hospital identity unavailable"} · {format(parseISO(from), "dd/MM/yyyy")} to {format(parseISO(to), "dd/MM/yyyy")} · Mixed source basis · Generated {istDisplayDateTime()} IST</CardDescription>
               </div>
               <Button size="sm" variant="outline" className="accounts-no-print" onClick={() => window.print()}><Printer className="h-4 w-4 mr-1" /> Print</Button>
             </CardHeader>
