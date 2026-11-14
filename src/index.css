@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -120,6 +118,29 @@
 @media print {
   body * {
     visibility: hidden;
+  }
+
+  .accounts-print-root,
+  .accounts-print-root * {
+    visibility: visible;
+  }
+
+  .accounts-print-root {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    padding: 24pt;
+    color: hsl(var(--foreground));
+    background: hsl(var(--background));
+  }
+
+  .accounts-print-root .accounts-no-print {
+    display: none;
+  }
+
+  .accounts-print-root .recharts-responsive-container {
+    break-inside: avoid;
   }
 
   .diagnostics-print-root,

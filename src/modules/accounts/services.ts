@@ -1,3 +1,4 @@
+import { financialDate, financialPeriod, readAllPages } from "./reporting";
 import { supabase } from "@/integrations/supabase/client";
 import { snakeToCamel, camelToSnake } from "@/lib/caseConverter";
 import type {
@@ -13,8 +14,7 @@ export const accountsService = {
     let q = supabase.from("operating_expenses").select("*").order("expense_date", { ascending: false });
     if (from) q = q.gte("expense_date", from);
     if (to) q = q.lte("expense_date", to);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await readAllPages<any>((start, end) => q.order("id").range(start, end));
     return snakeToCamel(data || []) as OperatingExpense[];
   },
 
@@ -28,9 +28,8 @@ export const accountsService = {
     return snakeToCamel(data) as OperatingExpense;
   },
 
-  async deleteOperatingExpense(id: string): Promise<void> {
-    const { error } = await supabase.from("operating_expenses").delete().eq("id", id);
-    if (error) throw error;
+  async deleteOperatingExpense(_id: string): Promise<void> {
+    throw new Error("Expense history cannot be deleted; an audited correction workflow is required");
   },
 
   // ─── Purchase Bills ───
@@ -38,29 +37,22 @@ export const accountsService = {
     let q = supabase.from("purchase_bills").select("*").order("bill_date", { ascending: false });
     if (from) q = q.gte("bill_date", from);
     if (to) q = q.lte("bill_date", to);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await readAllPages<any>((start, end) => q.order("id").range(start, end));
     return snakeToCamel(data || []) as PurchaseBill[];
   },
 
-  async createPurchaseBill(bill: Partial<PurchaseBill>): Promise<PurchaseBill> {
-    const { data, error } = await supabase
-      .from("purchase_bills")
-      .insert(camelToSnake(bill) as any)
-      .select()
-      .single();
-    if (error) throw error;
-    return snakeToCamel(data) as PurchaseBill;
+  async createPurchaseBill(_bill: Partial<PurchaseBill>): Promise<PurchaseBill> {
+    throw new Error("Record purchases through the verified procurement workflow in Inventory");
   },
 
-  async deletePurchaseBill(id: string): Promise<void> {
-    const { error } = await supabase.from("purchase_bills").delete().eq("id", id);
-    if (error) throw error;
+  async deletePurchaseBill(_id: string): Promise<void> {
+    throw new Error("Purchase history cannot be deleted from Accounts; use an authorized return or correction");
   },
 
   // ─── Aggregated Revenue (across modules) ───
   async getRevenue(from: string, to: string): Promise<RevenueTransaction[]> {
-    const [opd, pharmacy, lab, ipd, daycare] = await Promise.all([
+    const period = financialPeriod(from, to);
+    const queries = [
       supabase
         .from("appointments")
         .select("id, appointment_date, doctor_name, patient_name, registration_number, consultation_fee, payment_mode, payment_status, opd_type, status")
@@ -81,28 +73,26 @@ export const accountsService = {
         .eq("payment_status", "Paid")
         // Day Care lab tests are billed inside the Day Care case bill — skip to avoid double counting.
         .is("daycare_session_id", null)
-        .gte("ordered_at", `${from}T00:00:00`)
-        .lte("ordered_at", `${to}T23:59:59`),
+        .gte("ordered_at", period.start)
+        .lt("ordered_at", period.end),
       supabase
         .from("discharge_summaries")
         .select("id, discharge_date, total_bill, paid_amount, payment_status, admission_id, ipd_admissions(patient_name, registration_number, admitting_doctor, department)")
-        .gte("discharge_date", `${from}T00:00:00`)
-        .lte("discharge_date", `${to}T23:59:59`),
+        .gte("discharge_date", period.start)
+        .lt("discharge_date", period.end),
       supabase
         .from("daycare_bills")
         .select("id, created_at, grand_total, tax, payment_mode, payment_status, session_id, daycare_sessions(patient_name, registration_number, doctor_name)")
-        .gte("created_at", `${from}T00:00:00`)
-        .lte("created_at", `${to}T23:59:59`),
-    ]);
-
-    // Surface failures instead of silently dropping a whole revenue stream
-    // (e.g. OPD consultation fees disappearing from the P&L).
-    const firstError = [opd, pharmacy, lab, ipd, daycare].find((r: any) => r.error)?.error;
-    if (firstError) throw firstError;
+        .gte("created_at", period.start)
+        .lt("created_at", period.end),
+    ];
+    const [opdRows, pharmacyRows, labRows, ipdRows, daycareRows] = await Promise.all(
+      queries.map(query => readAllPages<any>((start, end) => query.order("id").range(start, end)))
+    );
 
     const txns: RevenueTransaction[] = [];
 
-    (opd.data || []).forEach((a: any) => {
+    opdRows.forEach((a: any) => {
       const fee = Number(a.consultation_fee) || 0;
       if (fee <= 0) return; // waived / free follow-up visits carry no revenue
       txns.push({
@@ -120,7 +110,7 @@ export const accountsService = {
       });
     });
 
-    (pharmacy.data || []).forEach((p: any) => {
+    pharmacyRows.forEach((p: any) => {
       const isReturn = String(p.issue_type).includes("Return");
       const amt = Number(p.net_amount) || 0;
       txns.push({
@@ -137,12 +127,12 @@ export const accountsService = {
       });
     });
 
-    (lab.data || []).forEach((l: any) => {
+    labRows.forEach((l: any) => {
       const amount = Number(l.price) || 0;
       if (amount <= 0) return;
       txns.push({
         id: `lab-${l.id}`,
-        date: String(l.ordered_at).slice(0, 10),
+        date: financialDate(l.ordered_at),
         source: "Diagnostics",
         reference: l.patient_reg_no,
         patient: l.patient_name,
@@ -155,11 +145,11 @@ export const accountsService = {
       });
     });
 
-    (ipd.data || []).forEach((d: any) => {
+    ipdRows.forEach((d: any) => {
       const adm = d.ipd_admissions || {};
       txns.push({
         id: `ipd-${d.id}`,
-        date: String(d.discharge_date).slice(0, 10),
+        date: financialDate(d.discharge_date),
         source: "IPD",
         reference: adm.registration_number || "—",
         patient: adm.patient_name || "—",
@@ -172,11 +162,11 @@ export const accountsService = {
       });
     });
 
-    (daycare.data || []).forEach((b: any) => {
+    daycareRows.forEach((b: any) => {
       const s = b.daycare_sessions || {};
       txns.push({
         id: `dc-${b.id}`,
-        date: String(b.created_at).slice(0, 10),
+        date: financialDate(b.created_at),
         source: "Day Care",
         reference: s.registration_number || "—",
         patient: s.patient_name || "—",
@@ -193,7 +183,8 @@ export const accountsService = {
 
   // ─── Aggregated Expenses ───
   async getExpenses(from: string, to: string): Promise<ExpenseTransaction[]> {
-    const [salaries, advances, purchases, ops] = await Promise.all([
+    financialPeriod(from, to);
+    const queries = [
       supabase
         .from("salary_records")
         .select("id, month, staff_name, net_salary, paid_date, status")
@@ -216,11 +207,14 @@ export const accountsService = {
         .select("*")
         .gte("expense_date", from)
         .lte("expense_date", to),
-    ]);
+    ];
+    const [salaryRows, advanceRows, purchaseRows, opRows] = await Promise.all(
+      queries.map(query => readAllPages<any>((start, end) => query.order("id").range(start, end)))
+    );
 
     const txns: ExpenseTransaction[] = [];
 
-    (salaries.data || []).forEach((s: any) => {
+    salaryRows.forEach((s: any) => {
       txns.push({
         id: `sal-${s.id}`,
         date: s.paid_date || s.month,
@@ -232,7 +226,7 @@ export const accountsService = {
       });
     });
 
-    (advances.data || []).forEach((a: any) => {
+    advanceRows.forEach((a: any) => {
       txns.push({
         id: `adv-${a.id}`,
         date: a.request_date,
@@ -244,7 +238,7 @@ export const accountsService = {
       });
     });
 
-    (purchases.data || []).forEach((p: any) => {
+    purchaseRows.forEach((p: any) => {
       txns.push({
         id: `pur-${p.id}`,
         date: p.bill_date,
@@ -257,7 +251,7 @@ export const accountsService = {
       });
     });
 
-    (ops.data || []).forEach((e: any) => {
+    opRows.forEach((e: any) => {
       txns.push({
         id: `op-${e.id}`,
         date: e.expense_date,

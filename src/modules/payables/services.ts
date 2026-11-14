@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { istDateStr } from "@/lib/datetime";
+import { readAllPages } from "@/modules/accounts/reporting";
 import type {
   PayableInvoice, PayableTotals, PaymentSplit, PurchaseReturn,
   Supplier, SupplierSummary, VendorPayment,
@@ -29,7 +31,7 @@ const KNOWN_STATUSES = ["UNPAID", "PARTIALLY PAID", "PAID", "OVERDUE"];
 /** Legacy bills created before payables tracking carry Paid/Pending/Partial — derive a payable status. */
 function normaliseStatus(raw: string | null, outstanding: number, dueDate: string | null): string {
   if (raw && KNOWN_STATUSES.includes(raw)) return raw;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = istDateStr();
   if (outstanding <= 0.009) return "PAID";
   if (dueDate && dueDate < today) return "OVERDUE";
   return "UNPAID";
@@ -117,32 +119,28 @@ export const payablesService = {
     let q = supabase
       .from("purchase_bills")
       .select("id,vendor_id,vendor,invoice_no,bill_date,received_date,po_number,payment_terms,credit_days,due_date,total_amount,net_payable,paid_amount,credit_amount,outstanding_amount,payment_status")
-      .order("bill_date", { ascending: false })
-      .limit(1000);
+      .order("bill_date", { ascending: false });
     if (filters?.from) q = q.gte("bill_date", filters.from);
     if (filters?.to) q = q.lte("bill_date", filters.to);
     if (filters?.vendorId) q = q.eq("vendor_id", filters.vendorId);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await readAllPages<any>((start, end) => q.order("id").range(start, end));
     let rows = (data || []).map(mapInvoice);
     if (filters?.status) rows = rows.filter((r) => r.paymentStatus === filters.status);
     return rows;
   },
 
   async listPayments(filters?: { vendorId?: string; billId?: string }): Promise<VendorPayment[]> {
-    let q = supabase.from("vendor_payments").select("*").order("created_at", { ascending: false }).limit(1000);
+    let q = supabase.from("vendor_payments").select("*").order("created_at", { ascending: false });
     if (filters?.vendorId) q = q.eq("vendor_id", filters.vendorId);
     if (filters?.billId) q = q.eq("purchase_bill_id", filters.billId);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await readAllPages<any>((start, end) => q.order("id").range(start, end));
     return (data || []).map(mapPayment);
   },
 
   async listReturns(billId?: string): Promise<PurchaseReturn[]> {
-    let q = supabase.from("purchase_returns").select("*").order("created_at", { ascending: false }).limit(500);
+    let q = supabase.from("purchase_returns").select("*").order("created_at", { ascending: false });
     if (billId) q = q.eq("purchase_bill_id", billId);
-    const { data, error } = await q;
-    if (error) throw error;
+    const data = await readAllPages<any>((start, end) => q.order("id").range(start, end));
     return (data || []).map((r: any) => ({
       id: r.id,
       purchaseBillId: r.purchase_bill_id,
@@ -222,7 +220,7 @@ export const payablesService = {
 
   // ─── Aggregations (single source: purchase_bills + vendor_payments + returns) ───
   summarise(invoices: PayableInvoice[], payments: VendorPayment[], returns: PurchaseReturn[]): PayableTotals {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = istDateStr();
     const advances = payments.filter((p) => p.kind === "advance").reduce((s, p) => s + p.amount, 0);
     const allocated = payments.filter((p) => p.kind === "advance_allocation").reduce((s, p) => s + p.amount, 0);
     return {
@@ -237,7 +235,7 @@ export const payablesService = {
   },
 
   supplierSummaries(invoices: PayableInvoice[], payments: VendorPayment[], returns: PurchaseReturn[]): SupplierSummary[] {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = istDateStr();
     const map = new Map<string, SupplierSummary>();
     const key = (id: string | null, name: string) => id || `name:${name.toLowerCase()}`;
     for (const inv of invoices) {

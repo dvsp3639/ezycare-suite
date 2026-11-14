@@ -46,5 +46,8 @@
 - [ ] Harden supplier posting, advance allocation, purchase returns, future invoice uniqueness, permissions and immutable audit with isolated regression evidence.
 - [ ] Replace unsafe header-only purchase posting and hard deletion with existing procurement and reasoned audited correction workflows.
 - [ ] Repair cash/accrual reporting, GST limitations, IST filtering, errors, pagination, exports, print and tenant-scoped refresh without redesign.
+- [x] Safe reporting subset: reject failed pages, read beyond supplier caps, filter purchases by period, IST boundaries/dates, valid formula-safe CSV, paise formatting, provisional labels, no fabricated GST split, visible seven tabs and scoped print.
+- [x] Remove Accounts hard-delete actions and arbitrary purchase-header creation; existing supplier/backend guards remain unchanged and unresolved.
+- [x] Run 39 calculation/serialization/regression tests and authenticated read-only desktop/mobile navigation and print checks; no financial transactions submitted.
 - [ ] Produce historical reconciliation review reports without changing original figures or references.
 - [ ] Run synthetic financial, security, concurrency, cross-module, print/export and recovery acceptance tests; deliver findings-to-fix readiness report.
