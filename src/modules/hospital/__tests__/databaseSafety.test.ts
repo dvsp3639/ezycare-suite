@@ -26,7 +26,7 @@ beforeAll(async()=> {
  INSERT INTO public.hospitals(id,name) VALUES('${h}','Old'),('${other}','Other');
  INSERT INTO public.user_roles VALUES('${admin}','${h}','hospital_admin');
  SET test.uid='${admin}';`);
- await db.exec(readFileSync('/tmp/hospital-setup/migration.sql','utf8'));
+ await db.exec(readFileSync('drizzle/migrations/0010_hospital_setup_transactional_profiles.sql','utf8'));
 },30000);
 afterAll(()=>db.close());
 describe('Hospital Setup SQL safety',()=> {
