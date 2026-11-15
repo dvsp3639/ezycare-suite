@@ -27,6 +27,7 @@ import { istDisplayDateTime } from "@/lib/datetime";
 import { BillingMasterTab } from "@/components/hospital/BillingMasterTab";
 
 interface Branding {
+  coverId?: string;
   displayName?: string;
   tagline?: string;
   accentColor?: string;
@@ -58,7 +59,6 @@ const HospitalProfilePage = () => {
   const [extra, setExtra] = useState<any>({ basic: {}, gallery: [], facilities: [], departments: [], doctors: [], patientApp: {}, documents: {} });
   const [selectedHospital, setSelectedHospital] = useState('');
   const inFlight = useRef(false);
-  const draft: ProfileDraft = { ...extra, branding, contact, compliance, signatures };
   const changeDraft = (patch: Partial<ProfileDraft>) => {
     setDirty(true);
     if (patch.branding) setBranding(patch.branding);
@@ -99,6 +99,7 @@ const HospitalProfilePage = () => {
   const [modulePreviews, setModulePreviews] = useState<Record<string, string>>({});
   const [uploadingModule, setUploadingModule] = useState<string | null>(null);
   const moduleInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const draft: ProfileDraft = { ...extra, branding, contact, compliance, signatures };
 
   const { data, isLoading, isError, error: loadError, refetch } = useQuery({
     queryKey: ["hospital-profile-editor", user?.id, effectiveHospital],
@@ -278,7 +279,7 @@ const HospitalProfilePage = () => {
           <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" /> Hospital Setup</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Basic details, branding, configuration, compliance & signatures — applied across reports, receipts and dashboards.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Button variant="outline" onClick={() => setPreviewOpen(true)}>Public preview</Button>
           <Button variant="outline" disabled={saving || dirty || extraBusy || !data?.profile} onClick={() => handlePublish(!(published && (data?.profile as any)?.published_snapshot))}>{published && (data?.profile as any)?.published_snapshot ? 'Unpublish' : 'Publish profile'}</Button>
           <Button onClick={handleSave} disabled={saving || extraBusy || !!uploading || !!uploadingModule || doctorsError} className="gap-2">
