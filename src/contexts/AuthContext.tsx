@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 
@@ -30,6 +31,8 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
+  const currentUserId = useRef<string | undefined>();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -70,6 +73,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, newSession) => {
+        if (currentUserId.current !== newSession?.user.id || event === "SIGNED_OUT") {
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          setProfile(null);
+          setRoles([]);
+          setAllowedModules([]);
+        }
+        currentUserId.current = newSession?.user.id;
         setSession(newSession);
         setUser(newSession?.user ?? null);
 
@@ -89,6 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // THEN check existing session
     supabase.auth.getSession().then(({ data: { session: existingSession } }) => {
+      currentUserId.current = existingSession?.user.id;
       setSession(existingSession);
       setUser(existingSession?.user ?? null);
       if (existingSession?.access_token) {
@@ -101,7 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => subscription.unsubscribe();
-  }, [fetchUserData]);
+  }, [fetchUserData, queryClient]);
 
   const login = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -110,13 +122,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(async () => {
-    await supabase.auth.signOut();
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     setUser(null);
     setSession(null);
     setProfile(null);
     setRoles([]);
     setAllowedModules([]);
-  }, []);
+  }, [queryClient]);
 
   const isSuperAdmin = roles.some(r => r.role === "super_admin");
   const isHospitalAdmin = roles.some(r => r.role === "hospital_admin");

@@ -18,3 +18,7 @@
 - Accounts financial reads reject failed pages instead of reporting partial totals; capped supplier detail arrays must not be presented as complete balances.
 - Accounts may not delete financial history or create arbitrary paid purchase headers; procurement and audited correction workflows own those writes.
 - Accounts reports remain explicitly provisional until source ownership, payment-event coverage and accounting policies are verified; recorded tax must not be inferred into jurisdiction-specific splits.
+- Staff directory reads omit bank and government identifiers; authorized edit/profile dialogs fetch complete details on demand so summary data cannot erase sensitive fields.
+- Staff query caches include user and hospital memberships, and auth identity changes clear and cancel query caches to prevent cross-account disclosure.
+- Routine Staff deletion deactivates the existing employee; payroll, advance and leave status-only financial approvals remain disabled until audited backend event workflows are verified.
+- Staff input validation and advance installment previews are non-authoritative; payroll posting and recoveries require server-side policy validation before activation.
