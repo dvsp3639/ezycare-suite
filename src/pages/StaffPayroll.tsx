@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { istDateStr } from "@/lib/datetime";
+import { useState, useMemo, useRef } from "react";
+import { istDateStr, istTimeStr } from "@/lib/datetime";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,9 @@ import type { StaffMember, SalaryRecord, AttendanceRecord, LeaveRequest, SalaryA
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { modules } from "@/data/modules";
+import { staffService } from "@/modules/staff/services";
+import { advanceSchedule, leaveDays, normalizeEmployeeId, validStaffDate, validateAdvance } from "@/modules/staff/validation";
+import { sumMoney } from "@/modules/accounts/reporting";
 
 const STAFF_ROLE_TO_AUTH_ROLE: Record<string, string> = {
   Doctor: "doctor", Nurse: "nurse", Technician: "lab_technician",
@@ -59,7 +62,8 @@ const displayToIso = (display: string) => {
   const [, dd, mm, yyyy] = m;
   const d = parseInt(dd, 10), mo = parseInt(mm, 10), y = parseInt(yyyy, 10);
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900) return "";
-  return `${yyyy}-${mm}-${dd}`;
+  const iso = `${yyyy}-${mm}-${dd}`;
+  return validStaffDate(iso) ? iso : "";
 };
 
 const staffRoles = ["Doctor", "Nurse", "Technician", "Pharmacist", "Admin", "Receptionist", "Housekeeping", "Security", "Driver"];
@@ -92,7 +96,19 @@ const leaveStatusColors: Record<string, string> = {
 };
 
 const StaffPayroll = () => {
-  const { session } = useAuth();
+  const { session, isHospitalAdmin, isSuperAdmin } = useAuth();
+  const canManage = isHospitalAdmin || isSuperAdmin;
+  const inFlight = useRef(new Set<string>());
+  const [busyKeys, setBusyKeys] = useState<string[]>([]);
+  const [salaryMonth, setSalaryMonth] = useState(istDateStr().slice(0, 7));
+  const runAction = async (key: string, action: () => Promise<void>) => {
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    setBusyKeys([...inFlight.current]);
+    try { await action(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Operation failed; please retry"); }
+    finally { inFlight.current.delete(key); setBusyKeys([...inFlight.current]); }
+  };
   const [activeTab, setActiveTab] = useState("staff");
   const [staffSearch, setStaffSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -120,13 +136,19 @@ const StaffPayroll = () => {
   const [leaveForm, setLeaveForm] = useState({ staff_id: "", leave_type: "Casual", from_date: "", to_date: "", reason: "" });
 
   // Queries
-  const { data: staff = [], isLoading: loadingStaff } = useStaffMembers(
-    roleFilter !== "all" ? { role: roleFilter } : undefined
-  );
-  const { data: salaries = [] } = useSalaryRecords();
-  const { data: advances = [] } = useSalaryAdvances();
-  const { data: attendance = [] } = useAttendance(attendanceDate);
-  const { data: leaves = [] } = useLeaveRequests();
+  const staffQuery = useStaffMembers();
+  const salaryQuery = useSalaryRecords(salaryMonth);
+  const advanceQuery = useSalaryAdvances();
+  const attendanceQuery = useAttendance(attendanceDate);
+  const leaveQuery = useLeaveRequests();
+  const { data: staff = [], isLoading: loadingStaff } = staffQuery;
+  const { data: salaries = [] } = salaryQuery;
+  const { data: advances = [] } = advanceQuery;
+  const { data: attendance = [] } = attendanceQuery;
+  const { data: leaves = [] } = leaveQuery;
+  const activeQuery = { staff: staffQuery, salary: salaryQuery, advances: advanceQuery, attendance: attendanceQuery, leaves: leaveQuery }[activeTab];
+  const queryUnavailable = (query: { isError: boolean; isPending: boolean; isFetching: boolean }) => query.isError || query.isPending;
+  const activeUnavailable = !activeQuery || queryUnavailable(activeQuery) || queryUnavailable(staffQuery);
 
   // Mutations
   const createStaff = useCreateStaff();
@@ -142,19 +164,27 @@ const StaffPayroll = () => {
 
   // Computed
   const filteredStaff = useMemo(() => staff.filter((s) => {
+    if (roleFilter !== "all" && s.role !== roleFilter) return false;
     if (!staffSearch) return true;
     const q = staffSearch.toLowerCase();
     return s.name.toLowerCase().includes(q) || s.employee_id.toLowerCase().includes(q);
-  }), [staff, staffSearch]);
+  }), [staff, staffSearch, roleFilter]);
 
   const totalStaff = staff.length;
   const activeStaff = staff.filter((s) => s.status === "Active").length;
-  const totalSalaryBill = salaries.reduce((sum, s) => sum + (s.net_salary || 0), 0);
+  const totalSalaryBill = sumMoney(salaries.map(s => Number(s.net_salary) || 0));
   const pendingLeaves = leaves.filter((l) => l.status === "Pending").length;
 
   // Handlers
   const handleAddStaff = async () => {
-    if (!staffForm.name || !staffForm.employee_id) { toast.error("Name and Employee ID required"); return; }
+    if (creatingUser || createStaff.isPending || updateStaffMut.isPending) return;
+    if (!staffForm.name?.trim() || !staffForm.employee_id?.trim()) { toast.error("Name and Employee ID required"); return; }
+    try {
+      const employeeId = normalizeEmployeeId(staffForm.employee_id || "");
+      if (staff.some(s => s.id !== editingStaffId && s.employee_id.trim().toUpperCase() === employeeId)) throw new Error("Employee ID already exists; review the existing employee instead");
+      if (joiningDateDisplay && !displayToIso(joiningDateDisplay)) throw new Error("Enter a valid joining date");
+      if (!Number.isFinite(staffForm.base_salary ?? 0) || (staffForm.base_salary ?? 0) < 0) throw new Error("Salary must be a valid nonnegative amount");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Invalid staff details"); return; }
     if (createLogin && (!loginEmail || !loginPassword)) { toast.error("Email and password required for login"); return; }
     if (createLogin && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(loginEmail.trim())) {
       toast.error("Enter a valid login email (e.g. name@hospital.com)");
@@ -198,7 +228,7 @@ const StaffPayroll = () => {
         setJoiningDateDisplay("");
         return;
       }
-      await createStaff.mutateAsync({
+      const created = await createStaff.mutateAsync({
         employee_id: staffForm.employee_id,
         name: staffForm.name,
         role: staffForm.role || "Admin",
@@ -221,7 +251,8 @@ const StaffPayroll = () => {
         status: "Active",
       });
 
-      // Create login if checked
+      // Persisted employee survives login failure; retry edits this row instead of inserting another.
+      setEditingStaffId(created.id);
       if (createLogin) {
         const authRole = STAFF_ROLE_TO_AUTH_ROLE[staffForm.role || "Admin"] || "staff";
         const { data, error } = await supabase.functions.invoke("admin-api/hospital-users", {
@@ -243,6 +274,7 @@ const StaffPayroll = () => {
       }
 
       setShowAddStaff(false);
+      setEditingStaffId(null);
       setStaffForm({});
       setJoiningDateDisplay("");
       setCreateLogin(false);
@@ -250,7 +282,7 @@ const StaffPayroll = () => {
       setLoginPassword("");
       setSelectedModules([]);
     } catch (err: any) {
-      toast.error(err.message || "Failed to add staff");
+      toast.error(err.message || "Failed to save staff");
     } finally {
       setCreatingUser(false);
     }
@@ -260,13 +292,15 @@ const StaffPayroll = () => {
     if (!advanceForm.staff_id || advanceForm.amount <= 0) { toast.error("Select staff and enter amount"); return; }
     const s = staff.find((x) => x.id === advanceForm.staff_id);
     try {
+      validateAdvance(advanceForm.amount, advanceForm.repayment_months);
+      if (!s || s.status !== "Active") throw new Error("Select an active employee");
       await createAdvanceMut.mutateAsync({
         staff_id: advanceForm.staff_id,
         staff_name: s?.name || "",
         amount: advanceForm.amount,
         reason: advanceForm.reason,
         repayment_months: advanceForm.repayment_months,
-        monthly_deduction: Math.ceil(advanceForm.amount / advanceForm.repayment_months),
+        monthly_deduction: null,
         status: "Pending",
       });
       toast.success("Advance request submitted");
@@ -290,10 +324,9 @@ const StaffPayroll = () => {
   const handleApplyLeave = async () => {
     if (!leaveForm.staff_id || !leaveForm.from_date || !leaveForm.to_date) { toast.error("Fill all fields"); return; }
     const s = staff.find((x) => x.id === leaveForm.staff_id);
-    const from = new Date(leaveForm.from_date);
-    const to = new Date(leaveForm.to_date);
-    const days = Math.max(1, Math.ceil((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24)) + 1);
     try {
+      const days = leaveDays(leaveForm.from_date, leaveForm.to_date);
+      if (!s || s.status !== "Active") throw new Error("Select an active employee");
       await createLeaveMut.mutateAsync({
         staff_id: leaveForm.staff_id,
         staff_name: s?.name || "",
@@ -333,7 +366,7 @@ const StaffPayroll = () => {
   };
 
   const handleMarkPresent = async (s: StaffMember) => {
-    const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    const now = istTimeStr();
     await createAttendanceMut.mutateAsync({
       staff_id: s.id, staff_name: s.name, attendance_date: attendanceDate, check_in: now, status: "Present",
     });
@@ -341,7 +374,7 @@ const StaffPayroll = () => {
   };
 
   const handleMarkHalfDay = async (s: StaffMember) => {
-    const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    const now = istTimeStr();
     await createAttendanceMut.mutateAsync({
       staff_id: s.id, staff_name: s.name, attendance_date: attendanceDate, check_in: now, status: "Half Day", hours_worked: 4,
     });
@@ -356,46 +389,39 @@ const StaffPayroll = () => {
   };
 
   const handleClockOut = async (a: AttendanceRecord) => {
-    const now = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-    const hoursWorked = a.check_in
-      ? Math.round((Date.now() - new Date(`${a.attendance_date} ${a.check_in}`).getTime()) / (1000 * 60 * 60) * 10) / 10
-      : null;
+    const now = istTimeStr();
+    if (a.attendance_date !== istDateStr() || !a.check_in || !/^\d{2}:\d{2}$/.test(a.check_in)) throw new Error("Historical attendance requires an authorized correction");
+    const start = Date.parse(`${a.attendance_date}T${a.check_in}:00+05:30`);
+    const hoursWorked = Math.round((Date.now() - start) / 3_600_000 * 10) / 10;
+    if (!Number.isFinite(hoursWorked) || hoursWorked < 0 || hoursWorked > 24) throw new Error("Invalid attendance duration; use an authorized correction");
     await updateAttendanceMut.mutateAsync({ id: a.id, updates: { check_out: now, hours_worked: hoursWorked } });
     toast.success(`${a.staff_name} checked out at ${now}`);
   };
 
-  if (loadingStaff) {
-    return (
-      <div className="flex justify-center items-center py-20">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
-
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl font-display font-bold text-foreground flex items-center gap-2">
             <Users className="h-5 w-5 text-primary" /> Staff Attendance & Payroll
           </h1>
           <p className="text-sm text-muted-foreground">Staff profiles, attendance, leaves & salary management</p>
         </div>
-        <Button size="sm" onClick={() => { setShowAddStaff(true); setStaffForm({ role: "Nurse", employment_type: "Full-Time" }); setJoiningDateDisplay(""); setCreateLogin(false); setLoginEmail(""); setLoginPassword(""); setSelectedModules([]); }}>
+        <Button size="sm" disabled={!canManage || queryUnavailable(staffQuery)} onClick={() => { setShowAddStaff(true); setStaffForm({ role: "Nurse", employment_type: "Full-Time" }); setJoiningDateDisplay(""); setCreateLogin(false); setLoginEmail(""); setLoginPassword(""); setSelectedModules([]); }}>
           <Plus className="h-4 w-4 mr-1" /> Add Staff
         </Button>
       </div>
 
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <SCard label="Total Staff" value={totalStaff} icon={<Users className="h-4 w-4" />} accent="text-primary" />
-        <SCard label="Active" value={activeStaff} icon={<BadgeCheck className="h-4 w-4" />} accent="text-success" />
-        <SCard label="Salary Bill" value={`₹${(totalSalaryBill / 1000).toFixed(0)}K`} icon={<IndianRupee className="h-4 w-4" />} accent="text-info" />
-        <SCard label="Pending Leaves" value={pendingLeaves} icon={<AlertTriangle className="h-4 w-4" />} accent="text-warning" />
+        <SCard label="Total Staff" value={queryUnavailable(staffQuery) ? "—" : totalStaff} icon={<Users className="h-4 w-4" />} accent="text-primary" />
+        <SCard label="Active" value={queryUnavailable(staffQuery) ? "—" : activeStaff} icon={<BadgeCheck className="h-4 w-4" />} accent="text-success" />
+        <SCard label={`Net payroll · ${salaryMonth}`} value={queryUnavailable(salaryQuery) ? "—" : `₹${totalSalaryBill.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`} icon={<IndianRupee className="h-4 w-4" />} accent="text-info" />
+        <SCard label="Pending Leaves" value={queryUnavailable(leaveQuery) ? "—" : pendingLeaves} icon={<AlertTriangle className="h-4 w-4" />} accent="text-warning" />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-4 flex-wrap">
+        <TabsList className="mb-4 grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5 [&>button]:min-h-10 [&>button]:min-w-0">
           <TabsTrigger value="staff"><User className="h-4 w-4 mr-1" /> Staff</TabsTrigger>
           <TabsTrigger value="attendance"><Calendar className="h-4 w-4 mr-1" /> Attendance</TabsTrigger>
           <TabsTrigger value="leaves"><ClipboardList className="h-4 w-4 mr-1" /> Leaves</TabsTrigger>
@@ -403,8 +429,13 @@ const StaffPayroll = () => {
           <TabsTrigger value="advances"><FileText className="h-4 w-4 mr-1" /> Advances</TabsTrigger>
         </TabsList>
 
+        {activeUnavailable && (
+          <div role={activeQuery?.isError || staffQuery.isError ? "alert" : "status"} className="my-4 flex flex-wrap items-center gap-3 border border-border p-4">
+            {activeQuery?.isError || staffQuery.isError ? <><AlertTriangle className="h-5 w-5 text-destructive" /><span>Unable to load records. No totals or empty results are available.</span><Button variant="outline" size="sm" onClick={() => { void activeQuery?.refetch(); void staffQuery.refetch(); }}>Retry</Button></> : <><Loader2 className="h-5 w-5 animate-spin text-primary" /><span>Loading records…</span></>}
+          </div>
+        )}
         {/* ════════ STAFF TAB ════════ */}
-        <TabsContent value="staff">
+        <TabsContent value="staff"><div hidden={activeUnavailable}>
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <div className="relative flex-1 min-w-[200px] max-w-sm">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -442,25 +473,28 @@ const StaffPayroll = () => {
                     <TableCell className="text-xs">{s.employment_type}</TableCell>
                     <TableCell className="text-sm font-medium">₹{(s.base_salary || 0).toLocaleString()}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setSelectedStaff(s); setShowStaffProfile(true); }}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`View ${s.name}`} onClick={() => { void runAction(`detail-${s.id}`, async () => { setSelectedStaff(await staffService.getStaffDetail(s.id)); setShowStaffProfile(true); }); }}>
                         <Eye className="h-3.5 w-3.5" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
-                        onClick={() => {
+                        aria-label={`Edit ${s.name}`}
+                        disabled={!canManage || busyKeys.includes(`detail-${s.id}`)}
+                        onClick={() => { void runAction(`detail-${s.id}`, async () => {
+                          const detail = await staffService.getStaffDetail(s.id);
                           setEditingStaffId(s.id);
-                          setStaffForm(s);
+                          setStaffForm(detail);
                           setJoiningDateDisplay(s.joining_date ? s.joining_date.split("-").reverse().join("/") : "");
                           setCreateLogin(false);
                           setShowAddStaff(true);
-                        }}
+                        }); }}
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setDeleteStaffTarget(s)}>
-                        <Trash2 className="h-3.5 w-3.5" />
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" aria-label={`Deactivate ${s.name}`} disabled={!canManage || s.status !== "Active"} onClick={() => setDeleteStaffTarget(s)}>
+                        <XCircle className="h-3.5 w-3.5" />
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -471,14 +505,14 @@ const StaffPayroll = () => {
               </TableBody>
             </Table>
           </div>
-        </TabsContent>
+        </div></TabsContent>
 
         {/* ════════ ATTENDANCE TAB ════════ */}
-        <TabsContent value="attendance">
+        <TabsContent value="attendance"><div hidden={activeUnavailable}>
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <DateInput value={attendanceDate} onChange={(v) => setAttendanceDate(v)} className="w-[170px] h-9" />
+              <DateInput value={isoToDisplay(attendanceDate)} onChange={(v) => setAttendanceDate(v)} className="w-[170px] h-9" />
             </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground ml-2">
               <span className="text-success font-semibold">{attendance.filter((a) => a.status === "Present").length} Present</span>
@@ -501,7 +535,7 @@ const StaffPayroll = () => {
               <div className="space-y-4">
                 {unmarkedStaff.length > 0 && (
                   <div className="rounded-lg bg-warning/5 border border-warning/20 p-3">
-                    <p className="text-xs font-semibold text-warning mb-2 flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {unmarkedStaff.length} staff not yet marked for {attendanceDate}</p>
+                    <p className="text-xs font-semibold text-warning mb-2 flex items-center gap-1"><AlertTriangle className="h-3.5 w-3.5" /> {unmarkedStaff.length} staff not yet marked for {isoToDisplay(attendanceDate)}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {unmarkedStaff.map((s) => (
                         <Badge key={s.id} variant="outline" className="text-[10px] bg-warning/10 text-warning border-warning/20">{s.name}</Badge>
@@ -538,7 +572,7 @@ const StaffPayroll = () => {
                             <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{a.notes || "—"}</TableCell>
                             <TableCell className="text-right">
                               {a.check_in && !a.check_out && a.status === "Present" && (
-                                <Button variant="ghost" size="sm" className="text-xs text-destructive" onClick={() => handleClockOut(a)}>
+                                <Button variant="ghost" size="sm" className="text-xs text-destructive" disabled={busyKeys.includes(`attendance-${a.staff_id}`) || !canManage || attendanceDate !== istDateStr()} onClick={() => { void runAction(`attendance-${a.staff_id}`, () => handleClockOut(a)); }}>
                                   <Clock className="h-3 w-3 mr-1" /> Clock Out
                                 </Button>
                               )}
@@ -555,10 +589,10 @@ const StaffPayroll = () => {
               </div>
             );
           })()}
-        </TabsContent>
+        </div></TabsContent>
 
         {/* ════════ LEAVES TAB ════════ */}
-        <TabsContent value="leaves">
+        <TabsContent value="leaves"><div hidden={activeUnavailable}>
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-muted-foreground">{leaves.length} leave requests</p>
             <Button size="sm" onClick={() => setShowLeaveDialog(true)}><Plus className="h-4 w-4 mr-1" /> Apply Leave</Button>
@@ -578,20 +612,21 @@ const StaffPayroll = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {leaves.length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No leave requests.</TableCell></TableRow>}
                 {leaves.map((l) => (
                   <TableRow key={l.id}>
                     <TableCell className="font-medium">{l.staff_name}</TableCell>
                     <TableCell className="text-sm">{l.leave_type}</TableCell>
-                    <TableCell className="text-xs">{l.from_date}</TableCell>
-                    <TableCell className="text-xs">{l.to_date}</TableCell>
+                    <TableCell className="text-xs">{isoToDisplay(l.from_date)}</TableCell>
+                    <TableCell className="text-xs">{isoToDisplay(l.to_date)}</TableCell>
                     <TableCell className="text-sm">{l.days}</TableCell>
                     <TableCell className="text-xs max-w-[150px] truncate">{l.reason}</TableCell>
                     <TableCell><Badge variant="outline" className={cn("text-xs", leaveStatusColors[l.status || ""] || "")}>{l.status}</Badge></TableCell>
                     <TableCell className="text-right">
                       {l.status === "Pending" && (
                         <div className="flex gap-1 justify-end">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" onClick={() => handleApproveLeave(l.id)}><CheckCircle className="h-3.5 w-3.5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRejectLeave(l.id)}><XCircle className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" disabled title="Audited leave approval pending" onClick={() => { void runAction(`leave-${l.id}`, () => handleApproveLeave(l.id)); }}><CheckCircle className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled title="Audited leave approval pending" onClick={() => { void runAction(`leave-${l.id}`, () => handleRejectLeave(l.id)); }}><XCircle className="h-3.5 w-3.5" /></Button>
                         </div>
                       )}
                     </TableCell>
@@ -600,10 +635,12 @@ const StaffPayroll = () => {
               </TableBody>
             </Table>
           </div>
-        </TabsContent>
+        </div></TabsContent>
 
         {/* ════════ SALARY TAB ════════ */}
-        <TabsContent value="salary">
+        <TabsContent value="salary"><div hidden={activeUnavailable}>
+          <div className="mb-4 flex flex-wrap items-center gap-3"><Label htmlFor="payroll-month">Payroll period</Label><Input id="payroll-month" type="month" className="w-44" value={salaryMonth} onChange={e => setSalaryMonth(e.target.value)} /></div>
+          <p className="mb-3 text-sm text-warning">Payroll processing and payment confirmation are unavailable until the audited payment workflow is verified.</p>
           <div className="rounded-lg border border-border overflow-hidden">
             <Table>
               <TableHeader>
@@ -619,6 +656,7 @@ const StaffPayroll = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {salaries.length === 0 && <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">No salary records for this payroll period.</TableCell></TableRow>}
                 {salaries.map((s) => {
                   const allowances = (s.hra || 0) + (s.da || 0) + (s.special_allowance || 0) + (s.overtime || 0);
                   const deductions = (s.deductions || 0) + (s.pf || 0) + (s.esi || 0) + (s.tax || 0) + (s.advance || 0);
@@ -636,8 +674,8 @@ const StaffPayroll = () => {
                         )}>{s.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {s.status === "Pending" && <Button variant="ghost" size="sm" className="text-xs" onClick={() => handleProcessSalary(s.id)}>Process</Button>}
-                        {s.status === "Processed" && <Button variant="ghost" size="sm" className="text-xs" onClick={() => handlePaySalary(s.id)}>Pay</Button>}
+                        {s.status === "Pending" && <Button disabled title="Requires verified payroll approval" variant="ghost" size="sm" className="text-xs" onClick={() => handleProcessSalary(s.id)}>Process</Button>}
+                        {s.status === "Processed" && <Button disabled title="Requires durable salary payment events" variant="ghost" size="sm" className="text-xs" onClick={() => handlePaySalary(s.id)}>Pay</Button>}
                       </TableCell>
                     </TableRow>
                   );
@@ -645,10 +683,10 @@ const StaffPayroll = () => {
               </TableBody>
             </Table>
           </div>
-        </TabsContent>
+        </div></TabsContent>
 
         {/* ════════ ADVANCES TAB ════════ */}
-        <TabsContent value="advances">
+        <TabsContent value="advances"><div hidden={activeUnavailable}>
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-muted-foreground">{advances.length} advance requests</p>
             <Button size="sm" onClick={() => setShowAdvanceDialog(true)}><Plus className="h-4 w-4 mr-1" /> Request Advance</Button>
@@ -667,11 +705,12 @@ const StaffPayroll = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {advances.length === 0 && <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">No advance requests.</TableCell></TableRow>}
                 {advances.map((a) => (
                   <TableRow key={a.id}>
                     <TableCell className="font-medium">{a.staff_name}</TableCell>
                     <TableCell className="text-sm font-bold">₹{a.amount.toLocaleString()}</TableCell>
-                    <TableCell className="text-xs">{a.request_date}</TableCell>
+                    <TableCell className="text-xs">{isoToDisplay(a.request_date)}</TableCell>
                     <TableCell className="text-xs max-w-[150px] truncate">{a.reason}</TableCell>
                     <TableCell className="text-xs">{a.repayment_months ? `${a.repayment_months} months (₹${a.monthly_deduction}/mo)` : "—"}</TableCell>
                     <TableCell>
@@ -682,8 +721,8 @@ const StaffPayroll = () => {
                     <TableCell className="text-right">
                       {a.status === "Pending" && (
                         <div className="flex gap-1 justify-end">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" onClick={() => handleApproveAdvance(a.id)}><CheckCircle className="h-3.5 w-3.5" /></Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRejectAdvance(a.id)}><XCircle className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" disabled title="Audited advance disbursement pending" onClick={() => { void runAction(`advance-${a.id}`, () => handleApproveAdvance(a.id)); }}><CheckCircle className="h-3.5 w-3.5" /></Button>
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" disabled title="Audited advance approval pending" onClick={() => { void runAction(`advance-${a.id}`, () => handleRejectAdvance(a.id)); }}><XCircle className="h-3.5 w-3.5" /></Button>
                         </div>
                       )}
                     </TableCell>
@@ -692,7 +731,7 @@ const StaffPayroll = () => {
               </TableBody>
             </Table>
           </div>
-        </TabsContent>
+        </div></TabsContent>
       </Tabs>
 
       {/* ═══════════ DIALOGS ═══════════ */}
@@ -718,7 +757,7 @@ const StaffPayroll = () => {
               <div><Label>Employment Type</Label>
                 <Select value={staffForm.employment_type || "Full-Time"} onValueChange={(v) => setStaffForm({ ...staffForm, employment_type: v as any })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="Full-Time">Full-Time</SelectItem><SelectItem value="Part-Time">Part-Time</SelectItem><SelectItem value="Contract">Contract</SelectItem><SelectItem value="Visiting">Visiting</SelectItem></SelectContent>
+                  <SelectContent><SelectItem value="Full-Time">Full-Time</SelectItem><SelectItem value="Part-Time">Part-Time</SelectItem><SelectItem value="Contract">Contract</SelectItem><SelectItem value="Visiting">Visiting</SelectItem><SelectItem value="Temporary">Temporary</SelectItem></SelectContent>
                 </Select>
               </div>
             </div>
@@ -833,9 +872,9 @@ const StaffPayroll = () => {
       {/* Staff Profile Dialog */}
       <Dialog open={!!deleteStaffTarget} onOpenChange={(o) => !o && setDeleteStaffTarget(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Delete Staff Member?</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Deactivate Staff Member?</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            {deleteStaffTarget?.name} ({deleteStaffTarget?.employee_id}) will be permanently removed from the staff records.
+            {deleteStaffTarget?.name} ({deleteStaffTarget?.employee_id}) will become inactive. Attendance, leave, payroll and advances will be retained. Login access is unchanged and needs a separate reviewed offboarding action.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteStaffTarget(null)}>Cancel</Button>
@@ -846,14 +885,14 @@ const StaffPayroll = () => {
                 if (!deleteStaffTarget) return;
                 try {
                   await deleteStaffMut.mutateAsync(deleteStaffTarget.id);
-                  toast.success(`${deleteStaffTarget.name} deleted`);
+                  toast.success(`${deleteStaffTarget.name} deactivated`);
                   setDeleteStaffTarget(null);
                 } catch (err: any) {
-                  toast.error(err.message || "Failed to delete staff member");
+                  toast.error(err.message || "Failed to deactivate staff member");
                 }
               }}
             >
-              {deleteStaffMut.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1" />} Delete
+              {deleteStaffMut.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1" />} Deactivate
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -915,10 +954,10 @@ const StaffPayroll = () => {
             <div><Label>Repayment Months</Label><Input type="number" value={advanceForm.repayment_months} onChange={(e) => setAdvanceForm({ ...advanceForm, repayment_months: +e.target.value })} /></div>
             <div><Label>Reason</Label><Textarea value={advanceForm.reason} onChange={(e) => setAdvanceForm({ ...advanceForm, reason: e.target.value })} rows={2} /></div>
             {advanceForm.amount > 0 && advanceForm.repayment_months > 0 && (
-              <p className="text-sm text-muted-foreground">Monthly deduction: ₹{Math.ceil(advanceForm.amount / advanceForm.repayment_months)}</p>
+              <p className="text-sm text-muted-foreground">Proposed installments (approval required): {Number.isInteger(advanceForm.repayment_months) && advanceForm.repayment_months <= 120 && Number.isFinite(advanceForm.amount) ? advanceSchedule(advanceForm.amount, advanceForm.repayment_months).map(value => `₹${value.toFixed(2)}`).join(" + ") : "Enter valid terms"}</p>
             )}
           </div>
-          <DialogFooter><Button onClick={handleRequestAdvance} disabled={createAdvanceMut.isPending}>Submit Request</Button></DialogFooter>
+          <DialogFooter><Button onClick={() => { void runAction("request-advance", handleRequestAdvance); }} disabled={!canManage || createAdvanceMut.isPending || busyKeys.includes("request-advance")}>Submit Request</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -945,18 +984,18 @@ const StaffPayroll = () => {
             </div>
             <div><Label>Reason</Label><Textarea value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} rows={2} /></div>
           </div>
-          <DialogFooter><Button onClick={handleApplyLeave} disabled={createLeaveMut.isPending}>Submit</Button></DialogFooter>
+          <DialogFooter><Button onClick={() => { void runAction("request-leave", handleApplyLeave); }} disabled={!canManage || createLeaveMut.isPending || busyKeys.includes("request-leave")}>Submit</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Mark Attendance Dialog */}
       <Dialog open={showMarkAttendance} onOpenChange={setShowMarkAttendance}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /> Mark Daily Attendance — {attendanceDate}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /> Mark Daily Attendance — {isoToDisplay(attendanceDate)}</DialogTitle></DialogHeader>
           <p className="text-xs text-muted-foreground -mt-2">Select staff members and mark their attendance.</p>
           <div className="space-y-2 mt-2">
             {staff.filter((s) => s.status === "Active" && !attendance.find((a) => a.staff_id === s.id)).map((s) => (
-              <div key={s.id} className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted/30 transition-colors">
+              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-border hover:bg-muted/30 transition-colors">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
                     {s.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
@@ -967,13 +1006,13 @@ const StaffPayroll = () => {
                   </div>
                 </div>
                 <div className="flex gap-1.5">
-                  <Button size="sm" variant="outline" className="text-xs h-7 text-success border-success/30 hover:bg-success/10" onClick={() => handleMarkPresent(s)}>
+                  <Button size="sm" variant="outline" className="text-xs h-7 text-success border-success/30 hover:bg-success/10" disabled={busyKeys.includes(`attendance-${s.id}`) || !canManage || attendanceDate !== istDateStr()} onClick={() => { void runAction(`attendance-${s.id}`, () => handleMarkPresent(s)); }}>
                     <CheckCircle className="h-3 w-3 mr-1" /> Present
                   </Button>
-                  <Button size="sm" variant="outline" className="text-xs h-7 text-warning border-warning/30 hover:bg-warning/10" onClick={() => handleMarkHalfDay(s)}>
+                  <Button size="sm" variant="outline" className="text-xs h-7 text-warning border-warning/30 hover:bg-warning/10" disabled={busyKeys.includes(`attendance-${s.id}`) || !canManage || attendanceDate !== istDateStr()} onClick={() => { void runAction(`attendance-${s.id}`, () => handleMarkHalfDay(s)); }}>
                     Half Day
                   </Button>
-                  <Button size="sm" variant="outline" className="text-xs h-7 text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => handleMarkAbsent(s)}>
+                  <Button size="sm" variant="outline" className="text-xs h-7 text-destructive border-destructive/30 hover:bg-destructive/10" disabled={busyKeys.includes(`attendance-${s.id}`) || !canManage || attendanceDate !== istDateStr()} onClick={() => { void runAction(`attendance-${s.id}`, () => handleMarkAbsent(s)); }}>
                     <XCircle className="h-3 w-3 mr-1" /> Absent
                   </Button>
                 </div>
@@ -982,7 +1021,7 @@ const StaffPayroll = () => {
             {staff.filter((s) => s.status === "Active" && !attendance.find((a) => a.staff_id === s.id)).length === 0 && (
               <div className="text-center py-6 text-muted-foreground text-sm">
                 <CheckCircle className="h-8 w-8 mx-auto mb-2 text-success" />
-                <p>All staff attendance has been marked for {attendanceDate}!</p>
+                <p>All staff attendance has been marked for {isoToDisplay(attendanceDate)}!</p>
               </div>
             )}
           </div>

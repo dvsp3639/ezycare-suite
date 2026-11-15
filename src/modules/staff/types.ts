@@ -1,7 +1,7 @@
 // Staff & Payroll Module Types
 
 export type StaffRole = "Doctor" | "Nurse" | "Technician" | "Pharmacist" | "Admin" | "Receptionist" | "Housekeeping" | "Security" | "Driver";
-export type EmploymentType = "Full-Time" | "Part-Time" | "Contract" | "Visiting";
+export type EmploymentType = "Full-Time" | "Part-Time" | "Contract" | "Visiting" | "Temporary";
 export type LeaveType = "Casual" | "Sick" | "Earned" | "Maternity" | "Paternity" | "Unpaid";
 export type LeaveStatus = "Pending" | "Approved" | "Rejected";
 export type AttendanceStatus = "Present" | "Absent" | "Half Day" | "On Leave" | "Holiday";
@@ -30,7 +30,7 @@ export interface StaffMember {
   ifsc_code: string;
   base_salary: number;
   consultation_fee: number;
-  status: "Active" | "Inactive" | "On Leave";
+  status: "Active" | "Inactive" | "On Leave" | "Resigned" | "Terminated";
   created_at: string;
   updated_at: string;
 }
