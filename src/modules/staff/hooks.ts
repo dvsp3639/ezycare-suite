@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
+import { staffCacheScope } from "./validation";
 import { staffService } from "./services";
 import type { StaffMember, SalaryRecord, SalaryAdvance, AttendanceRecord, LeaveRequest } from "./types";
 
@@ -10,24 +12,34 @@ const KEYS = {
   leaves: (status?: string) => ["staff", "leaves", status] as const,
 };
 
+function useStaffScope() {
+  const { user, roles, loading } = useAuth();
+  return { scope: staffCacheScope(user?.id, roles.map(role => role.hospital_id)), enabled: !!user && !loading };
+}
+
 export function useStaffMembers(filters?: { role?: string; status?: string }) {
-  return useQuery({ queryKey: KEYS.staff(filters), queryFn: () => staffService.getStaff(filters) });
+  const { scope, enabled } = useStaffScope();
+  return useQuery({ queryKey: [...KEYS.staff(filters), scope], queryFn: () => staffService.getStaff(filters), enabled, refetchOnWindowFocus: true });
 }
 
 export function useSalaryRecords(month?: string) {
-  return useQuery({ queryKey: KEYS.salary(month), queryFn: () => staffService.getSalaryRecords(month) });
+  const { scope, enabled } = useStaffScope();
+  return useQuery({ queryKey: [...KEYS.salary(month), scope], queryFn: () => staffService.getSalaryRecords(month), enabled, refetchOnWindowFocus: true });
 }
 
 export function useSalaryAdvances() {
-  return useQuery({ queryKey: KEYS.advances, queryFn: staffService.getAdvances });
+  const { scope, enabled } = useStaffScope();
+  return useQuery({ queryKey: [...KEYS.advances, scope], queryFn: staffService.getAdvances, enabled, refetchOnWindowFocus: true });
 }
 
 export function useAttendance(date?: string) {
-  return useQuery({ queryKey: KEYS.attendance(date), queryFn: () => staffService.getAttendance(date) });
+  const { scope, enabled } = useStaffScope();
+  return useQuery({ queryKey: [...KEYS.attendance(date), scope], queryFn: () => staffService.getAttendance(date), enabled: enabled && !!date, refetchOnWindowFocus: true });
 }
 
 export function useLeaveRequests(status?: string) {
-  return useQuery({ queryKey: KEYS.leaves(status), queryFn: () => staffService.getLeaveRequests(status) });
+  const { scope, enabled } = useStaffScope();
+  return useQuery({ queryKey: [...KEYS.leaves(status), scope], queryFn: () => staffService.getLeaveRequests(status), enabled, refetchOnWindowFocus: true });
 }
 
 export function useCreateStaff() {
