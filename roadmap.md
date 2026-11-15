@@ -1,3 +1,12 @@
+# Hospital Setup complete implementation
+- [x] Inspect complete brief, six sections, profile consumers, live schema, storage and access policies.
+- [ ] Complete authorized transactional saves, validation, conflict protection and immutable audit.
+- [ ] Complete profile, gallery, insurance, facilities, compliance and signatures using existing records.
+- [ ] Add versioned approved public snapshots and secure Patient App interface without changing booking or prices.
+- [ ] Run phased automated and isolated acceptance tests; deliver readiness and rollback report.
+- [ ] Verify backup timestamp/storage recovery; yes was supplied without timestamp or restore evidence.
+- [ ] Verify actual Patient App synchronization; app access/contract was not supplied.
+
 # Clinic Management QA audit
 - [x] Read-only inspection of Doctor Slots and database controls.
 - [x] Fix confirmed slot-save, overlap, date/filter and refresh race issues without redesign.
