@@ -9,8 +9,8 @@ beforeAll(async()=> {
  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
  CREATE TABLE public.hospitals(id uuid PRIMARY KEY,name text,address text,city text,state text,phone text,email text,license_number text,is_active boolean DEFAULT true);
  CREATE TABLE public.user_roles(user_id uuid,hospital_id uuid,role text);
- CREATE FUNCTION public.has_role(u uuid,r text) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r) $$;
- CREATE FUNCTION public.user_in_hospital(u uuid,h uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT u IS NOT NULL AND h IS NOT NULL AND (EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND hospital_id=h) OR public.has_role(u,'super_admin')) $$;
+ CREATE FUNCTION public.has_role(u uuid,r text) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r) $$;
+ CREATE FUNCTION public.user_in_hospital(u uuid,h uuid) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT u IS NOT NULL AND h IS NOT NULL AND (EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND hospital_id=h) OR public.has_role(u,'super_admin')) $$;
  CREATE TABLE public.staff_members(id uuid,hospital_id uuid,role text);
  CREATE TABLE public.hospital_profiles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),hospital_id uuid UNIQUE REFERENCES public.hospitals,basic jsonb DEFAULT '{}',branding jsonb DEFAULT '{}',contact jsonb DEFAULT '{}',compliance jsonb DEFAULT '{}',signatures jsonb DEFAULT '{}',gallery jsonb DEFAULT '[]',facilities jsonb DEFAULT '[]',departments jsonb DEFAULT '[]',doctors jsonb DEFAULT '[]',patient_app jsonb DEFAULT '{}',documents jsonb DEFAULT '{}',published boolean DEFAULT false,updated_by uuid,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
  ALTER TABLE public.hospital_profiles ENABLE ROW LEVEL SECURITY;
