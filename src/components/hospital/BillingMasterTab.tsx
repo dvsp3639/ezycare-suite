@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/date-input";
+import { useAuth } from "@/contexts/AuthContext";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +49,8 @@ const emptyForm: BillingMasterInput = {
  * and non-inventory services alike. It never creates charges; operational
  * modules do. Rates are versioned: changing a rate never rewrites past bills.
  */
-export function BillingMasterTab() {
+export function BillingMasterTab({ hospitalId }: { hospitalId?: string }) {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -62,9 +65,9 @@ export function BillingMasterTab() {
   const [unitTouched, setUnitTouched] = useState(false);
   const [dupOverride, setDupOverride] = useState(false);
 
-  const { data: items = [], isLoading } = useQuery({
-    queryKey: ["billing-master"],
-    queryFn: () => billingMasterService.list(),
+  const { data: items = [], isLoading, isError, error: readError, refetch } = useQuery({
+    queryKey: ["billing-master", user?.id, hospitalId],
+    queryFn: () => billingMasterService.list({ hospitalId }),
   });
 
   const { data: usage = [] } = useQuery<BillingMasterUsage[]>({
@@ -76,7 +79,7 @@ export function BillingMasterTab() {
   const { data: history = [], isLoading: historyLoading } = useQuery({
     queryKey: ["billing-master", "history", historyOf?.id],
     enabled: !!historyOf?.id,
-    queryFn: () => billingMasterService.history(historyOf!.id),
+    queryFn: () => historyOf ? billingMasterService.history(historyOf.id) : Promise.resolve([]),
   });
 
   const usageById = useMemo(() => new Map(usage.map((u) => [u.masterId, u])), [usage]);
@@ -84,7 +87,7 @@ export function BillingMasterTab() {
   const recent = useMemo(() => {
     return [...usage]
       .filter((u) => u.lastUsedAt)
-      .sort((a, b) => (b.lastUsedAt! > a.lastUsedAt! ? 1 : -1))
+      .sort((a, b) => ((b.lastUsedAt || "") > (a.lastUsedAt || "") ? 1 : -1))
       .map((u) => items.find((i) => i.id === u.masterId))
       .filter((i): i is BillingMasterItem => !!i && isInForce(i))
       .slice(0, 5);
@@ -118,7 +121,7 @@ export function BillingMasterTab() {
         code: (form.code || "").trim() || generateCode(items, form.name, form.category, editing?.id),
       };
       if (editing) await billingMasterService.update(editing.id, payload);
-      else await billingMasterService.create(payload);
+      else await billingMasterService.create(payload, hospitalId);
     },
     onSuccess: () => {
       toast.success(editing ? "Tariff updated — existing bills keep their original rate" : "Billable item added");
@@ -187,10 +190,11 @@ export function BillingMasterTab() {
             Central hospital tariff for services and billable items. Rates here define <strong>how much</strong>; the clinical modules record <strong>what actually happened</strong>. Staff salaries are unrelated to these patient tariffs.
           </p>
         </div>
-        <Button onClick={startAdd} className="gap-2"><Plus className="h-4 w-4" /> Add Billable Item / Service</Button>
+        <Button onClick={startAdd} disabled={isError} className="gap-2"><Plus className="h-4 w-4" /> Add Billable Item / Service</Button>
       </CardHeader>
 
       <CardContent className="space-y-3">
+        {isError && <div role="alert" className="text-sm text-destructive">{readError instanceof Error ? readError.message : 'Tariffs could not be loaded'}<Button variant="outline" onClick={() => refetch()}>Retry</Button></div>}
         <div className="flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -238,7 +242,7 @@ export function BillingMasterTab() {
             <TableBody>
               {isLoading ? (
                 <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-8">Loading tariff…</TableCell></TableRow>
-              ) : filtered.length === 0 ? (
+              ) : isError ? (<TableRow><TableCell colSpan={9}>Tariffs unavailable</TableCell></TableRow>) : filtered.length === 0 ? (
                 <TableRow><TableCell colSpan={9} className="text-center text-sm text-muted-foreground py-8">No billable items configured yet.</TableCell></TableRow>
               ) : filtered.map((i) => (
                 <TableRow key={i.id}>
@@ -257,7 +261,7 @@ export function BillingMasterTab() {
                     {usageById.get(i.id)?.useCount ?? 0}
                   </TableCell>
                   <TableCell>
-                    <Switch checked={i.isActive} onCheckedChange={(v) => toggleActive.mutate({ id: i.id, active: v })} />
+                    <Switch disabled={toggleActive.isPending} checked={i.isActive} onCheckedChange={(v) => toggleActive.mutate({ id: i.id, active: v })} />
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {istDisplayDate(i.effectiveFrom)}{i.effectiveTo ? ` → ${istDisplayDate(i.effectiveTo)}` : ""}
@@ -364,8 +368,8 @@ export function BillingMasterTab() {
 
             <div><Label>Rate (₹)</Label><Input type="number" min={0} value={form.defaultRate} onChange={(e) => setForm({ ...form, defaultRate: Number(e.target.value) })} /></div>
             <div><Label>Tax rate (%)</Label><Input type="number" min={0} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: Number(e.target.value) })} /></div>
-            <div><Label>Effective from</Label><Input type="date" value={form.effectiveFrom} onChange={(e) => setForm({ ...form, effectiveFrom: e.target.value })} /></div>
-            <div><Label>Effective to (optional)</Label><Input type="date" value={form.effectiveTo || ""} onChange={(e) => setForm({ ...form, effectiveTo: e.target.value || null })} /></div>
+            <div><Label>Effective from</Label><DateInput value={form.effectiveFrom} onChange={(value) => setForm({ ...form, effectiveFrom: value })} /></div>
+            <div><Label>Effective to (optional)</Label><DateInput value={form.effectiveTo || ""} onChange={(value) => setForm({ ...form, effectiveTo: value || null })} /></div>
             <div className="md:col-span-2"><Label>Description</Label><Textarea rows={2} value={form.description || ""} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional — e.g. Routine IPD doctor visit" /></div>
             {form.billingUnit === "PER_DAY" && (
               <div className="md:col-span-2 flex items-start gap-2 rounded-md border border-border p-3">

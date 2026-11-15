@@ -69,7 +69,7 @@ const HospitalProfilePage = () => {
     setExtra((previous: any) => ({ ...previous, ...rest }));
   };
   const { data: hospitalChoices = [], isError: choicesError } = useQuery({
-    queryKey: ['hospital-setup-choices', user?.id, roles],
+    queryKey: ['hospital-setup-choices', user?.id, roles], refetchOnWindowFocus: false,
     enabled: !!user,
     queryFn: async () => {
       const ids = Array.from(new Set(roles.filter(r => r.role === 'hospital_admin').map(r => r.hospital_id).filter((id): id is string => !!id)));
@@ -79,7 +79,7 @@ const HospitalProfilePage = () => {
       const { data, error } = await query; if (error) throw error; return data || [];
     }
   });
-  const effectiveHospital = selectedHospital || (hospitalChoices.length === 1 ? hospitalChoices[0].id : '');
+  const effectiveHospital = (hospitalChoices.some(h => h.id === selectedHospital) ? selectedHospital : '') || (hospitalChoices.length === 1 ? hospitalChoices[0].id : '');
   const { data: linkedDoctors = [], isError: doctorsError } = useQuery({
     queryKey: ['hospital-setup-doctors', user?.id, effectiveHospital], enabled: !!effectiveHospital,
     queryFn: async () => { const { data, error } = await supabase.from('staff_members').select('id,name,specialization,department').eq('hospital_id', effectiveHospital).eq('role', 'Doctor'); if (error) throw error; return data || []; }
@@ -267,7 +267,7 @@ const HospitalProfilePage = () => {
   };
   const section = (name: 'basic' | 'branding' | 'configuration' | 'compliance' | 'signatures') => <ProfileSections section={name} draft={draft} change={changeDraft} hospitalId={effectiveHospital} doctors={linkedDoctors.map(d => ({ ...d, specialization: d.specialization || undefined, department: d.department || undefined }))} onBusy={setExtraBusy} />;
   if (choicesError || isError) return <div role="alert" className="p-6 space-y-3 text-destructive">{loadError instanceof Error ? loadError.message : 'Hospital information could not be loaded'}<Button variant="outline" onClick={() => { void qc.invalidateQueries({ queryKey: ['hospital-setup-choices'] }); void refetch(); }}>Retry</Button></div>;
-  const hospitalSelector = <Select value={effectiveHospital} onValueChange={id => { if (dirty && !window.confirm('Discard unsaved changes?')) return; setDirty(false); setHospitalId(null); setSelectedHospital(id); }}><SelectTrigger aria-label="Hospital" className="w-full sm:w-72"><SelectValue placeholder="Select hospital" /></SelectTrigger><SelectContent>{hospitalChoices.map(h => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}</SelectContent></Select>;
+  const hospitalSelector = <Select value={effectiveHospital} onValueChange={id => { if (saving || extraBusy || uploading || uploadingModule) return; if (dirty && !window.confirm('Discard unsaved changes?')) return; setDirty(false); setHospitalId(null); setSelectedHospital(id); }}><SelectTrigger aria-label="Hospital" className="w-full sm:w-72"><SelectValue placeholder="Select hospital" /></SelectTrigger><SelectContent>{hospitalChoices.map(h => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}</SelectContent></Select>;
   if (!effectiveHospital) return <div className="p-6 space-y-3"><h1 className="text-2xl font-display font-bold">Hospital Setup</h1>{hospitalSelector}</div>;
 
   if (isLoading) return <div className="flex items-center justify-center h-64"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
@@ -311,7 +311,7 @@ const HospitalProfilePage = () => {
         </TabsContent>
 
         <TabsContent value="billing" className="mt-4 space-y-4">
-          <BillingMasterTab />
+          <BillingMasterTab hospitalId={effectiveHospital} />
         </TabsContent>
 
 

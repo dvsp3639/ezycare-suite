@@ -167,6 +167,14 @@ export interface BillingMasterInput {
   description?: string | null;
 }
 
+export function validateBillingInput(v: BillingMasterInput) {
+  if (!v.name.trim() || !v.category.trim()) throw new Error('Service name and category are required');
+  if (!Number.isFinite(v.defaultRate) || v.defaultRate < 0) throw new Error('Rate must be finite and nonnegative');
+  if (!Number.isFinite(v.taxRate) || v.taxRate < 0 || v.taxRate > 100) throw new Error('Tax rate must be between 0 and 100');
+  if (!v.effectiveFrom || !/^\d{4}-\d{2}-\d{2}$/.test(v.effectiveFrom) || !Number.isFinite(Date.parse(v.effectiveFrom))) throw new Error('Valid effective date required');
+  if (v.effectiveTo && v.effectiveTo < v.effectiveFrom) throw new Error('End date cannot precede start date');
+  if (v.autoDaily && v.billingUnit !== 'PER_DAY') throw new Error('Automatic daily tariff requires PER_DAY');
+}
 const toRow = (v: BillingMasterInput) => ({
   name: v.name.trim(),
   code: v.code?.trim() || null,
@@ -187,27 +195,30 @@ const toRow = (v: BillingMasterInput) => ({
 const table = () => supabase.from("billing_master" as any) as any;
 
 export const billingMasterService = {
-  async list(opts: { activeOnly?: boolean } = {}): Promise<BillingMasterItem[]> {
+  async list(opts: { activeOnly?: boolean; hospitalId?: string } = {}): Promise<BillingMasterItem[]> {
     let q = table().select("*").order("category", { ascending: true }).order("name", { ascending: true });
     if (opts.activeOnly) q = q.eq("is_active", true);
+    if (opts.hospitalId) q = q.eq("hospital_id", opts.hospitalId);
     const { data, error } = await q;
     if (error) throw error;
     return ((data || []) as any[]).map(mapItem);
   },
 
-  async create(v: BillingMasterInput) {
-    const { error } = await table().insert(toRow(v));
-    if (error) throw error;
+  async create(v: BillingMasterInput, hospitalId?: string) {
+    validateBillingInput(v);
+    const { data, error } = await table().insert({ ...toRow(v), ...(hospitalId ? { hospital_id: hospitalId } : {}) }).select('id').single();
+    if (error) throw error; if (!data?.id) throw new Error('Tariff save was not confirmed');
   },
 
   async update(id: string, v: BillingMasterInput) {
-    const { error } = await table().update(toRow(v)).eq("id", id);
-    if (error) throw error;
+    validateBillingInput(v);
+    const { data, error } = await table().update(toRow(v)).eq("id", id).select('id').single();
+    if (error) throw error; if (!data?.id) throw new Error('Tariff update was not confirmed');
   },
 
   async setActive(id: string, isActive: boolean) {
-    const { error } = await table().update({ is_active: isActive }).eq("id", id);
-    if (error) throw error;
+    const { data, error } = await table().update({ is_active: isActive }).eq("id", id).select('id').single();
+    if (error) throw error; if (!data?.id) throw new Error('Tariff status was not confirmed');
   },
 
   async history(masterId: string): Promise<BillingMasterRateHistory[]> {
