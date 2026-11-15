@@ -15,6 +15,12 @@ Deno.serve(async req => {
   if(error)throw error;
   if(!data?.published_snapshot)return new Response(JSON.stringify({error:'Published hospital profile not found'}),{status:404,headers});
   const snapshot=data.published_snapshot;
+  let logoUrl: string | null = null;
+  if (typeof snapshot.logoPath === 'string' && snapshot.logoPath.startsWith(`${hospitalId}/`)) {
+   const { data: logo, error: logoError } = await client.storage.from('hospital-assets').createSignedUrl(snapshot.logoPath, 300);
+   if (logoError || !logo?.signedUrl) throw new Error('Published logo unavailable');
+   logoUrl = logo.signedUrl;
+  }
   const gallery=await Promise.all((Array.isArray(snapshot.gallery)?snapshot.gallery:[]).map(async(image:any)=>{
    if(typeof image.path!=='string'||!image.path.startsWith(`${hospitalId}/gallery/`))throw new Error('Invalid published media');
    const {data: signed,error}=await client.storage.from('hospital-assets').createSignedUrl(image.path,300);
@@ -25,6 +31,6 @@ Deno.serve(async req => {
   let doctors:any[]=[];
   if(ids.length){const result=await client.from('staff_members').select('id,name,specialization,qualification,department,consultation_fee').eq('hospital_id',hospitalId).eq('role','Doctor').eq('status','Active').in('id',ids);if(result.error)throw result.error;doctors=(result.data||[]).map(d=>({id:d.id,name:d.name,speciality:d.specialization,qualification:d.qualification,department:d.department,consultationFee:d.consultation_fee,availability:'Check current booking slots'}));}
   // Field allowlist, never forward the stored record wholesale.
-  return new Response(JSON.stringify({hospitalId,name:snapshot.name,tagline:snapshot.tagline,description:snapshot.description,hospitalType:snapshot.hospitalType,languages:snapshot.languages,openingHours:snapshot.openingHours,holidayClosures:snapshot.holidayClosures,emergencyAvailable:snapshot.emergencyAvailable,contact:snapshot.contact,facilities:snapshot.facilities,departments:snapshot.departments,insurance:snapshot.insurance,insuranceDisclaimer:snapshot.insuranceDisclaimer,gallery,coverImage:gallery.find((image:any)=>image.id===snapshot.coverId)||null,doctors,bookingAvailability:snapshot.bookingAvailability,version:data.published_version,lastPublishedAt:data.last_published_at,mediaExpiresIn:300}),{headers});
+  return new Response(JSON.stringify({hospitalId,name:snapshot.name,logoUrl,tagline:snapshot.tagline,description:snapshot.description,hospitalType:snapshot.hospitalType,languages:snapshot.languages,openingHours:snapshot.openingHours,holidayClosures:snapshot.holidayClosures,emergencyAvailable:snapshot.emergencyAvailable,contact:snapshot.contact,facilities:snapshot.facilities,departments:snapshot.departments,insurance:snapshot.insurance,insuranceDisclaimer:snapshot.insuranceDisclaimer,cancellationPolicy:snapshot.cancellationPolicy,reschedulingPolicy:snapshot.reschedulingPolicy,supportInformation:snapshot.supportInformation,confirmationInformation:snapshot.confirmationInformation,gallery,coverImage:gallery.find((image:any)=>image.id===snapshot.coverId)||null,doctors,bookingAvailability:snapshot.bookingAvailability,version:data.published_version,lastPublishedAt:data.last_published_at,mediaExpiresIn:300}),{headers});
  }catch{return new Response(JSON.stringify({error:'Published profile could not be loaded'}),{status:503,headers});}
 });

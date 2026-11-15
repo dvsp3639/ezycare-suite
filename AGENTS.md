@@ -1,4 +1,7 @@
 # Architecture rules
+- Hospital Setup reuses the existing hospital/profile records with transactional administrator saves, optimistic timestamps and append-only audit; separate identity writes can falsely succeed or lose concurrent edits.
+- Hospital public profiles use approved allowlisted snapshots and short-lived approved-media URLs; mixed private assets and mutable drafts must never become public wholesale.
+- Hospital Setup file replacements retain old objects and validate tenant ownership; retention cleanup is a separate reviewed operation to preserve signatures and document history.
 - Clinic slot configuration saves through a transactional, RLS-respecting database function that preserves booked slot IDs and counts; delete-and-recreate saves can lose bookings on failure.
 - Doctor Slots uses 30-minute token booking windows independently of consultation duration; preserve existing consultation metadata when saving sessions.
 - Clinic slot configuration validation lives in the clinic module and is regression-tested; overlapping sessions must not silently choose conflicting token limits.
