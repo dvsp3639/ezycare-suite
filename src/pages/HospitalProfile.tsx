@@ -68,7 +68,7 @@ const HospitalProfilePage = () => {
     const { branding: _b, contact: _c, compliance: _co, signatures: _s, ...rest } = patch;
     setExtra((previous: any) => ({ ...previous, ...rest }));
   };
-  const { data: hospitalChoices = [], isError: choicesError } = useQuery({
+  const { data: hospitalChoices = [], isError: choicesError, isLoading: choicesLoading } = useQuery({
     queryKey: ['hospital-setup-choices', user?.id, roles], refetchOnWindowFocus: false,
     enabled: !!user,
     queryFn: async () => {
@@ -268,7 +268,8 @@ const HospitalProfilePage = () => {
   const section = (name: 'basic' | 'branding' | 'configuration' | 'compliance' | 'signatures') => <ProfileSections section={name} draft={draft} change={changeDraft} hospitalId={effectiveHospital} doctors={linkedDoctors.map(d => ({ ...d, specialization: d.specialization || undefined, department: d.department || undefined }))} onBusy={setExtraBusy} />;
   if (choicesError || isError) return <div role="alert" className="p-6 space-y-3 text-destructive">{loadError instanceof Error ? loadError.message : 'Hospital information could not be loaded'}<Button variant="outline" onClick={() => { void qc.invalidateQueries({ queryKey: ['hospital-setup-choices'] }); void refetch(); }}>Retry</Button></div>;
   const hospitalSelector = <Select value={effectiveHospital} onValueChange={id => { if (saving || extraBusy || uploading || uploadingModule) return; if (dirty && !window.confirm('Discard unsaved changes?')) return; setDirty(false); setHospitalId(null); setSelectedHospital(id); }}><SelectTrigger aria-label="Hospital" className="w-full sm:w-72"><SelectValue placeholder="Select hospital" /></SelectTrigger><SelectContent>{hospitalChoices.map(h => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}</SelectContent></Select>;
-  if (!effectiveHospital) return <div className="p-6 space-y-3"><h1 className="text-2xl font-display font-bold">Hospital Setup</h1>{hospitalSelector}</div>;
+  if (choicesLoading) return <div role="status" className="p-6">Loading hospitals…</div>;
+  if (!effectiveHospital) return <div className="p-6 space-y-3"><h1 className="text-2xl font-display font-bold">Hospital Setup</h1>{hospitalChoices.length ? hospitalSelector : <p>No authorized hospital is linked to this account.</p>}</div>;
 
   if (isLoading) return <div className="flex items-center justify-center h-64"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   if (!hospitalId) return <div className="p-8 text-muted-foreground">No hospital associated with this admin account.</div>;
