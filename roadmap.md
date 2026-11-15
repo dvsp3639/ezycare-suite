@@ -54,8 +54,8 @@
 
 ## Staff & Payroll full remediation
 - [x] Read complete implementation brief and original SPQA-01–SPQA-24 audit; inspect staff, payroll, Accounts, auth and live integrity/policies.
-- [ ] Protect routine history deletion, minimize list data, scope caches and confirm affected rows; implement safe non-schema containment.
-- [ ] Correct per-tab loading/error/retry states, mobile navigation, independent filters, IST dates and input validation; run regression/browser checks.
+- [x] Safe containment: routine delete becomes deactivate; sensitive directory fields excluded and details fetched on demand; cache identity/clearing and confirmed employee/attendance updates; unsupported payroll/advance/leave status approvals disabled. Backend enforcement remains pending.
+- [x] Per-tab loading/error/retry and empty states, stable mobile navigation, independent role filter, selected payroll month, IST dates/time, calendar/advance validation and 100/3 installment preview; 47 tests and signed-in 15 viewport/tab checks plus read-failure/retry passed without record writes.
 - [ ] Verify restorable backup and isolated database before payroll schema changes; blocked by missing backup timestamp and restore evidence.
 - [ ] Obtain human reconciliation of two employee-ID duplicate groups and one invalid advance configuration; do not merge or rewrite history.
 - [ ] Implement effective-dated salary policies, authoritative calculation/lifecycle, idempotent payment and recovery events, audit and action permissions after approved staging prerequisites.

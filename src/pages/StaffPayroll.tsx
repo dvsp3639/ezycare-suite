@@ -222,6 +222,7 @@ const StaffPayroll = () => {
           },
         });
         toast.success(`${staffForm.name} updated`);
+        if (createLogin) toast.warning("Employee saved; login setup remains unverified. Review Users & Roles before retrying access creation.");
         setShowAddStaff(false);
         setEditingStaffId(null);
         setStaffForm({});
@@ -266,8 +267,8 @@ const StaffPayroll = () => {
             module_permissions: selectedModules,
           },
         });
-        if (error) throw new Error(error.message || "Failed to create login");
-        if (data?.error) throw new Error(data.error);
+        if (error) throw new Error("Employee saved, but login creation was not confirmed. Review Users & Roles; do not create the employee again.");
+        if (data?.error) throw new Error("Employee saved, but login creation failed. Review Users & Roles; do not create the employee again.");
         toast.success(`${staffForm.name} added with login access`);
       } else {
         toast.success(`${staffForm.name} added`);
@@ -312,7 +313,7 @@ const StaffPayroll = () => {
   };
 
   const handleApproveAdvance = async (id: string) => {
-    await updateAdvanceMut.mutateAsync({ id, updates: { status: "Approved", approved_by: "Admin" } });
+    await updateAdvanceMut.mutateAsync({ id, updates: { status: "Approved" } });
     toast.success("Advance approved");
   };
 
@@ -346,7 +347,7 @@ const StaffPayroll = () => {
   };
 
   const handleApproveLeave = async (id: string) => {
-    await updateLeaveMut.mutateAsync({ id, updates: { status: "Approved", approved_by: "Admin" } });
+    await updateLeaveMut.mutateAsync({ id, updates: { status: "Approved" } });
     toast.success("Leave approved");
   };
 
