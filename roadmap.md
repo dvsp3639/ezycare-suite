@@ -1,9 +1,13 @@
 # Hospital Setup complete implementation
 - [x] Inspect complete brief, six sections, profile consumers, live schema, storage and access policies.
-- [ ] Complete authorized transactional saves, validation, conflict protection and immutable audit.
-- [ ] Complete profile, gallery, insurance, facilities, compliance and signatures using existing records.
-- [ ] Add versioned approved public snapshots and secure Patient App interface without changing booking or prices.
-- [ ] Run phased automated and isolated acceptance tests; deliver readiness and rollback report.
+- [x] Add authorized transactional saves, validation, stale-write protection and immutable profile audit; local SQL checks passed.
+- [x] Add profile fields, gallery controls, insurance, facilities, certificates and signatories using existing records; prior files retained.
+- [x] Add versioned approved public snapshots and deploy allowlisted public endpoint without changing existing booking or prices.
+- [x] Run 60 focused automated tests and 24 authenticated viewport/tab checks; failed-save/unsafe-image checks passed; deliver progress and rollback report.
+- [ ] Full hosted synthetic save/upload/publish/read-back, role matrix and concurrent-session acceptance: blocked by isolated hosted test environment and backup recovery evidence.
+- [ ] Complete customer booking configuration enforcement and public preview parity: blocked by actual Patient App contract/access.
+- [ ] Activate verified-contact/compliance workflows: blocked by an authorized EzyOp verification policy and verifier permission matrix; all current declarations remain unverified.
+- [ ] Complete direct document viewing, detailed upload progress, reload failure/retry acceptance and full settings audit integration; not completed in this implementation subset.
 - [ ] Verify backup timestamp/storage recovery; yes was supplied without timestamp or restore evidence.
 - [ ] Verify actual Patient App synchronization; app access/contract was not supplied.
 

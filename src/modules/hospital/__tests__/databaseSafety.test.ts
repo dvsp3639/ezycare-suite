@@ -1,0 +1,64 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+const db = new PGlite();
+const h='11111111-1111-4111-8111-111111111111', other='22222222-2222-4222-8222-222222222222', admin='33333333-3333-4333-8333-333333333333';
+const payload={branding:{displayName:'Synthetic'},basic:{},contact:{},compliance:{},signatures:{},gallery:[],facilities:[],departments:[],doctors:[],patient_app:{},documents:{}};
+beforeAll(async()=> {
+ await db.exec(`CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE SCHEMA storage;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
+ CREATE TABLE public.hospitals(id uuid PRIMARY KEY,name text,address text,city text,state text,phone text,email text,license_number text,is_active boolean DEFAULT true);
+ CREATE TABLE public.user_roles(user_id uuid,hospital_id uuid,role text);
+ CREATE FUNCTION public.has_role(u uuid,r text) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r) $$;
+ CREATE FUNCTION public.user_in_hospital(u uuid,h uuid) RETURNS boolean LANGUAGE sql SECURITY DEFINER AS $$ SELECT u IS NOT NULL AND h IS NOT NULL AND (EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND hospital_id=h) OR public.has_role(u,'super_admin')) $$;
+ CREATE TABLE public.staff_members(id uuid,hospital_id uuid,role text);
+ CREATE TABLE public.hospital_profiles(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),hospital_id uuid UNIQUE REFERENCES public.hospitals,basic jsonb DEFAULT '{}',branding jsonb DEFAULT '{}',contact jsonb DEFAULT '{}',compliance jsonb DEFAULT '{}',signatures jsonb DEFAULT '{}',gallery jsonb DEFAULT '[]',facilities jsonb DEFAULT '[]',departments jsonb DEFAULT '[]',doctors jsonb DEFAULT '[]',patient_app jsonb DEFAULT '{}',documents jsonb DEFAULT '{}',published boolean DEFAULT false,updated_by uuid,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
+ ALTER TABLE public.hospital_profiles ENABLE ROW LEVEL SECURITY;
+ CREATE POLICY "Hospital members can read own profile" ON public.hospital_profiles FOR SELECT USING(true);
+ CREATE POLICY "Hospital admins can insert their profile" ON public.hospital_profiles FOR INSERT WITH CHECK(true);
+ CREATE POLICY "Hospital admins can update their profile" ON public.hospital_profiles FOR UPDATE USING(true);
+ CREATE POLICY "Hospital admins can delete their profile" ON public.hospital_profiles FOR DELETE USING(true);
+ CREATE TABLE storage.objects(bucket_id text,name text,metadata jsonb);
+ CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql AS $$ SELECT string_to_array($1,'/') $$;
+ CREATE POLICY "Hospital members upload hospital-assets" ON storage.objects FOR INSERT WITH CHECK(true);
+ CREATE POLICY "Authenticated update own hospital-assets" ON storage.objects FOR UPDATE USING(true);
+ CREATE POLICY "Authenticated delete own hospital-assets" ON storage.objects FOR DELETE USING(true);
+ INSERT INTO public.hospitals(id,name) VALUES('${h}','Old'),('${other}','Other');
+ INSERT INTO public.user_roles VALUES('${admin}','${h}','hospital_admin');
+ SET test.uid='${admin}';`);
+ await db.exec(readFileSync('drizzle/migrations/0010_hospital_setup_transactional_profiles.sql','utf8'));
+ await db.exec(`CREATE TABLE public.billing_master(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),hospital_id uuid,name text,category text,code text,default_rate numeric,tax_rate numeric,effective_from date,effective_to date,auto_daily boolean,billing_unit text);`);
+ await db.exec(readFileSync('drizzle/migrations/0011_hospital_setup_link_and_tariff_validation.sql','utf8'));
+},30000);
+afterAll(()=>db.close());
+describe('Hospital Setup SQL safety',()=> {
+ it('saves hospital and profile together with actor audit',async()=> { const result=await db.query<any>('SELECT public.save_hospital_setup($1,$2,null) AS saved',[h,JSON.stringify(payload)]); expect(result.rows[0].saved.hospital_id).toBe(h); expect((await db.query<any>('SELECT name FROM hospitals WHERE id=$1',[h])).rows[0].name).toBe('Synthetic'); expect((await db.query<any>('SELECT actor_id FROM hospital_setup_audit')).rows[0].actor_id).toBe(admin); });
+ it('rejects cross-hospital edits even for another-hospital admin',async()=> { await expect(db.query('SELECT public.save_hospital_setup($1,$2,null)',[other,JSON.stringify(payload)])).rejects.toThrow('administrator access'); });
+ it('rejects stale writes and preserves current name',async()=> { await expect(db.query('SELECT public.save_hospital_setup($1,$2,null)',[h,JSON.stringify({...payload,branding:{displayName:'Stale'}})])).rejects.toThrow('changed elsewhere'); expect((await db.query<any>('SELECT name FROM hospitals WHERE id=$1',[h])).rows[0].name).toBe('Synthetic'); });
+ it('validates phone on server and rolls back',async()=> { const p=(await db.query<any>('SELECT updated_at::text AS stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0]; await expect(db.query('SELECT public.save_hospital_setup($1,$2,$3)',[h,JSON.stringify({...payload,contact:{phone:'123'}}),p.stamp])).rejects.toThrow('Invalid Indian mobile'); });
+ it('does not publish incomplete profile or increment version',async()=> { const p=(await db.query<any>('SELECT updated_at::text AS stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0]; await expect(db.query('SELECT public.publish_hospital_setup($1,$2,true)',[h,p.stamp])).rejects.toThrow('required for publishing'); expect((await db.query<any>('SELECT published_version FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0].published_version).toBe(0); });
+ it('rejects forged verification',async()=> { await expect(db.query('SELECT public.validate_hospital_setup($1,false)',[JSON.stringify({...payload,compliance:{certificates:[{type:'NABH',number:'X',authority:'X',verified:true}]}})])).rejects.toThrow('Verification'); });
+ it('rejects another hospital gallery references',async()=> { const p=(await db.query<any>('SELECT updated_at::text AS stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0]; await expect(db.query('SELECT public.save_hospital_setup($1,$2,$3)',[h,JSON.stringify({...payload,gallery:[{id:'x',path:`${other}/gallery/x.jpg`}]}),p.stamp])).rejects.toThrow('Gallery image not confirmed'); });
+ it('rejects private document references belonging to another hospital',async()=>{const stamp=(await db.query<any>('SELECT updated_at::text stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0].stamp;await expect(db.query('SELECT public.save_hospital_setup($1,$2,$3)',[h,JSON.stringify({...payload,compliance:{certificates:[{type:'Registration',number:'SYN',authority:'Synthetic authority',documentPath:`${other}/compliance/file.pdf`}]}}),stamp])).rejects.toThrow('Private document not confirmed');});
+ it('publishes only approved allowlisted data and preserves snapshots while editing',async()=>{
+  await db.query("INSERT INTO storage.objects VALUES('hospital-assets',$1,$2)",[`${h}/gallery/one.jpg`,JSON.stringify({mimetype:'image/jpeg',size:100})]);
+  const complete={...payload,basic:{legalName:'Synthetic legal',hospitalType:'Clinic',operatingStatus:'Operating',openingHours:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day=>({day,closed:true,opens:'',closes:''}))},contact:{address:'Synthetic address',city:'Synthetic city',state:'Synthetic state',pincode:'534001',phone:'9876543210',email:'synthetic@example.test',privateNote:'SECRET'},branding:{displayName:'Synthetic',coverId:'one'},gallery:[{id:'one',path:`${h}/gallery/one.jpg`,category:'Exterior',caption:'Synthetic'}],patient_app:{insuranceAccepted:true,insurance:[{name:'Synthetic approved',approved:true},{name:'Synthetic draft',approved:false}],internal:'SECRET'},signatures:{privateValue:'SECRET'}};
+  let stamp=(await db.query<any>('SELECT updated_at::text stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0].stamp;
+  await db.query('SELECT public.save_hospital_setup($1,$2,$3)',[h,JSON.stringify(complete),stamp]);
+  stamp=(await db.query<any>('SELECT updated_at::text stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0].stamp;
+  const published=(await db.query<any>('SELECT public.publish_hospital_setup($1,$2,true) p',[h,stamp])).rows[0].p;
+  expect(published.published_version).toBe(1);expect(published.published_snapshot.insurance.map((i:any)=>i.name)).toEqual(['Synthetic approved']);expect(JSON.stringify(published.published_snapshot)).not.toContain('SECRET');
+  stamp=(await db.query<any>('SELECT updated_at::text stamp FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0].stamp;
+  await db.query('SELECT public.save_hospital_setup($1,$2,$3)',[h,JSON.stringify({...complete,branding:{...complete.branding,displayName:'Unpublished edit'}}),stamp]);
+  const saved=(await db.query<any>('SELECT published_snapshot,branding FROM hospital_profiles WHERE hospital_id=$1',[h])).rows[0];expect(saved.published_snapshot.name).toBe('Synthetic');expect(saved.branding.displayName).toBe('Unpublished edit');
+ });
+ it('blocks direct profile writes and audit deletion for authenticated users',async()=>{
+  await db.exec('GRANT SELECT,UPDATE ON hospital_profiles TO authenticated; SET ROLE authenticated;');
+  await expect(db.query("UPDATE hospital_profiles SET published=true WHERE hospital_id=$1",[h])).rejects.toThrow('authorized Hospital Setup');
+  await expect(db.query('DELETE FROM hospital_setup_audit WHERE hospital_id=$1',[h])).rejects.toThrow('permission denied');
+  await db.exec('RESET ROLE');
+ });
+ it('rejects invalid tariff prices at the database boundary',async()=>{
+  await expect(db.query("INSERT INTO billing_master(hospital_id,name,category,default_rate,tax_rate,effective_from,auto_daily,billing_unit) VALUES($1,'Synthetic','Other',-1,0,'2026-11-15',false,'PER_VISIT')",[h])).rejects.toThrow('nonnegative');
+ });
+});

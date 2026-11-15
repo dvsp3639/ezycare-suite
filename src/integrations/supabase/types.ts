@@ -2069,8 +2069,11 @@ export type Database = {
           gallery: Json
           hospital_id: string
           id: string
+          last_published_at: string | null
           patient_app: Json
           published: boolean
+          published_snapshot: Json | null
+          published_version: number
           signatures: Json
           updated_at: string
           updated_by: string | null
@@ -2088,8 +2091,11 @@ export type Database = {
           gallery?: Json
           hospital_id: string
           id?: string
+          last_published_at?: string | null
           patient_app?: Json
           published?: boolean
+          published_snapshot?: Json | null
+          published_version?: number
           signatures?: Json
           updated_at?: string
           updated_by?: string | null
@@ -2107,8 +2113,11 @@ export type Database = {
           gallery?: Json
           hospital_id?: string
           id?: string
+          last_published_at?: string | null
           patient_app?: Json
           published?: boolean
+          published_snapshot?: Json | null
+          published_version?: number
           signatures?: Json
           updated_at?: string
           updated_by?: string | null
@@ -2118,6 +2127,44 @@ export type Database = {
             foreignKeyName: "hospital_profiles_hospital_id_fkey"
             columns: ["hospital_id"]
             isOneToOne: true
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hospital_setup_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          after_value: Json | null
+          before_value: Json | null
+          created_at: string
+          hospital_id: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          after_value?: Json | null
+          before_value?: Json | null
+          created_at?: string
+          hospital_id: string
+          id?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          after_value?: Json | null
+          before_value?: Json | null
+          created_at?: string
+          hospital_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hospital_setup_audit_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
             referencedRelation: "hospitals"
             referencedColumns: ["id"]
           },
@@ -6801,6 +6848,7 @@ export type Database = {
         Returns: boolean
       }
       hospital_reg_prefix: { Args: { _hospital_id: string }; Returns: string }
+      hospital_setup_admin: { Args: { _hospital_id: string }; Returns: boolean }
       import_purchase_invoice: {
         Args: { _audit?: Json; _invoice: Json; _items: Json; _supplier: Json }
         Returns: Json
@@ -6964,6 +7012,14 @@ export type Database = {
           status: string
         }[]
       }
+      publish_hospital_setup: {
+        Args: {
+          _expected_updated_at: string
+          _hospital_id: string
+          _publish?: boolean
+        }
+        Returns: Json
+      }
       recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
       recalc_purchase_bill_payable: {
         Args: { _bill_id: string }
@@ -7051,6 +7107,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_hospital_setup: {
+        Args: {
+          _expected_updated_at?: string
+          _hospital_id: string
+          _payload: Json
+        }
+        Returns: Json
+      }
       save_ipd_discharge: {
         Args: { _admission_id: string; _finalize?: boolean; _payload: Json }
         Returns: Json
@@ -7078,6 +7142,10 @@ export type Database = {
       user_in_hospital: {
         Args: { _hospital_id: string; _user_id: string }
         Returns: boolean
+      }
+      validate_hospital_setup: {
+        Args: { _payload: Json; _publish?: boolean }
+        Returns: undefined
       }
     }
     Enums: {

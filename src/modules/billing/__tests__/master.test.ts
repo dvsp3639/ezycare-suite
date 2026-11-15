@@ -67,3 +67,11 @@ describe("billing master form helpers", () => {
     expect(searchMaster(items, "")).toEqual([]);
   });
 });
+
+import { validateBillingInput } from '../master';
+describe('tariff validation',()=>{
+ it('rejects non-finite and negative prices',()=>{expect(()=>validateBillingInput({...item(),defaultRate:NaN})).toThrow('finite');expect(()=>validateBillingInput({...item(),defaultRate:-1})).toThrow('nonnegative');});
+ it('rejects tax outside 0–100',()=>{expect(()=>validateBillingInput({...item(),taxRate:101})).toThrow('0 and 100');expect(()=>validateBillingInput({...item(),taxRate:-1})).toThrow('0 and 100');});
+ it('rejects reversed effective dates',()=>{expect(()=>validateBillingInput({...item(),effectiveFrom:'2026-11-15',effectiveTo:'2026-11-14'})).toThrow('End date');});
+ it('does not allow daily automation on per-visit tariffs',()=>{expect(()=>validateBillingInput({...item(),autoDaily:true,billingUnit:'PER_VISIT'})).toThrow('PER_DAY');});
+});

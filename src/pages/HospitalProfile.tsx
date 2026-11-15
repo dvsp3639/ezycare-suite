@@ -17,9 +17,17 @@ import HospitalSettings from "@/pages/HospitalSettings";
 import { LETTERHEAD_MODULES, type LetterheadModuleConfig } from "@/lib/letterhead";
 import { OPD_RECEIPT_TEMPLATES, type OpdReceiptTemplate } from "@/lib/printTemplates";
 import { OpdTemplatePreview } from "@/components/hospital/OpdTemplatePreview";
+import { ProfileSections, GalleryPreview } from "@/components/hospital/ProfileSections";
+import { asObject, validateProfile } from "@/modules/hospital/validation";
+import { saveHospitalProfile, publishHospitalProfile, uploadHospitalFile } from "@/modules/hospital/services";
+import type { ProfileDraft } from "@/modules/hospital/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { istDisplayDateTime } from "@/lib/datetime";
 import { BillingMasterTab } from "@/components/hospital/BillingMasterTab";
 
 interface Branding {
+  coverId?: string;
   displayName?: string;
   tagline?: string;
   accentColor?: string;
@@ -36,7 +44,7 @@ interface Signatures { pathologistName?: string; pathologistReg?: string; digita
 const ACCREDITATIONS = ["NABL", "NABH", "ISO", "JCI", "CAP"];
 
 const HospitalProfilePage = () => {
-  const { user } = useAuth();
+  const { user, roles, isSuperAdmin } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -44,10 +52,43 @@ const HospitalProfilePage = () => {
   const letterheadInputRef = useRef<HTMLInputElement>(null);
 
   const [saving, setSaving] = useState(false);
+  const [extraBusy, setExtraBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [extra, setExtra] = useState<any>({ basic: {}, gallery: [], facilities: [], departments: [], doctors: [], patientApp: {}, documents: {} });
+  const [selectedHospital, setSelectedHospital] = useState('');
+  const inFlight = useRef(false);
+  const changeDraft = (patch: Partial<ProfileDraft>) => {
+    setDirty(true);
+    if (patch.branding) setBranding(patch.branding);
+    if (patch.contact) setContact(patch.contact);
+    if (patch.compliance) setCompliance(patch.compliance);
+    if (patch.signatures) setSignatures(patch.signatures);
+    const { branding: _b, contact: _c, compliance: _co, signatures: _s, ...rest } = patch;
+    setExtra((previous: any) => ({ ...previous, ...rest }));
+  };
+  const { data: hospitalChoices = [], isError: choicesError, isLoading: choicesLoading } = useQuery({
+    queryKey: ['hospital-setup-choices', user?.id, roles], refetchOnWindowFocus: false,
+    enabled: !!user,
+    queryFn: async () => {
+      const ids = Array.from(new Set(roles.filter(r => r.role === 'hospital_admin').map(r => r.hospital_id).filter((id): id is string => !!id)));
+      if (!isSuperAdmin && !ids.length) return [];
+      let query = supabase.from('hospitals').select('id,name').order('name');
+      if (!isSuperAdmin) query = query.in('id', ids);
+      const { data, error } = await query; if (error) throw error; return data || [];
+    }
+  });
+  const effectiveHospital = (hospitalChoices.some(h => h.id === selectedHospital) ? selectedHospital : '') || (hospitalChoices.length === 1 ? hospitalChoices[0].id : '');
+  const { data: linkedDoctors = [], isError: doctorsError } = useQuery({
+    queryKey: ['hospital-setup-doctors', user?.id, effectiveHospital], enabled: !!effectiveHospital,
+    queryFn: async () => { const { data, error } = await supabase.from('staff_members').select('id,name,specialization,department').eq('hospital_id', effectiveHospital).eq('role', 'Doctor'); if (error) throw error; return data || []; }
+  });
   const [uploading, setUploading] = useState<"logo" | "signature" | "letterhead" | null>(null);
   const [hospitalId, setHospitalId] = useState<string | null>(null);
   const [hospitalName, setHospitalName] = useState("");
-  const [branding, setBranding] = useState<Branding>({ accentColor: "#0d9488", letterhead: { showHeader: true, showFooter: true } });
+  const [branding, setBrandingState] = useState<Branding>({ accentColor: "#0d9488", letterhead: { showHeader: true, showFooter: true } });
+  const setBranding: typeof setBrandingState = (value) => { setDirty(true); setBrandingState(value); };
   const [contact, setContact] = useState<Contact>({});
   const [compliance, setCompliance] = useState<Compliance>({ accreditation: [] });
   const [signatures, setSignatures] = useState<Signatures>({});
@@ -58,29 +99,28 @@ const HospitalProfilePage = () => {
   const [modulePreviews, setModulePreviews] = useState<Record<string, string>>({});
   const [uploadingModule, setUploadingModule] = useState<string | null>(null);
   const moduleInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const draft: ProfileDraft = { ...extra, branding, contact, compliance, signatures };
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["hospital-profile-editor", user?.id],
+  const { data, isLoading, isError, error: loadError, refetch } = useQuery({
+    queryKey: ["hospital-profile-editor", user?.id, effectiveHospital],
     queryFn: async () => {
-      const { data: rolesRow } = await supabase.from("user_roles").select("hospital_id").eq("user_id", user!.id).not("hospital_id", "is", null).limit(1).maybeSingle();
-      const hid = rolesRow?.hospital_id;
-      if (!hid) return null;
-      const [{ data: h }, { data: p }] = await Promise.all([
-        supabase.from("hospitals").select("id,name,address,city,state,phone,email,license_number").eq("id", hid).maybeSingle(),
-        supabase.from("hospital_profiles").select("*").eq("hospital_id", hid).maybeSingle(),
+      if (!user || !effectiveHospital) throw new Error('Select a hospital');
+      const [hospital, profile] = await Promise.all([
+        supabase.from('hospitals').select('id,name,address,city,state,phone,email,license_number').eq('id', effectiveHospital).single(),
+        supabase.from('hospital_profiles').select('*').eq('hospital_id', effectiveHospital).maybeSingle(),
       ]);
-      return { hospital: h, profile: p, hospitalId: hid };
-    },
-    enabled: !!user?.id,
+      if (hospital.error) throw hospital.error; if (profile.error) throw profile.error;
+      return { hospital: hospital.data, profile: profile.data, hospitalId: effectiveHospital };
+    }, enabled: !!user && !!effectiveHospital, refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
-    if (!data) return;
+    if (!data || dirty) return;
     setHospitalId(data.hospitalId);
     setHospitalName(data.hospital?.name || "");
     const p: any = data.profile || {};
     const b: Branding = p.branding || {};
-    setBranding({
+    setBrandingState({
       accentColor: "#0d9488",
       letterhead: { showHeader: true, showFooter: true },
       ...b,
@@ -97,9 +137,11 @@ const HospitalProfilePage = () => {
     setCompliance({
       licenseNumber: data.hospital?.license_number || "",
       accreditation: [],
-      ...(p.compliance || {}),
+      ...asObject(p.compliance),
+      ...(Array.isArray(p.compliance) ? { legacyEntries: p.compliance } : {}),
     });
     setSignatures(p.signatures || {});
+    setExtra({ basic: asObject(p.basic), gallery: Array.isArray(p.gallery) ? p.gallery : [], facilities: Array.isArray(p.facilities) ? p.facilities : [], departments: Array.isArray(p.departments) ? p.departments : [], doctors: Array.isArray(p.doctors) ? p.doctors : [], patientApp: asObject(p.patient_app), documents: asObject(p.documents) });
     setPublished(!!p.published);
 
     (async () => {
@@ -127,18 +169,13 @@ const HospitalProfilePage = () => {
       );
       setModulePreviews(previews);
     })();
-  }, [data]);
+  }, [data, dirty]);
 
   const uploadAsset = async (file: File, kind: "logo" | "signature") => {
     if (!hospitalId) return null;
     setUploading(kind);
     try {
-      const ext = file.name.split(".").pop() || "png";
-      const path = `${hospitalId}/${kind}-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("hospital-assets").upload(path, file, { upsert: true, contentType: file.type });
-      if (error) throw error;
-      const { data: signed } = await supabase.storage.from("hospital-assets").createSignedUrl(path, 3600);
-      return { path, url: signed?.signedUrl || "" };
+      const result = await uploadHospitalFile(file, hospitalId, kind); setDirty(true); return result;
     } catch (e: any) {
       toast({ title: "Upload failed", description: e.message, variant: "destructive" });
       return null;
@@ -149,12 +186,7 @@ const HospitalProfilePage = () => {
     if (!hospitalId) return null;
     setUploading("letterhead");
     try {
-      const ext = file.name.split(".").pop() || "png";
-      const path = `${hospitalId}/letterhead-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("hospital-assets").upload(path, file, { upsert: true, contentType: file.type });
-      if (error) throw error;
-      const { data: signed } = await supabase.storage.from("hospital-assets").createSignedUrl(path, 3600);
-      return { path, url: signed?.signedUrl || "" };
+      const result = await uploadHospitalFile(file, hospitalId, 'letterhead'); setDirty(true); return result;
     } catch (e: any) {
       toast({ title: "Upload failed", description: e.message, variant: "destructive" });
       return null;
@@ -173,11 +205,8 @@ const HospitalProfilePage = () => {
     if (!f || !hospitalId) return;
     setUploadingModule(moduleKey);
     try {
-      const ext = f.name.split(".").pop() || "png";
-      const path = `${hospitalId}/letterhead-${moduleKey}-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from("hospital-assets").upload(path, f, { upsert: true, contentType: f.type });
-      if (error) throw error;
-      const { data: signed } = await supabase.storage.from("hospital-assets").createSignedUrl(path, 3600);
+      const result = await uploadHospitalFile(f, hospitalId, `letterhead-${moduleKey}`);
+      const path = result.path; const signed = { signedUrl: result.url }; setDirty(true);
       setBranding((b) => ({
         ...b,
         letterheadModules: {
@@ -205,6 +234,7 @@ const HospitalProfilePage = () => {
   };
 
   const toggleAccreditation = (label: string) => {
+    setDirty(true);
     setCompliance((c) => {
       const list = new Set(c.accreditation || []);
       list.has(label) ? list.delete(label) : list.add(label);
@@ -213,66 +243,61 @@ const HospitalProfilePage = () => {
   };
 
   const handleSave = async () => {
-    if (!hospitalId) return;
-    setSaving(true);
+    if (!effectiveHospital || inFlight.current || extraBusy || uploading || uploadingModule || doctorsError) return;
+    const errors = validateProfile(draft); setValidationErrors(errors); if (errors.length) return;
+    inFlight.current = true; setSaving(true);
     try {
-      // Update hospitals table base fields
-      await supabase.from("hospitals").update({
-        name: branding.displayName || hospitalName,
-        address: contact.address || null,
-        city: contact.city || null,
-        state: contact.state || null,
-        phone: contact.phone || null,
-        email: contact.email || null,
-        license_number: compliance.licenseNumber || null,
-      }).eq("id", hospitalId);
-
-      // Upsert hospital_profiles
-      const payload: any = {
-        hospital_id: hospitalId,
-        branding: branding as any,
-        contact: contact as any,
-        compliance: compliance as any,
-        signatures: signatures as any,
-        published,
-        updated_by: user?.id,
-      };
-      const existingId = (data as any)?.profile?.id;
-      const { error } = existingId
-        ? await supabase.from("hospital_profiles").update(payload).eq("id", existingId)
-        : await supabase.from("hospital_profiles").insert(payload);
-      if (error) throw error;
-      toast({ title: "Hospital profile saved", description: "Branding will apply to reports and receipts." });
-      qc.invalidateQueries({ queryKey: ["hospital-profile"] });
-      qc.invalidateQueries({ queryKey: ["hospital-profile-editor"] });
-    } catch (e: any) {
-      toast({ title: "Save failed", description: e.message, variant: "destructive" });
-    } finally { setSaving(false); }
+      const saved = await saveHospitalProfile(effectiveHospital, draft, data?.profile?.updated_at || null);
+      qc.setQueryData(['hospital-profile-editor', user?.id, effectiveHospital], { ...data, profile: saved });
+      setDirty(false);
+      const refreshed = await refetch();
+      if (refreshed.error) throw new Error('Save confirmed, but reloading failed. Retry loading before further edits.');
+      await qc.invalidateQueries({ queryKey: ['hospital-profile'] });
+      toast({ title: 'Hospital profile saved' });
+    } catch (e: any) { toast({ title: 'Save failed', description: e.message, variant: 'destructive' }); }
+    finally { inFlight.current = false; setSaving(false); }
   };
+  const handlePublish = async (publish: boolean) => {
+    if (!data?.profile || inFlight.current || dirty) return;
+    const errors = publish ? validateProfile(draft, true) : []; setValidationErrors(errors); if (errors.length) return;
+    inFlight.current = true; setSaving(true);
+    try { const saved = await publishHospitalProfile(effectiveHospital, data.profile.updated_at, publish); qc.setQueryData(['hospital-profile-editor', user?.id, effectiveHospital], { ...data, profile: saved }); const refreshed = await refetch(); if (refreshed.error) throw new Error('Publication confirmed, but reloading failed. Retry loading.'); toast({ title: publish ? 'Hospital profile published' : 'Hospital profile unpublished' }); }
+    catch (e: any) { toast({ title: 'Publishing failed', description: e.message, variant: 'destructive' }); }
+    finally { inFlight.current = false; setSaving(false); }
+  };
+  const section = (name: 'basic' | 'branding' | 'configuration' | 'compliance' | 'signatures') => <ProfileSections section={name} draft={draft} change={changeDraft} hospitalId={effectiveHospital} doctors={linkedDoctors.map(d => ({ ...d, specialization: d.specialization || undefined, department: d.department || undefined }))} onBusy={setExtraBusy} />;
+  if (choicesError || isError) return <div role="alert" className="p-6 space-y-3 text-destructive">{loadError instanceof Error ? loadError.message : 'Hospital information could not be loaded'}<Button variant="outline" onClick={() => { void qc.invalidateQueries({ queryKey: ['hospital-setup-choices'] }); void refetch(); }}>Retry</Button></div>;
+  const hospitalSelector = <Select value={effectiveHospital} onValueChange={id => { if (saving || extraBusy || uploading || uploadingModule) return; if (dirty && !window.confirm('Discard unsaved changes?')) return; setDirty(false); setHospitalId(null); setSelectedHospital(id); }}><SelectTrigger aria-label="Hospital" className="w-full sm:w-72"><SelectValue placeholder="Select hospital" /></SelectTrigger><SelectContent>{hospitalChoices.map(h => <SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>)}</SelectContent></Select>;
+  if (choicesLoading) return <div role="status" className="p-6">Loading hospitals…</div>;
+  if (!effectiveHospital) return <div className="p-6 space-y-3"><h1 className="text-2xl font-display font-bold">Hospital Setup</h1>{hospitalChoices.length ? hospitalSelector : <p>No authorized hospital is linked to this account.</p>}</div>;
 
   if (isLoading) return <div className="flex items-center justify-center h-64"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
   if (!hospitalId) return <div className="p-8 text-muted-foreground">No hospital associated with this admin account.</div>;
 
   return (
-    <div className="p-4 lg:p-6 max-w-6xl mx-auto space-y-4 animate-fade-in">
+    <div className="p-4 lg:p-6 max-w-6xl mx-auto space-y-4 animate-fade-in" onChangeCapture={() => setDirty(true)}>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-display font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" /> Hospital Setup</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Basic details, branding, configuration, compliance & signatures — applied across reports, receipts and dashboards.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-sm">
-            <Switch checked={published} onCheckedChange={setPublished} id="pub" />
-            <Label htmlFor="pub">Public listing</Label>
-          </div>
-          <Button onClick={handleSave} disabled={saving} className="gap-2">
+        <div className="flex items-center gap-3 flex-wrap">
+          <Button variant="outline" onClick={() => setPreviewOpen(true)}>Public preview</Button>
+          <Button variant="outline" disabled={saving || dirty || extraBusy || !data?.profile} onClick={() => handlePublish(true)}>Publish profile</Button>
+          {published && (data?.profile as any)?.published_snapshot && <Button variant="outline" disabled={saving || dirty || extraBusy} onClick={() => handlePublish(false)}>Unpublish</Button>}
+          <Button onClick={handleSave} disabled={saving || extraBusy || !!uploading || !!uploadingModule || doctorsError} className="gap-2">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save Changes
           </Button>
         </div>
       </div>
 
+      {hospitalSelector}
+      <div className="flex flex-wrap gap-2"><Badge variant="outline">{dirty ? 'Unsaved changes' : 'Saved profile'}</Badge><Badge variant="outline">{(data?.profile as any)?.published_snapshot && published ? `Published version ${(data?.profile as any).published_version}` : 'No approved public version'}</Badge>{(data?.profile as any)?.last_published_at && <span className="text-xs text-muted-foreground">Last published {istDisplayDateTime((data?.profile as any).last_published_at)}</span>}</div>
+      {doctorsError && <div role="alert" className="text-destructive">Doctor links could not be loaded. Saving is unavailable until the read succeeds.</div>}
+      {validationErrors.length > 0 && <div role="alert" className="border border-destructive rounded-md p-3 text-sm text-destructive"><ul className="list-disc pl-4">{validationErrors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}><DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Public profile preview · unpublished changes</DialogTitle></DialogHeader><h2 className="text-xl font-semibold break-words">{branding.displayName}</h2><p>{branding.tagline}</p><p className="break-words">{String(extra.basic.description || '')}</p>{draft.gallery.find(x => x.id === branding.coverId) && <GalleryPreview path={draft.gallery.find(x => x.id === branding.coverId)?.path || ''} />}<p className="break-words">{[contact.address, contact.city, contact.state, contact.pincode].filter(Boolean).join(', ')}</p><p>{contact.phone} · {contact.email}</p><div className="flex flex-wrap gap-2">{draft.facilities.map(f => <Badge key={f} variant="outline">{f}</Badge>)}</div><p className="text-sm text-muted-foreground">Hospital supplied information. Confirm insurance coverage with the hospital and insurer.</p></DialogContent></Dialog>
       <Tabs defaultValue="basic">
-        <TabsList className="grid grid-cols-6 w-full max-w-4xl">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 h-auto w-full gap-1">
           <TabsTrigger value="basic"><Building2 className="h-4 w-4 mr-1" /> Basic</TabsTrigger>
           <TabsTrigger value="branding"><Palette className="h-4 w-4 mr-1" /> Branding</TabsTrigger>
           <TabsTrigger value="configuration"><Settings2 className="h-4 w-4 mr-1" /> Configuration</TabsTrigger>
@@ -282,11 +307,12 @@ const HospitalProfilePage = () => {
         </TabsList>
 
         <TabsContent value="configuration" className="mt-4 space-y-4">
-          <HospitalSettings embedded />
+          {hospitalChoices.length === 1 && <HospitalSettings embedded />}
+          {section("configuration")}
         </TabsContent>
 
         <TabsContent value="billing" className="mt-4 space-y-4">
-          <BillingMasterTab />
+          <BillingMasterTab hospitalId={effectiveHospital} />
         </TabsContent>
 
 
@@ -307,9 +333,11 @@ const HospitalProfilePage = () => {
               <div><Label>Patient Support Email</Label><Input value={contact.supportEmail || ""} onChange={(e) => setContact({ ...contact, supportEmail: e.target.value })} /></div>
             </CardContent>
           </Card>
+          {section("basic")}
         </TabsContent>
 
         <TabsContent value="branding" className="mt-4 space-y-4">
+          {section("branding")}
           <Card>
             <CardHeader><CardTitle className="text-base">Logo & Colors</CardTitle></CardHeader>
             <CardContent className="space-y-4">
@@ -546,6 +574,8 @@ const HospitalProfilePage = () => {
         </TabsContent>
 
         <TabsContent value="compliance" className="mt-4 space-y-4">
+          {section("compliance")}
+          <Badge variant="outline">Legacy accreditation declarations are not verified certifications</Badge>
           <Card>
             <CardHeader><CardTitle className="text-base">License & Tax</CardTitle></CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-4">
@@ -567,6 +597,7 @@ const HospitalProfilePage = () => {
         </TabsContent>
 
         <TabsContent value="signatures" className="mt-4 space-y-4">
+          {section("signatures")}
           <Card>
             <CardHeader><CardTitle className="text-base">Pathologist / Authorized Signatory</CardTitle></CardHeader>
             <CardContent className="space-y-4">
