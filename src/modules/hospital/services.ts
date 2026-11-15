@@ -8,7 +8,7 @@ export async function saveHospitalProfile(hospitalId: string, draft: ProfileDraf
 }
 export async function publishHospitalProfile(hospitalId: string, expectedUpdatedAt: string, publish: boolean) {
   const { data, error } = await (supabase as any).rpc('publish_hospital_setup', { _hospital_id: hospitalId, _expected_updated_at: expectedUpdatedAt, _publish: publish });
-  if (error) throw error; if (!data) throw new Error('Publishing was not confirmed'); return data;
+  if (error) throw error; if (!data?.id || data.published !== publish) throw new Error('Publishing was not confirmed'); return data;
 }
 export async function uploadHospitalFile(file: File, hospitalId: string, kind: string, document = false) {
   validateUpload(file, document);

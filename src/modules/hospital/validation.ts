@@ -20,7 +20,7 @@ export function validateProfile(draft: ProfileDraft, publish = false): string[] 
   if ((text(contact.latitude) || text(contact.longitude)) && (!text(contact.latitude) || !text(contact.longitude))) errors.push('Provide both latitude and longitude');
   for (const key of ['accentColor', 'secondaryColor']) if (text(branding[key]) && !/^#[0-9a-f]{6}$/i.test(text(branding[key]))) errors.push(`${key}: use a six-digit colour code`);
   if (text(basic.yearEstablished) && (!/^\d{4}$/.test(text(basic.yearEstablished)) || Number(basic.yearEstablished) < 1800 || Number(basic.yearEstablished) > new Date().getFullYear())) errors.push('Year established must be a valid past or current year');
-  for (const day of Array.isArray(basic.openingHours) ? basic.openingHours : []) if (!day.closed && (!/^\d{2}:\d{2}$/.test(day.opens) || !/^\d{2}:\d{2}$/.test(day.closes) || day.opens >= day.closes)) errors.push(`${day.day}: closing time must follow opening time; overnight hours require review`);
+  for (const day of Array.isArray(basic.openingHours) ? basic.openingHours : []) if (!day.closed && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(day.opens) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(day.closes) || day.opens >= day.closes)) errors.push(`${day.day}: closing time must follow opening time; overnight hours require review`);
   for (const date of Array.isArray(basic.holidayClosures) ? basic.holidayClosures : []) if (!validDate(date)) errors.push('Holiday closure dates must be valid calendar dates');
   for (const cert of Array.isArray(draft.compliance.certificates) ? draft.compliance.certificates : []) {
     if (!cert.type || !cert.number || !cert.authority) errors.push('Certificates need type, number and issuing authority');

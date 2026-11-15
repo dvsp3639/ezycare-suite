@@ -169,7 +169,7 @@ const HospitalProfilePage = () => {
       );
       setModulePreviews(previews);
     })();
-  }, [data]);
+  }, [data, dirty]);
 
   const uploadAsset = async (file: File, kind: "logo" | "signature") => {
     if (!hospitalId) return null;
@@ -250,7 +250,8 @@ const HospitalProfilePage = () => {
       const saved = await saveHospitalProfile(effectiveHospital, draft, data?.profile?.updated_at || null);
       qc.setQueryData(['hospital-profile-editor', user?.id, effectiveHospital], { ...data, profile: saved });
       setDirty(false);
-      await refetch();
+      const refreshed = await refetch();
+      if (refreshed.error) throw new Error('Save confirmed, but reloading failed. Retry loading before further edits.');
       await qc.invalidateQueries({ queryKey: ['hospital-profile'] });
       toast({ title: 'Hospital profile saved' });
     } catch (e: any) { toast({ title: 'Save failed', description: e.message, variant: 'destructive' }); }
@@ -260,7 +261,7 @@ const HospitalProfilePage = () => {
     if (!data?.profile || inFlight.current || dirty) return;
     const errors = publish ? validateProfile(draft, true) : []; setValidationErrors(errors); if (errors.length) return;
     inFlight.current = true; setSaving(true);
-    try { await publishHospitalProfile(effectiveHospital, data.profile.updated_at, publish); await refetch(); toast({ title: publish ? 'Hospital profile published' : 'Hospital profile unpublished' }); }
+    try { const saved = await publishHospitalProfile(effectiveHospital, data.profile.updated_at, publish); qc.setQueryData(['hospital-profile-editor', user?.id, effectiveHospital], { ...data, profile: saved }); const refreshed = await refetch(); if (refreshed.error) throw new Error('Publication confirmed, but reloading failed. Retry loading.'); toast({ title: publish ? 'Hospital profile published' : 'Hospital profile unpublished' }); }
     catch (e: any) { toast({ title: 'Publishing failed', description: e.message, variant: 'destructive' }); }
     finally { inFlight.current = false; setSaving(false); }
   };
@@ -281,7 +282,8 @@ const HospitalProfilePage = () => {
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <Button variant="outline" onClick={() => setPreviewOpen(true)}>Public preview</Button>
-          <Button variant="outline" disabled={saving || dirty || extraBusy || !data?.profile} onClick={() => handlePublish(!(published && (data?.profile as any)?.published_snapshot))}>{published && (data?.profile as any)?.published_snapshot ? 'Unpublish' : 'Publish profile'}</Button>
+          <Button variant="outline" disabled={saving || dirty || extraBusy || !data?.profile} onClick={() => handlePublish(true)}>Publish profile</Button>
+          {published && (data?.profile as any)?.published_snapshot && <Button variant="outline" disabled={saving || dirty || extraBusy} onClick={() => handlePublish(false)}>Unpublish</Button>}
           <Button onClick={handleSave} disabled={saving || extraBusy || !!uploading || !!uploadingModule || doctorsError} className="gap-2">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save Changes
           </Button>
