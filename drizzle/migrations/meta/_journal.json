@@ -78,6 +78,13 @@
       "when": 1794737607519,
       "tag": "0010_hospital_setup_transactional_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794737854861,
+      "tag": "0011_hospital_setup_link_and_tariff_validation",
+      "breakpoints": true
     }
   ]
 }
