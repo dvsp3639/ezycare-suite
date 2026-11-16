@@ -4478,6 +4478,60 @@ export type Database = {
           },
         ]
       }
+      pharmacy_stock_movements: {
+        Row: {
+          actor_id: string | null
+          actor_name: string
+          batch_no: string | null
+          created_at: string
+          expiry_date: string | null
+          hospital_id: string
+          id: string
+          medicine_id: string
+          movement_type: string
+          quantity: number
+          reason: string
+          source_id: string
+          source_table: string
+          stock_after: number
+          stock_before: number
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_name?: string
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id: string
+          id?: string
+          medicine_id: string
+          movement_type: string
+          quantity: number
+          reason: string
+          source_id: string
+          source_table: string
+          stock_after: number
+          stock_before: number
+        }
+        Update: {
+          actor_id?: string | null
+          actor_name?: string
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id?: string
+          id?: string
+          medicine_id?: string
+          movement_type?: string
+          quantity?: number
+          reason?: string
+          source_id?: string
+          source_table?: string
+          stock_after?: number
+          stock_before?: number
+        }
+        Relationships: []
+      }
       pharmacy_workspace_scans: {
         Row: {
           ai_confidence: number | null
