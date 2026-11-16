@@ -1,3 +1,8 @@
+# Phase 1 P0 stock-adjustment security
+- [x] Read security brief and inspect current request/review functions, service calls, migration history and permissions without changing production records.
+- [ ] Remediate in an isolated draft only: hospital-specific action authorization, item/request ownership, immutable actor audit, RLS and function permissions; preserve existing history.
+- [ ] Run synthetic Hospital A/B adversarial tests against deployed staging; verify valid workflows and rollback, then deliver evidence and exact status. Production deployment is prohibited by this brief.
+
 # Hospital Setup complete implementation
 - [x] Inspect complete brief, six sections, profile consumers, live schema, storage and access policies.
 - [x] Add authorized transactional saves, validation, stale-write protection and immutable profile audit; local SQL checks passed.
