@@ -1,4 +1,8 @@
 # Architecture rules
+- Pharmacy posting uses one request-safe sale transaction for stock, exact prescription quantities and collection/refund evidence; separate clinical completion must never repeat stock posting.
+- Pharmacy batch identities are immutable; new receipts preserve separate batches and all historical reconciliation exceptions remain review-only.
+- Pharmacy queues paginate and sequence confirmed reads, retain stale data on failure and poll without mutating clinical orders.
+- Pharmacy schema changes in drafts are staged, not applied; missing staged objects must surface errors rather than simulated posting success.
 - Stock adjustment authorization uses explicit target-hospital role rows for each action, not the super-admin-bypassing membership helper; review locks the request and item and writes immutable actor audit in the posting transaction.
 - Hospital Setup reuses the existing hospital/profile records with transactional administrator saves, optimistic timestamps and append-only audit; separate identity writes can falsely succeed or lose concurrent edits.
 - Hospital public profiles use approved allowlisted snapshots and short-lived approved-media URLs; mixed private assets and mutable drafts must never become public wholesale.
