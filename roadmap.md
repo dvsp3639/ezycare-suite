@@ -1,3 +1,11 @@
+# P0 stock-adjustment security (isolated draft only)
+- [x] Confirm audited revision and inspect current functions, RLS, grants, callers and history.
+- [x] Apply additive authorization/audit migrations 0012–0013 only to the draft's separate database.
+- [x] Execute 94 synthetic deployed-staging cases with denied-operation state snapshots; four caller and 24 existing validation checks passed.
+- [x] Deliver NOT RESOLVED report, sanitized results and fail-closed rollback; no acceptance or production deployment.
+- [ ] Complete corrupt historical ownership fixtures, combined global-super/B-member matrix, privileged audit mutation and concurrent reviews: blocked by missing privileged fixture/test session setup.
+- [ ] Complete stock-system compatibility and UI acceptance: direct stock/batch workflows require further targeted staging validation; not certified by the passed API tests.
+
 # Phase 1 P0 stock-adjustment security
 - [x] Read security brief and inspect current request/review functions, service calls, migration history and permissions without changing production records.
 - [ ] Remediate in an isolated draft only: hospital-specific action authorization, item/request ownership, immutable actor audit, RLS and function permissions; preserve existing history.
