@@ -4234,6 +4234,81 @@ export type Database = {
           },
         ]
       }
+      pharmacy_audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          after_values: Json | null
+          before_values: Json | null
+          created_at: string
+          hospital_id: string
+          id: string
+          reason: string
+          source_id: string
+          source_table: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string
+          after_values?: Json | null
+          before_values?: Json | null
+          created_at?: string
+          hospital_id: string
+          id?: string
+          reason: string
+          source_id: string
+          source_table: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          after_values?: Json | null
+          before_values?: Json | null
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          reason?: string
+          source_id?: string
+          source_table?: string
+        }
+        Relationships: []
+      }
+      pharmacy_operation_requests: {
+        Row: {
+          actor_id: string
+          created_at: string
+          hospital_id: string
+          id: string
+          operation: string
+          payload: Json
+          request_id: string
+          response: Json | null
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          hospital_id: string
+          id?: string
+          operation: string
+          payload: Json
+          request_id: string
+          response?: Json | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          operation?: string
+          payload?: Json
+          request_id?: string
+          response?: Json | null
+        }
+        Relationships: []
+      }
       pharmacy_order_items: {
         Row: {
           amount: number | null
@@ -4245,8 +4320,14 @@ export type Database = {
           medicine_id: string | null
           medicine_name: string
           mrp: number | null
+          net_amount: number | null
           order_id: string
+          original_sale_item_id: string | null
+          prescription_item_id: string | null
           quantity: number
+          return_condition: string | null
+          tax_amount: number | null
+          unit_price: number | null
         }
         Insert: {
           amount?: number | null
@@ -4258,8 +4339,14 @@ export type Database = {
           medicine_id?: string | null
           medicine_name: string
           mrp?: number | null
+          net_amount?: number | null
           order_id: string
+          original_sale_item_id?: string | null
+          prescription_item_id?: string | null
           quantity?: number
+          return_condition?: string | null
+          tax_amount?: number | null
+          unit_price?: number | null
         }
         Update: {
           amount?: number | null
@@ -4271,8 +4358,14 @@ export type Database = {
           medicine_id?: string | null
           medicine_name?: string
           mrp?: number | null
+          net_amount?: number | null
           order_id?: string
+          original_sale_item_id?: string | null
+          prescription_item_id?: string | null
           quantity?: number
+          return_condition?: string | null
+          tax_amount?: number | null
+          unit_price?: number | null
         }
         Relationships: [
           {
@@ -4300,10 +4393,14 @@ export type Database = {
       }
       pharmacy_orders: {
         Row: {
+          admission_id: string | null
           age: number | null
           amount_paid: number
+          amount_refunded: number
           completed_at: string | null
           created_at: string
+          created_by: string | null
+          created_by_name: string | null
           customer_mobile: string
           customer_name: string
           daycare_session_id: string | null
@@ -4318,21 +4415,31 @@ export type Database = {
           issue_type: string
           mobile: string | null
           net_amount: number | null
+          original_sale_id: string | null
+          patient_id: string | null
           patient_name: string
           payment_mode: string | null
           payment_status: string
           payments: Json
+          posting_payload: Json | null
+          posting_request_id: string | null
+          prescription_order_id: string | null
           prescription_scan_id: string | null
           registration_number: string | null
+          return_reason: string | null
           sale_channel: string
           status: string
           total_amount: number | null
         }
         Insert: {
+          admission_id?: string | null
           age?: number | null
           amount_paid?: number
+          amount_refunded?: number
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
           customer_mobile?: string
           customer_name?: string
           daycare_session_id?: string | null
@@ -4347,21 +4454,31 @@ export type Database = {
           issue_type?: string
           mobile?: string | null
           net_amount?: number | null
+          original_sale_id?: string | null
+          patient_id?: string | null
           patient_name: string
           payment_mode?: string | null
           payment_status?: string
           payments?: Json
+          posting_payload?: Json | null
+          posting_request_id?: string | null
+          prescription_order_id?: string | null
           prescription_scan_id?: string | null
           registration_number?: string | null
+          return_reason?: string | null
           sale_channel?: string
           status?: string
           total_amount?: number | null
         }
         Update: {
+          admission_id?: string | null
           age?: number | null
           amount_paid?: number
+          amount_refunded?: number
           completed_at?: string | null
           created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
           customer_mobile?: string
           customer_name?: string
           daycare_session_id?: string | null
@@ -4376,12 +4493,18 @@ export type Database = {
           issue_type?: string
           mobile?: string | null
           net_amount?: number | null
+          original_sale_id?: string | null
+          patient_id?: string | null
           patient_name?: string
           payment_mode?: string | null
           payment_status?: string
           payments?: Json
+          posting_payload?: Json | null
+          posting_request_id?: string | null
+          prescription_order_id?: string | null
           prescription_scan_id?: string | null
           registration_number?: string | null
+          return_reason?: string | null
           sale_channel?: string
           status?: string
           total_amount?: number | null
@@ -4402,6 +4525,102 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      pharmacy_payment_events: {
+        Row: {
+          actor_id: string
+          actor_name: string
+          amount: number
+          created_at: string
+          hospital_id: string
+          id: string
+          kind: string
+          mode: string
+          original_sale_id: string | null
+          reference_no: string | null
+          sale_id: string
+        }
+        Insert: {
+          actor_id: string
+          actor_name?: string
+          amount: number
+          created_at?: string
+          hospital_id: string
+          id?: string
+          kind: string
+          mode: string
+          original_sale_id?: string | null
+          reference_no?: string | null
+          sale_id: string
+        }
+        Update: {
+          actor_id?: string
+          actor_name?: string
+          amount?: number
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          kind?: string
+          mode?: string
+          original_sale_id?: string | null
+          reference_no?: string | null
+          sale_id?: string
+        }
+        Relationships: []
+      }
+      pharmacy_stock_movements: {
+        Row: {
+          actor_id: string | null
+          actor_name: string
+          batch_no: string | null
+          created_at: string
+          expiry_date: string | null
+          hospital_id: string
+          id: string
+          medicine_id: string
+          movement_type: string
+          quantity: number
+          reason: string
+          source_id: string
+          source_table: string
+          stock_after: number
+          stock_before: number
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_name?: string
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id: string
+          id?: string
+          medicine_id: string
+          movement_type: string
+          quantity: number
+          reason: string
+          source_id: string
+          source_table: string
+          stock_after: number
+          stock_before: number
+        }
+        Update: {
+          actor_id?: string | null
+          actor_name?: string
+          batch_no?: string | null
+          created_at?: string
+          expiry_date?: string | null
+          hospital_id?: string
+          id?: string
+          medicine_id?: string
+          movement_type?: string
+          quantity?: number
+          reason?: string
+          source_id?: string
+          source_table?: string
+          stock_after?: number
+          stock_before?: number
+        }
+        Relationships: []
       }
       pharmacy_workspace_scans: {
         Row: {
@@ -4626,7 +4845,9 @@ export type Database = {
           patient_id: string | null
           patient_name: string
           pharmacy_order_id: string | null
+          pharmacy_request_id: string | null
           prescribed_at: string
+          prescription_payload: Json | null
           registration_number: string
           source: string
           status: string
@@ -4658,7 +4879,9 @@ export type Database = {
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
+          pharmacy_request_id?: string | null
           prescribed_at?: string
+          prescription_payload?: Json | null
           registration_number?: string
           source?: string
           status?: string
@@ -4690,7 +4913,9 @@ export type Database = {
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
+          pharmacy_request_id?: string | null
           prescribed_at?: string
+          prescription_payload?: Json | null
           registration_number?: string
           source?: string
           status?: string
@@ -7053,6 +7278,68 @@ export type Database = {
           _title: string
         }
         Returns: string
+      }
+      pharmacy_actor_name: { Args: never; Returns: string }
+      pharmacy_allocate_vendor_advance: {
+        Args: {
+          _amount: number
+          _bill_id: string
+          _request_id?: string
+          _vendor_id: string
+        }
+        Returns: Json
+      }
+      pharmacy_create_purchase_return: {
+        Args: {
+          _bill_id: string
+          _items: Json
+          _reason?: string
+          _request_id?: string
+          _return_date?: string
+        }
+        Returns: Json
+      }
+      pharmacy_log: {
+        Args: {
+          _action: string
+          _after: Json
+          _before: Json
+          _hospital: string
+          _id: string
+          _reason: string
+          _table: string
+        }
+        Returns: undefined
+      }
+      pharmacy_post_sale: {
+        Args: { _items: Json; _order: Json; _request_id: string }
+        Returns: Json
+      }
+      pharmacy_record_vendor_payment: {
+        Args: {
+          _bill_id: string
+          _kind?: string
+          _notes?: string
+          _paid_on?: string
+          _request_id?: string
+          _splits: Json
+          _vendor_id: string
+        }
+        Returns: Json
+      }
+      pharmacy_require_permission: {
+        Args: { _hospital: string; _operation: string }
+        Returns: undefined
+      }
+      pharmacy_save_prescription: {
+        Args: {
+          _diagnosis: string
+          _encounter_id: string
+          _items: Json
+          _request_id: string
+          _source: string
+        }
+        Returns: Json
       }
       prescription_order_counts: {
         Args: { _sources?: string[] }
