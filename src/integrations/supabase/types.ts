@@ -7280,6 +7280,25 @@ export type Database = {
         Returns: string
       }
       pharmacy_actor_name: { Args: never; Returns: string }
+      pharmacy_allocate_vendor_advance: {
+        Args: {
+          _amount: number
+          _bill_id: string
+          _request_id?: string
+          _vendor_id: string
+        }
+        Returns: Json
+      }
+      pharmacy_create_purchase_return: {
+        Args: {
+          _bill_id: string
+          _items: Json
+          _reason?: string
+          _request_id?: string
+          _return_date?: string
+        }
+        Returns: Json
+      }
       pharmacy_log: {
         Args: {
           _action: string
@@ -7294,6 +7313,18 @@ export type Database = {
       }
       pharmacy_post_sale: {
         Args: { _items: Json; _order: Json; _request_id: string }
+        Returns: Json
+      }
+      pharmacy_record_vendor_payment: {
+        Args: {
+          _bill_id: string
+          _kind?: string
+          _notes?: string
+          _paid_on?: string
+          _request_id?: string
+          _splits: Json
+          _vendor_id: string
+        }
         Returns: Json
       }
       pharmacy_require_permission: {
