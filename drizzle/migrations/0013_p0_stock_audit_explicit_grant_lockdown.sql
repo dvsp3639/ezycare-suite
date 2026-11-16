@@ -1,0 +1,1 @@
+REVOKE ALL ON public.stock_adjustment_audit FROM PUBLIC,anon,authenticated,service_role; GRANT SELECT ON public.stock_adjustment_audit TO authenticated,service_role;

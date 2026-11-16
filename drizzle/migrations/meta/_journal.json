@@ -85,6 +85,20 @@
       "when": 1794737854861,
       "tag": "0011_hospital_setup_link_and_tariff_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794806653882,
+      "tag": "0012_p0_stock_adjustment_tenant_authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794806749721,
+      "tag": "0013_p0_stock_audit_explicit_grant_lockdown",
+      "breakpoints": true
     }
   ]
 }

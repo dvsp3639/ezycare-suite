@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 export type AdjustmentSource = "medicine" | "inventory";
 export type AdjustmentStatus = "Pending" | "Approved" | "Rejected";
@@ -9,6 +10,7 @@ export const ADJUSTMENT_REASONS = ["Damage", "Expired", "Wastage", "Loss", "Othe
 
 export interface StockAdjustment {
   id: string;
+  hospitalId: string;
   source: AdjustmentSource;
   itemId: string;
   itemName: string;
@@ -30,6 +32,7 @@ export interface StockAdjustment {
 function mapRow(r: any): StockAdjustment {
   return {
     id: r.id,
+    hospitalId: r.hospital_id,
     source: r.source,
     itemId: r.item_id,
     itemName: r.item_name,
@@ -79,6 +82,7 @@ export const stockAdjustmentService = {
       _notes: input.notes || "",
     });
     if (error) throw error;
+    if (!data || typeof data !== "object" || !(data as any).id) throw new Error("Adjustment was not confirmed");
     return mapRow(data);
   },
 
@@ -89,6 +93,7 @@ export const stockAdjustmentService = {
       _notes: notes || "",
     });
     if (error) throw error;
+    if (!data || typeof data !== "object" || (data as any).status !== (approve ? "Approved" : "Rejected")) throw new Error("Review was not confirmed");
     return mapRow(data);
   },
 
@@ -112,7 +117,8 @@ export const stockAdjustmentService = {
 const KEY = ["inventory", "stock-adjustments"] as const;
 
 export function useStockAdjustments() {
-  return useQuery({ queryKey: KEY, queryFn: stockAdjustmentService.list, refetchInterval: 30000 });
+  const { user, roles } = useAuth();
+  return useQuery({ queryKey: [...KEY, user?.id, roles.map(r => `${r.hospital_id}:${r.role}`).sort().join("|")], enabled: !!user, queryFn: stockAdjustmentService.list, refetchInterval: 30000 });
 }
 
 export function useRequestStockAdjustment() {

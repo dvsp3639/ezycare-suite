@@ -34,14 +34,9 @@ export const pharmacyService = {
   },
 
   async updateMedicineStock(id: string, stockChange: number): Promise<void> {
-    const { data: med } = await supabase.from("medicines").select("stock").eq("id", id).single();
-    if (med) {
-      const { error } = await supabase
-        .from("medicines")
-        .update({ stock: (med.stock || 0) + stockChange } as any)
-        .eq("id", id);
-      if (error) throw error;
-    }
+    void id;
+    void stockChange;
+    throw new Error("Manual stock changes require an approved stock adjustment");
   },
 
   // ─── Pharmacy Orders ───
