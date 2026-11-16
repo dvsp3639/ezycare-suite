@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { istDateStr } from "@/lib/datetime";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 import { escapeHtml } from "@/lib/escapeHtml";
 import { type ClinicPatient } from "@/data/mockClinicData";
 import {
-  sampleDoctorPrescriptions,
   type Medicine, type PharmacyOrderItem,
 } from "@/data/mockPharmacyData";
 import { usePatients } from "@/modules/patients/hooks";
@@ -37,7 +36,10 @@ import { MedicineInputBar } from "@/components/pharmacy/MedicineInputBar";
 import { PrescriptionOrderQueue } from "@/components/pharmacy/PrescriptionOrderQueue";
 import { prescriptionOrderService, type PrescriptionOrder } from "@/modules/pharmacy/prescriptionOrders";
 import { supabase } from "@/integrations/supabase/client";
-import type { Medicine as DbMedicine } from "@/modules/pharmacy/types";
+import type { Medicine as DbMedicine, PharmacyOrder as SavedSale } from "@/modules/pharmacy/types";
+import { eligibleBatch, fefoBatches, requestIdentity, clearRequestIdentity } from '@/modules/pharmacy/safety';
+import { savedReceiptBody } from '@/modules/pharmacy/receipt';
+type CartLine = PharmacyOrderItem & { prescriptionItemId?: string; originalSaleItemId?: string; returnCondition?: string };
 
 type IssueType = "Direct Sale" | "IP Sale" | "IP Return" | "OP Sale" | "OP Return";
 type OrderSource = "doctor" | "manual" | null;
@@ -59,12 +61,12 @@ const Pharmacy = () => {
   [dbPatients]);
 
   const allMedicines: Medicine[] = useMemo(() =>
-    (dbMedicines || []).map((m: any) => ({
+    fefoBatches((dbMedicines || [])).map((m: any) => ({
       id: m.id, name: m.name, genericName: m.genericName || "",
       category: m.category || "", manufacturer: m.manufacturer || "",
       batchNo: m.batchNo || "", expiryDate: m.expiryDate || "",
-      mrp: m.mrp || 0, stock: m.stock || 0, unit: m.unit || "",
-      hsnCode: m.hsnCode || "", gstPercent: m.gstPercent ?? 12,
+      mrp: m.sellingPrice ?? 0, sellingPrice: m.sellingPrice, isActive:m.isActive, stock: m.stock || 0, unit: m.unit || "",
+      hsnCode: m.hsnCode || "", gstPercent: m.gstPercent ?? 0,
     })),
   [dbMedicines]);
 
@@ -72,7 +74,7 @@ const Pharmacy = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPatient, setSelectedPatient] = useState<ClinicPatient | null>(null);
   const [orderSource, setOrderSource] = useState<OrderSource>(null);
-  const [orderItems, setOrderItems] = useState<PharmacyOrderItem[]>([]);
+  const [orderItems, setOrderItems] = useState<CartLine[]>([]);
   const [medicineSearch, setMedicineSearch] = useState("");
   const [showPayment, setShowPayment] = useState(false);
   const [paymentMode, setPaymentMode] = useState<string>("");
@@ -81,6 +83,15 @@ const Pharmacy = () => {
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [globalDiscount, setGlobalDiscount] = useState(0);
   const [directCustomer, setDirectCustomer] = useState({ name: "", mobile: "" });
+  const postingRef = useRef(false);
+  const [posting, setPosting] = useState(false);
+  const [savedSale, setSavedSale] = useState<SavedSale | null>(null);
+  const [receiptId, setReceiptId] = useState('');
+  const [returnReason, setReturnReason] = useState('');
+  const [returnCondition, setReturnCondition] = useState('saleable');
+  const [refundNow, setRefundNow] = useState(false);
+  const [collectedAmount, setCollectedAmount] = useState<number | null>(null);
+  const saleScope = `pharmacy:sale:${hospitalId}`;
   const [activeScanId, setActiveScanId] = useState<string>("");
   // Doctor prescription order currently being dispensed (stock deducts only on sale completion)
   const [activeRxOrder, setActiveRxOrder] = useState<PrescriptionOrder | null>(null);
@@ -103,14 +114,6 @@ const Pharmacy = () => {
     );
   }, [searchQuery, allPatients]);
 
-  // Doctor prescription for selected patient
-  const doctorPrescription = useMemo(() => {
-    if (!selectedPatient) return null;
-    return sampleDoctorPrescriptions.find(
-      (p) => p.patientRegNo === selectedPatient.registrationNumber
-    ) ?? null;
-  }, [selectedPatient]);
-
   // Filtered medicines for manual add
   const filteredMedicines = useMemo(() => {
     if (!medicineSearch.trim()) return allMedicines;
@@ -127,7 +130,7 @@ const Pharmacy = () => {
   const isReturn = issueType.includes("Return");
   const isIP = issueType.startsWith("IP");
   const isDirectSale = issueType === "Direct Sale";
-  const activeCustomerName = isDirectSale ? directCustomer.name.trim() || "Walk-in Customer" : selectedPatient?.name || "";
+  const activeCustomerName = isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || "";
   const activeCustomerMobile = isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "";
   const activeRegistration = isDirectSale ? "Direct Sale" : selectedPatient?.registrationNumber || "";
 
@@ -139,10 +142,10 @@ const Pharmacy = () => {
   const discountAmount = (subtotal * globalDiscount) / 100;
   const netAmount = subtotal + gstAmount - discountAmount;
 
-  const PAYMENT_MODES = ["Cash", "UPI", "Card"] as const;
+  const PAYMENT_MODES = ["Cash", "UPI", "Card", "Credit"] as const;
   const paidTotal = splitLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const splitBalance = Math.round((netAmount - paidTotal) * 100) / 100;
-  const paymentComplete = splitEnabled ? Math.abs(splitBalance) < 0.01 && splitLines.length > 0 : !!paymentMode;
+  const paymentComplete = splitEnabled ? splitLines.length > 0 && splitLines.every(l => Number.isFinite(l.amount) && l.amount > 0) && paidTotal <= netAmount : !!paymentMode && (collectedAmount === null || (Number.isFinite(collectedAmount) && collectedAmount >= 0 && collectedAmount <= netAmount));
 
   const isReturnFlow = issueType.includes("Return");
 
@@ -174,14 +177,15 @@ const Pharmacy = () => {
   const handleLoadReturnBill = (billId: string) => {
     const bill = returnBills.find((b) => b.id === billId);
     if (!bill) return;
-    const items: PharmacyOrderItem[] = (bill.pharmacy_order_items || []).map((it: any) => ({
+    const items: CartLine[] = (bill.pharmacy_order_items || []).map((it: any) => ({
+      originalSaleItemId:it.id,
       medicineId: it.medicine_id || "",
       medicineName: it.medicine_name,
       batchNo: it.batch_no || "",
       quantity: it.quantity,
       mrp: Number(it.mrp) || 0,
       discount: Number(it.discount) || 0,
-      gstPercent: Number(it.gst_percent) ?? 12,
+      gstPercent: Number(it.gst_percent) || 0,
       amount: (Number(it.mrp) || 0) * (it.quantity || 0),
     }));
     setSelectedReturnBill(billId);
@@ -201,26 +205,6 @@ const Pharmacy = () => {
     setGlobalDiscount(0);
   };
 
-  const handleLoadDoctorOrder = () => {
-    if (!doctorPrescription) return;
-    const items: PharmacyOrderItem[] = doctorPrescription.items.map((pi) => {
-      const med = allMedicines.find((m) => m.name === pi.medicineName);
-      return {
-        medicineId: med?.id ?? "",
-        medicineName: pi.medicineName,
-        batchNo: med?.batchNo ?? "",
-        quantity: pi.quantity,
-        mrp: med?.mrp ?? 0,
-        discount: 0,
-        gstPercent: med?.gstPercent ?? 12,
-        amount: (med?.mrp ?? 0) * pi.quantity,
-      };
-    });
-    setOrderItems(items);
-    setOrderSource("doctor");
-    toast.success("Doctor's prescription loaded");
-  };
-
   const handleNewOrder = () => {
     setOrderItems([]);
     setOrderSource("manual");
@@ -236,7 +220,7 @@ const Pharmacy = () => {
   };
 
   /** Loads a doctor's prescription order into the cart. No stock is deducted until the sale completes. */
-  const handleDispenseRxOrder = (order: PrescriptionOrder) => {
+  const handleDispenseRxOrder = async (order: PrescriptionOrder) => {
     // Hard guard — a finished or cancelled order can never be dispensed a second time.
     if (["Dispensed", "Completed", "Cancelled"].includes(order.status)) {
       toast.error(`This order is already ${order.status.toLowerCase()} and cannot be dispensed again`);
@@ -244,7 +228,9 @@ const Pharmacy = () => {
       return;
     }
     // Pharmacy acknowledgement — locks ward-side cancellation for IPD orders.
-    prescriptionOrderService.accept(order.id).then(() => setRxQueueToken((t) => t + 1)).catch(() => {});
+    try { await prescriptionOrderService.accept(order.id); }
+    catch(e:any) { toast.error(e?.message || 'Prescription acceptance failed'); setRxQueueToken(t=>t+1); return; }
+    setRxQueueToken(t=>t+1);
 
     const patient = allPatients.find((p) => p.registrationNumber === order.registrationNumber) || null;
     // Prescription order details take precedence so age / gender / doctor are never blank.
@@ -267,15 +253,16 @@ const Pharmacy = () => {
         // Only the remaining quantity is loaded — supports partial dispensing across visits.
         const remaining = Math.max((pi.quantity || 1) - (pi.quantityDispensed || 0), 0);
         const available = Math.max(Number(med?.stock ?? 0), 0);
-        const qty = Math.max(Math.min(remaining, available || remaining), 0);
+        const qty = Math.max(Math.min(remaining, available), 0);
         return {
+          prescriptionItemId:pi.id,
           medicineId: med?.id ?? "",
           medicineName: med?.name ?? pi.medicineName,
           batchNo: med?.batchNo ?? "",
           quantity: qty,
           mrp: med?.mrp ?? 0,
           discount: 0,
-          gstPercent: med?.gstPercent ?? 12,
+          gstPercent: med?.gstPercent ?? 0,
           amount: (med?.mrp ?? 0) * qty,
         };
       })
@@ -337,6 +324,8 @@ const Pharmacy = () => {
   };
 
   const addMedicineWithQty = (med: Medicine, qty: number) => {
+    if (!eligibleBatch({...med,isActive:true}) || !Number.isInteger(qty) || qty<=0) { toast.error('Select an eligible batch and valid quantity'); return; }
+    if (activeRxOrder) { toast.error('Only the loaded prescribed medicines can be dispensed'); return; }
     const existing = orderItems.find((i) => i.medicineId === med.id);
     const stock = med.stock ?? 0;
     const current = existing?.quantity || 0;
@@ -386,6 +375,8 @@ const Pharmacy = () => {
   };
 
   const handleProceedToPayment = () => {
+    if (isReturn && (!selectedReturnBill || !returnReason.trim())) { toast.error('Choose the original sale and enter a return reason'); return; }
+    if (!Number.isFinite(globalDiscount) || globalDiscount<0 || globalDiscount>100) { toast.error('Discount must be between 0 and 100'); return; }
     if (isDirectSale && !directCustomer.name.trim()) {
       toast.error("Please enter customer name");
       return;
@@ -400,95 +391,33 @@ const Pharmacy = () => {
   };
 
   const handleCompleteOrder = async () => {
-    if (isDirectSale && !directCustomer.name.trim()) {
-      toast.error("Please enter customer name");
-      return;
-    }
-    if (!isReturn && !paymentComplete) {
-      toast.error(
-        splitEnabled
-          ? `Split payment must total ₹${netAmount.toFixed(2)} (balance ₹${splitBalance.toFixed(2)})`
-          : "Please select a payment mode",
-      );
-      return;
-    }
-    const finalPaymentMode = isReturn
-      ? "Cash"
-      : splitEnabled
-        ? `Split (${splitLines.map((l) => `${l.mode} ₹${Number(l.amount).toFixed(0)}`).join(" + ")})`
-        : paymentMode || "Cash";
-    const customerName = isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || "";
+    if (postingRef.current) return;
+    if (isDirectSale && !directCustomer.name.trim()) { toast.error('Please enter customer name'); return; }
+    if (!isReturn && !paymentComplete) { toast.error('Enter a valid collected amount and payment mode'); return; }
+    if (isReturn && (!selectedReturnBill || !returnReason.trim())) { toast.error('Original sale and return reason are required'); return; }
+    postingRef.current=true;setPosting(true);
     try {
-      const created = await pharmacyService.completeSale(
-        {
-          patient_name: customerName, registration_number: selectedPatient?.registrationNumber || "",
-          customer_name: customerName, customer_mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
-          sale_channel: isDirectSale ? "Direct" : "Patient",
-          doctor_name: activeRxOrder?.doctorName || doctorPrescription?.doctorName || "", issue_type: isDirectSale ? "OP Sale" : issueType, issue_date: istDateStr(),
-          age: selectedPatient?.age || null, gender: selectedPatient?.gender || "", mobile: isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "",
-          total_amount: subtotal, discount: discountAmount, gst_amount: gstAmount, net_amount: netAmount,
-          payment_mode: finalPaymentMode, status: "Completed",
-          daycare_session_id: activeRxOrder?.daycareSessionId || null,
-          payments: splitEnabled ? splitLines.map((l) => ({ mode: l.mode, amount: Number(l.amount) || 0 })) : [{ mode: finalPaymentMode, amount: netAmount }],
-          amount_paid: isReturn ? 0 : netAmount,
-          payment_status: isReturn ? "Refunded" : "Paid",
-        } as any,
-        orderItems.map((i) => ({
-          medicine_id: i.medicineId || null, medicine_name: i.medicineName, batch_no: i.batchNo,
-          quantity: i.quantity, mrp: i.mrp, discount: i.discount, gst_percent: i.gstPercent, amount: i.amount,
-          hospital_id: hospitalId,
-        } as any))
-      );
-      if (activeScanId && (created as any)?.id) {
-        try {
-          await supabase.from("pharmacy_orders").update({ prescription_scan_id: activeScanId } as any).eq("id", (created as any).id);
-          await supabase.from("prescription_scans").update({ status: "dispensed", pharmacy_order_id: (created as any).id } as any).eq("id", activeScanId);
-        } catch (e) { console.warn("prescription link failed", e); }
-      }
-      await refetchMedicines();
-      // Close the doctor's prescription order once — guarded server-side against double dispensing
-      if (activeRxOrder && !isReturn) {
-        try {
-          if (activeRxOrder.source === "IPD") {
-            // IPD supports partial dispensing: record exactly what left the counter.
-            const dispensed = activeRxOrder.items
-              .filter((ri) => ri.status !== "Cancelled")
-              .map((ri) => {
-                const line = orderItems.find(
-                  (ci) =>
-                    (ri.medicineId && ci.medicineId === ri.medicineId) ||
-                    ci.medicineName.toLowerCase() === ri.medicineName.toLowerCase(),
-                );
-                return { itemId: ri.id, quantity: line?.quantity ?? 0 };
-              })
-              .filter((d) => d.quantity > 0);
-            const res = await prescriptionOrderService.recordDispense(activeRxOrder.id, dispensed, (created as any)?.id);
-            if (res?.status === "Partially Dispensed") {
-              toast.info("Partially dispensed — remaining quantity stays pending for this admission");
-            }
-          } else {
-            const res = await prescriptionOrderService.complete(activeRxOrder.id, (created as any)?.id);
-            if (res?.changed === false) toast.info(`Order was already ${res.status.toLowerCase()}`);
-          }
-          setActiveRxOrder(null);
-        } catch (e: any) {
-          console.warn("prescription order completion failed", e);
-          toast.error(e?.message || "Sale saved, but the order status could not be updated — please refresh");
-        } finally {
-          // Always re-read the queue from the database so pending counts stay truthful.
-          setRxQueueToken((t) => t + 1);
-        }
-      }
-
-      setOrderCompleted(true);
-      toast.success(
-        isReturn
-          ? `${issueType} processed — ₹${netAmount.toFixed(2)} refunded`
-          : `${issueType} completed — ₹${netAmount.toFixed(2)} (${finalPaymentMode})`
-      );
-    } catch (err: any) {
-      toast.error(err.message || "Failed to complete order");
-    }
+      const payments = isReturn ? (refundNow ? [{mode:'Cash',amount:netAmount}] : []) : splitEnabled ? splitLines : (paymentMode==='Credit' || collectedAmount===0 ? [] : [{mode:paymentMode,amount:collectedAmount ?? netAmount}]);
+      const customerName=isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || '';
+      const created=await pharmacyService.completeSale({
+        hospital_id:hospitalId,patient_id:selectedPatient?.id || null,customer_name:customerName,patient_name:customerName,
+        customer_mobile:isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || '',sale_channel:isDirectSale ? 'Direct' : 'Patient',
+        issue_type:isDirectSale ? 'OP Sale' : issueType,posting_request_id:requestIdentity(saleScope),
+        prescription_order_id:activeRxOrder?.id || null,prescription_scan_id:activeScanId || null,
+        original_sale_id:isReturn ? selectedReturnBill : null,return_reason:isReturn ? returnReason.trim() : null,
+        discount_percent:globalDiscount,payments,
+      } as any,orderItems.map(i=>({medicine_id:i.medicineId,quantity:i.quantity,prescription_item_id:i.prescriptionItemId || null,
+        original_sale_item_id:i.originalSaleItemId || null,return_condition:isReturn ? returnCondition : null} as any)));
+      // Once committed, never retry posting just because receipt read-back or refresh fails.
+      sessionStorage.setItem(`pharmacy:last-receipt:${hospitalId}`,created.id);
+      clearRequestIdentity(saleScope);setActiveRxOrder(null);setOrderCompleted(true);setSavedSale(created);
+      setRxQueueToken(t=>t+1);
+      try { setSavedSale(await pharmacyService.getSavedSale(created.id)); }
+      catch { toast.warning('Sale confirmed; receipt details could not be loaded. Reprint by invoice ID.'); }
+      void refetchMedicines();
+      toast.success(isReturn ? (created.amountRefunded ? 'Return and refund recorded' : 'Return recorded; no money refunded') : 'Sale and dispensing confirmed');
+    } catch(e:any) { toast.error(e?.message || 'Posting not confirmed; retry the same transaction'); }
+    finally {postingRef.current=false;setPosting(false);}
   };
 
   const handleNewTransaction = () => {
@@ -505,40 +434,18 @@ const Pharmacy = () => {
     setDirectCustomer({ name: "", mobile: "" });
     setActiveScanId("");
     setActiveRxOrder(null);
+    setCollectedAmount(null);setSavedSale(null);setSelectedReturnBill('');setReturnReason('');setRefundNow(false);
     setRxQueueToken((t) => t + 1);
   };
 
-  const handlePrintReceipt = () => {
-    const e = escapeHtml;
-    const lh = buildLetterhead(hospitalProfile as any, { title: `${issueType} Receipt`, module: "pharmacy" });
-    const html = `
-      <html><head><title>${e(issueType)} Receipt – ${e(selectedPatient?.name)}</title>
-      <style>
-        ${lh.styles}
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size:13px; }
-        table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size:13px; }
-        th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
-        th { background: #f5f5f5; font-size: 12px; }
-        .totals { text-align: right; margin-top: 12px; font-size:13px; } .totals p { margin: 4px 0; }
-      </style></head><body><div class="lh-doc">
-      ${lh.header}
-      <div class="info-row">
-        <div><strong>Customer:</strong> ${e(activeCustomerName)}<br/><strong>Ref:</strong> ${e(activeRegistration)}<br/><strong>Mobile:</strong> ${e(activeCustomerMobile || "—")}</div>
-        <div><strong>Date:</strong> ${format(new Date(), "dd/MM/yyyy HH:mm")}<br/><strong>Doctor:</strong> ${e(selectedPatient?.doctor || "—")}<br/><strong>Age/Gender:</strong> ${selectedPatient ? `${e(selectedPatient.age)}/${e(selectedPatient.gender)}` : "—"}</div>
-      </div>
-      <table><thead><tr><th>#</th><th>Medicine</th><th>Batch</th><th>Qty</th><th>MRP (₹)</th><th>GST%</th><th>Amount (₹)</th></tr></thead>
-      <tbody>${orderItems.map((i, idx) => `<tr><td>${idx + 1}</td><td>${e(i.medicineName)}</td><td>${e(i.batchNo)}</td><td>${i.quantity}</td><td>${i.mrp.toFixed(2)}</td><td>${i.gstPercent}%</td><td>${i.amount.toFixed(2)}</td></tr>`).join("")}</tbody></table>
-      <div class="totals">
-        <p>Subtotal: ₹${subtotal.toFixed(2)}</p>
-        <p>GST: ₹${gstAmount.toFixed(2)}</p>
-        ${globalDiscount > 0 ? `<p>Discount (${globalDiscount}%): -₹${discountAmount.toFixed(2)}</p>` : ""}
-        <p><strong>Net Amount: ₹${netAmount.toFixed(2)}</strong></p>
-        <p>Payment: ${e(isIP || isDirectSale ? paymentMode : "Cash")}</p>
-      </div>
-      ${lh.footer}
-      </div></body></html>
-    `;
-    printHtmlDocument(html, { title: `${issueType} Receipt` });
+  const handlePrintReceipt = async () => {
+    const id=savedSale?.id || receiptId.trim() || sessionStorage.getItem(`pharmacy:last-receipt:${hospitalId}`);
+    if (!id) {toast.error('Enter the saved invoice ID');return;}
+    try {
+      const sale=await pharmacyService.getSavedSale(id);
+      const lh=buildLetterhead(hospitalProfile as any,{title:'Pharmacy Receipt',module:'pharmacy'});
+      printHtmlDocument(`<html><head><title>Pharmacy ${escapeHtml(sale.invoiceNo)}</title><style>${lh.styles} table{width:100%;border-collapse:collapse}th,td{border:1px solid;padding:6px;text-align:left}</style></head><body><div class="lh-doc">${lh.header}${savedReceiptBody(sale)}${lh.footer}</div></body></html>`,{title:'Pharmacy Receipt'});
+    } catch(e:any) {toast.error(e?.message || 'Saved invoice could not be read');}
   };
 
   return (
@@ -550,6 +457,10 @@ const Pharmacy = () => {
         <p className="text-sm text-muted-foreground">Issue medicines, process prescriptions & manage returns</p>
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-4">
+        <Input aria-label="Saved invoice ID" placeholder="Saved invoice ID" value={receiptId} onChange={e=>setReceiptId(e.target.value)} className="sm:max-w-xs" />
+        <Button variant="outline" onClick={handlePrintReceipt}><Printer className="h-4 w-4 mr-2"/>Reprint last / saved receipt</Button>
+      </div>
       {/* Issue Type Selector */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         {(["Direct Sale", "IP Sale", "IP Return", "OP Sale", "OP Return"] as IssueType[]).map((type) => {
@@ -715,12 +626,12 @@ const Pharmacy = () => {
                 <h3 className="font-semibold text-sm text-foreground">Return Against Previous Bill</h3>
               </div>
               <p className="text-xs text-muted-foreground mb-3">
-                Pick an earlier pharmacy bill to pull its medicines into the return cart, then adjust quantities. Returned stock is added back to inventory automatically.
+                Pick an earlier pharmacy bill to pull its medicines into the return cart, then adjust quantities. Only eligible unopened, saleable quantities may be restocked.
               </p>
               {loadingBills ? (
                 <p className="text-xs text-muted-foreground">Loading previous bills…</p>
               ) : returnBills.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No completed bills found for this patient. You can still add medicines manually below.</p>
+                <p className="text-xs text-muted-foreground">No completed bills found for this patient. An original sale is required.</p>
               ) : (
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Select value={selectedReturnBill} onValueChange={handleLoadReturnBill}>
@@ -735,32 +646,18 @@ const Pharmacy = () => {
                   </Select>
                 </div>
               )}
+              <div className="grid gap-3 sm:grid-cols-2 mt-3">
+                <Input aria-label="Return reason" placeholder="Return reason" value={returnReason} onChange={e=>setReturnReason(e.target.value)} />
+                <Select value={returnCondition} onValueChange={setReturnCondition}><SelectTrigger aria-label="Return condition"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="saleable">Unopened / saleable</SelectItem><SelectItem value="damaged">Damaged</SelectItem><SelectItem value="expired">Expired</SelectItem></SelectContent></Select>
+              </div>
             </div>
           )}
 
           {/* Order Source Selection */}
-          {orderSource === null && (
+          {orderSource === null && !isReturn && (
             <div className="bg-card rounded-xl border border-border p-6 mb-6">
               <h3 className="font-medium text-foreground text-sm mb-4">How would you like to create the order?</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <button
-                  onClick={handleLoadDoctorOrder}
-                  disabled={!doctorPrescription}
-                  className={cn(
-                    "rounded-xl border-2 p-5 text-left transition-all",
-                    doctorPrescription
-                      ? "border-primary/30 hover:border-primary bg-primary/5 cursor-pointer"
-                      : "border-border bg-muted/30 cursor-not-allowed opacity-50"
-                  )}
-                >
-                  <ClipboardList className="h-5 w-5 text-primary mb-2" />
-                  <p className="font-medium text-sm text-foreground">Load Doctor's Prescription</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {doctorPrescription
-                      ? `${doctorPrescription.items.length} items prescribed by ${doctorPrescription.doctorName}`
-                      : "No prescription available for this patient"}
-                  </p>
-                </button>
                 <button
                   onClick={handleNewOrder}
                   className="rounded-xl border-2 border-info/30 hover:border-info bg-info/5 p-5 text-left transition-all cursor-pointer"
@@ -777,7 +674,7 @@ const Pharmacy = () => {
           {orderSource !== null && !showPayment && (
             <div className="space-y-4 mb-6">
               {/* Medicine Selector */}
-              <div className="bg-card rounded-xl border border-border p-4">
+              {!isReturn && !activeRxOrder && <div className="bg-card rounded-xl border border-border p-4">
                 <div className="flex items-center justify-between mb-3">
                   <Label className="text-sm font-medium text-foreground">Add Medicines</Label>
                   {orderSource === "doctor" && (
@@ -789,7 +686,7 @@ const Pharmacy = () => {
                   medicines={allMedicines as any}
                   onAdd={(m, qty) => addMedicineWithQty(m as unknown as Medicine, qty)}
                 />
-              </div>
+              </div>}
 
               {/* Cart Table */}
               {orderItems.length > 0 && (
@@ -940,7 +837,7 @@ const Pharmacy = () => {
                     </div>
 
                     {!splitEnabled ? (
-                      <div className="grid grid-cols-3 gap-3">
+                      <div className="grid grid-cols-2 gap-3">
                         {PAYMENT_MODES.map((m) => (
                           <button
                             key={m}
@@ -967,7 +864,7 @@ const Pharmacy = () => {
                             >
                               <SelectTrigger className="w-32 h-9"><SelectValue /></SelectTrigger>
                               <SelectContent>
-                                {PAYMENT_MODES.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                                {PAYMENT_MODES.filter(m=>m!=='Credit').map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                               </SelectContent>
                             </Select>
                             <Input
@@ -996,6 +893,7 @@ const Pharmacy = () => {
                         </div>
                       </div>
                     )}
+                    {!splitEnabled && paymentMode!=='Credit' && <div><Label>Collected amount</Label><Input aria-label="Collected amount" type="number" min={0} max={netAmount} step="0.01" value={collectedAmount ?? netAmount} onChange={e=>setCollectedAmount(Number(e.target.value))}/></div>}
                     {activeRxOrder?.daycareSessionId && (
                       <p className="text-xs text-muted-foreground">
                         Linked Day Care case — this pharmacy bill is collected separately from the Day Care bill.
@@ -1005,15 +903,15 @@ const Pharmacy = () => {
                 ) : (
                   <div className="bg-success/5 border border-success/20 rounded-lg p-3 flex items-center gap-2">
                     <Banknote className="h-4 w-4 text-success" />
-                    <span className="text-sm text-foreground">Refunds are processed as <strong>Cash</strong></span>
+                    <label className="text-sm text-foreground flex gap-2"><input type="checkbox" checked={refundNow} onChange={e=>setRefundNow(e.target.checked)}/>Record cash refund now</label>
                   </div>
                 )}
               </div>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setShowPayment(false)}>Cancel</Button>
-                <Button onClick={handleCompleteOrder} disabled={!isReturn && !paymentComplete} className="gap-2">
+                <Button onClick={handleCompleteOrder} disabled={posting || (!isReturn && !paymentComplete)} className="gap-2">
                   <CheckCircle2 className="h-4 w-4" />
-                  {isReturn ? "Process Refund" : "Collect Payment & Dispense"}
+                  {posting ? "Confirming…" : isReturn ? "Confirm Return" : "Confirm Sale & Dispense"}
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -1028,15 +926,15 @@ const Pharmacy = () => {
             <CheckCircle2 className="h-8 w-8 text-success" />
           </div>
           <h2 className="text-lg font-bold text-foreground mb-1">
-            {isReturn ? "Return Processed" : "Payment Successful"}
+            {isReturn ? "Return Confirmed" : "Sale Confirmed"}
           </h2>
           <p className="text-sm text-muted-foreground mb-4">
             {issueType} for {activeCustomerName} ({activeRegistration})
           </p>
           <div className="inline-block bg-muted/50 rounded-lg px-6 py-3 mb-6">
-            <p className="text-2xl font-bold text-primary">₹{netAmount.toFixed(2)}</p>
+            <p className="text-2xl font-bold text-primary">₹{Number(savedSale?.netAmount ?? netAmount).toFixed(2)}</p>
             <p className="text-xs text-muted-foreground">
-              {isReturn ? "Cash" : splitEnabled ? `Split — ${splitLines.map((l) => l.mode).join(" + ")}` : paymentMode || "Cash"} · {orderItems.length} items
+              {savedSale?.invoiceNo} · {savedSale?.paymentStatus} · {orderItems.length} items
             </p>
           </div>
           <div className="flex items-center justify-center gap-3">

@@ -594,6 +594,8 @@ const ClinicManagement = () => {
     }
     await syncPrescriptionOrder();
     toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+    } catch (e: any) {
+      toast.error(e?.message || 'Sending to Pharmacy failed; prescription was not confirmed');
     } finally {
       setIsSaving(false);
     }
@@ -619,7 +621,7 @@ const ClinicManagement = () => {
       );
     } catch (e) {
       console.error("prescription order sync failed", e);
-      if (rx.length > 0) toast.error("Prescription saved, but sending to Pharmacy failed");
+      throw e;
     }
   };
 
@@ -660,6 +662,8 @@ const ClinicManagement = () => {
     await syncPrescriptionOrder();
     toast.success(`Consultation completed for ${consultPatient.patientName}`);
     setConsultPatient(null);
+    } catch (e: any) {
+      toast.error(e?.message || 'Consultation send failed; please retry');
     } finally {
       setIsSaving(false);
     }

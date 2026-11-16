@@ -3,6 +3,7 @@
  * Stages: scan → ai_extraction → inventory_match → review → billing
  *         → payment → deducted → audit
  * ────────────────────────────────────────────────────────────────────── */
+import { fefoBatches } from "./safety";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Medicine } from "@/modules/pharmacy/types";
@@ -282,19 +283,10 @@ export const workspaceService = {
 };
 
 /* ─── Inventory matcher ─────────────────────────────────────────────── */
-export function matchInventory(items: WorkspaceItem[], stock: Medicine[]): WorkspaceItem[] {
+export function matchInventory(items: WorkspaceItem[], inventory: Medicine[]): WorkspaceItem[] {
   const norm = (s: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  // FEFO helper — pick earliest non-expired batch among candidates
-  const today = new Date();
-  const fefo = (list: Medicine[]) =>
-    list
-      .filter((m) => !m.expiryDate || new Date(m.expiryDate) > today)
-      .sort((a, b) => {
-        const ax = a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity;
-        const bx = b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity;
-        if (ax !== bx) return ax - bx;
-        return (b.stock || 0) - (a.stock || 0);
-      })[0] || list[0];
+  const stock = fefoBatches(inventory);
+  const fefo = (list: Medicine[]) => list[0];
 
   return items.map((it) => {
     // Preserve user-overridden status (pending/skipped)
@@ -340,13 +332,13 @@ function enrich(it: WorkspaceItem, m: Medicine, source: "exact" | "brand" | "gen
     medicineName: m.name,
     batchNo: m.batchNo || "",
     mrp: m.mrp || it.mrp || 0,
-    sellingPrice: m.sellingPrice || m.mrp || it.mrp || 0,
+    sellingPrice: m.sellingPrice ?? 0,
     expiryDate: m.expiryDate || null,
     brandName: m.brandName || m.name,
     genericName: m.genericName || "",
     manufacturer: m.manufacturer || "",
     dosageForm: m.dosageForm || "",
-    gstPercent: m.gstPercent ?? it.gstPercent ?? 12,
+    gstPercent: m.gstPercent ?? 0,
     availableStock: stock,
     matchStatus: status,
     matchSource: source,
@@ -357,20 +349,13 @@ function enrich(it: WorkspaceItem, m: Medicine, source: "exact" | "brand" | "gen
 export function batchesFor(name: string, stock: Medicine[]): Medicine[] {
   const n = (s?: string) => (s || "").toLowerCase().trim();
   const target = n(name);
-  const today = new Date();
-  return stock
-    .filter((m) => n(m.name) === target && (m.stock || 0) > 0)
-    .filter((m) => !m.expiryDate || new Date(m.expiryDate) > today)
-    .sort((a, b) => {
-      const ax = a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity;
-      const bx = b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity;
-      return ax - bx;
-    });
+  return fefoBatches(stock.filter(m=>n(m.name)===target));
 }
 
 export function recomputeTotals(items: WorkspaceItem[], discountPercent = 0): WorkspaceTotals {
-  const subtotal = items.reduce((s, i) => s + (i.mrp || 0) * (i.quantity || 0), 0);
-  const gstAmount = items.reduce(
+  const billable=items.filter(i=>i.matchStatus!=='pending' && i.matchStatus!=='skipped');
+  const subtotal = billable.reduce((s, i) => s + (i.mrp || 0) * (i.quantity || 0), 0);
+  const gstAmount = billable.reduce(
     (s, i) => s + ((i.mrp || 0) * (i.quantity || 0) * (i.gstPercent || 0)) / 100,
     0,
   );
