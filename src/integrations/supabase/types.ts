@@ -4234,6 +4234,81 @@ export type Database = {
           },
         ]
       }
+      pharmacy_audit_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_name: string
+          after_values: Json | null
+          before_values: Json | null
+          created_at: string
+          hospital_id: string
+          id: string
+          reason: string
+          source_id: string
+          source_table: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_name?: string
+          after_values?: Json | null
+          before_values?: Json | null
+          created_at?: string
+          hospital_id: string
+          id?: string
+          reason: string
+          source_id: string
+          source_table: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_name?: string
+          after_values?: Json | null
+          before_values?: Json | null
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          reason?: string
+          source_id?: string
+          source_table?: string
+        }
+        Relationships: []
+      }
+      pharmacy_operation_requests: {
+        Row: {
+          actor_id: string
+          created_at: string
+          hospital_id: string
+          id: string
+          operation: string
+          payload: Json
+          request_id: string
+          response: Json | null
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          hospital_id: string
+          id?: string
+          operation: string
+          payload: Json
+          request_id: string
+          response?: Json | null
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          operation?: string
+          payload?: Json
+          request_id?: string
+          response?: Json | null
+        }
+        Relationships: []
+      }
       pharmacy_order_items: {
         Row: {
           amount: number | null
@@ -4626,7 +4701,9 @@ export type Database = {
           patient_id: string | null
           patient_name: string
           pharmacy_order_id: string | null
+          pharmacy_request_id: string | null
           prescribed_at: string
+          prescription_payload: Json | null
           registration_number: string
           source: string
           status: string
@@ -4658,7 +4735,9 @@ export type Database = {
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
+          pharmacy_request_id?: string | null
           prescribed_at?: string
+          prescription_payload?: Json | null
           registration_number?: string
           source?: string
           status?: string
@@ -4690,7 +4769,9 @@ export type Database = {
           patient_id?: string | null
           patient_name?: string
           pharmacy_order_id?: string | null
+          pharmacy_request_id?: string | null
           prescribed_at?: string
+          prescription_payload?: Json | null
           registration_number?: string
           source?: string
           status?: string
@@ -7053,6 +7134,33 @@ export type Database = {
           _title: string
         }
         Returns: string
+      }
+      pharmacy_actor_name: { Args: never; Returns: string }
+      pharmacy_log: {
+        Args: {
+          _action: string
+          _after: Json
+          _before: Json
+          _hospital: string
+          _id: string
+          _reason: string
+          _table: string
+        }
+        Returns: undefined
+      }
+      pharmacy_require_permission: {
+        Args: { _hospital: string; _operation: string }
+        Returns: undefined
+      }
+      pharmacy_save_prescription: {
+        Args: {
+          _diagnosis: string
+          _encounter_id: string
+          _items: Json
+          _request_id: string
+          _source: string
+        }
+        Returns: Json
       }
       prescription_order_counts: {
         Args: { _sources?: string[] }
