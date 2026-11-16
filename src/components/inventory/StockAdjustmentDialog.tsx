@@ -56,7 +56,7 @@ export function StockAdjustmentDialog({ target, onClose }: Props) {
   const qty = Number(quantity) || 0;
   const finalReason = reason === "Other" ? otherReason.trim() : reason;
   const overStock = direction === "decrease" && !!selected && qty > selected.stock;
-  const canSubmit = !!batchId && qty > 0 && !!finalReason && !overStock && !request.isPending;
+  const canSubmit = !!selected && !!batchId && Number.isSafeInteger(qty) && qty > 0 && !!finalReason && !overStock && !request.isPending;
 
   const submit = async () => {
     if (!canSubmit) return;

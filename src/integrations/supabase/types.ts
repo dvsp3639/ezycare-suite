@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.4"
-  }
   public: {
     Tables: {
       ai_usage_events: {
@@ -5706,6 +5701,56 @@ export type Database = {
           },
         ]
       }
+      stock_adjustment_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          actor_name: string
+          adjustment_id: string
+          created_at: string
+          hospital_id: string
+          id: string
+          note: string
+          source: string
+          stock_after: number | null
+          stock_before: number | null
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          actor_name: string
+          adjustment_id: string
+          created_at?: string
+          hospital_id: string
+          id?: string
+          note?: string
+          source: string
+          stock_after?: number | null
+          stock_before?: number | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          actor_name?: string
+          adjustment_id?: string
+          created_at?: string
+          hospital_id?: string
+          id?: string
+          note?: string
+          source?: string
+          stock_after?: number | null
+          stock_before?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_adjustment_audit_adjustment_id_fkey"
+            columns: ["adjustment_id"]
+            isOneToOne: false
+            referencedRelation: "stock_adjustments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_adjustments: {
         Row: {
           batch_no: string
@@ -7126,6 +7171,10 @@ export type Database = {
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       sign_ipd_doctor_note: { Args: { _note_id: string }; Returns: Json }
+      stock_adjustment_allowed: {
+        Args: { _action: string; _hospital: string; _source: string }
+        Returns: boolean
+      }
       transfer_ipd_bed: {
         Args: {
           _admission_id: string
@@ -7351,3 +7400,4 @@ export const Constants = {
     },
   },
 } as const
+

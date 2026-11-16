@@ -23,9 +23,10 @@ const statusColor: Record<string, string> = {
 };
 
 export function StockAdjustmentsTab() {
-  const { isHospitalAdmin, isSuperAdmin } = useAuth();
-  const isAdmin = isHospitalAdmin || isSuperAdmin;
-  const { data: adjustments = [], isLoading } = useStockAdjustments();
+  const { roles } = useAuth();
+  const canReview = (a: StockAdjustment) => roles.some(r => r.hospital_id === a.hospitalId && ["hospital_admin", "super_admin"].includes(r.role));
+  const isAdmin = roles.some(r => !!r.hospital_id && ["hospital_admin", "super_admin"].includes(r.role));
+  const { data: adjustments = [], isLoading, isError, refetch } = useStockAdjustments();
   const review = useReviewStockAdjustment();
 
   const [search, setSearch] = useState("");
@@ -45,7 +46,7 @@ export function StockAdjustmentsTab() {
   }, [adjustments, search, statusFilter]);
 
   const submitReview = async () => {
-    if (!reviewTarget) return;
+    if (!reviewTarget || review.isPending) return;
     try {
       await review.mutateAsync({ id: reviewTarget.adj.id, approve: reviewTarget.approve, notes: reviewNotes });
       toast.success(reviewTarget.approve ? "Adjustment approved — stock updated" : "Adjustment rejected — stock unchanged");
@@ -101,7 +102,9 @@ export function StockAdjustmentsTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {isLoading ? (
+              {isError ? (
+                <TableRow><TableCell colSpan={9} role="alert">Could not load stock adjustments. <Button variant="outline" onClick={() => refetch()}>Retry</Button></TableCell></TableRow>
+              ) : isLoading ? (
                 <TableRow><TableCell colSpan={9} className="text-center py-12 text-muted-foreground">Loading...</TableCell></TableRow>
               ) : rows.length === 0 ? (
                 <TableRow><TableCell colSpan={9} className="text-center py-12 text-muted-foreground">No stock adjustments</TableCell></TableRow>
@@ -129,7 +132,7 @@ export function StockAdjustmentsTab() {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    {a.status === "Pending" && isAdmin ? (
+                    {a.status === "Pending" && canReview(a) ? (
                       <div className="flex items-center justify-end gap-1">
                         <Button size="sm" className="h-7 text-xs" onClick={() => { setReviewNotes(""); setReviewTarget({ adj: a, approve: true }); }}>Approve</Button>
                         <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => { setReviewNotes(""); setReviewTarget({ adj: a, approve: false }); }}>Reject</Button>

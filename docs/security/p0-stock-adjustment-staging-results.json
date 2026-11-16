@@ -1,0 +1,581 @@
+[
+  {
+    "case": "B admin requests B",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "9f24d8ad-b3d0-43db-9cab-d28df8a120a5",
+    "stock_before": 90
+  },
+  {
+    "case": "A admin requests B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "staff requests B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "unlinked request",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "global administrator without membership requests B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "A admin approves B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "A admin approves B rejection",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "ordinary staff approves B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "ordinary staff approves B rejection",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "unlinked approves B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "unlinked approves B rejection",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "global admin without membership approves B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "global admin without membership approves B rejection",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "member B admin only A approves B",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "member B admin only A approves B rejection",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_item_id': '00000000-0000-0000-0000-000000000000'}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_item_id': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': 'NaN'}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': 'Infinity'}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': '-Infinity'}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': 0}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': -1}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_quantity': 1.5}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_source': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_direction': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_batch_no': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_batch_no': 'FORGED'}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid request {'_reason': None}",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid adjustment None",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "invalid adjustment 00000000-0000-0000-0000-000000000000",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "null decision",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "A admin requests A",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "18b29ff8-08e0-4b23-b5d3-dd52b6aff239",
+    "stock_before": 80
+  },
+  {
+    "case": "ordinary staff approves A",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "ordinary staff rejects A",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "a_admin cannot read B adjustment",
+    "result": "PASS",
+    "http": 200
+  },
+  {
+    "case": "global cannot read B adjustment",
+    "result": "PASS",
+    "http": 200
+  },
+  {
+    "case": "unlinked cannot read B adjustment",
+    "result": "PASS",
+    "http": 200
+  },
+  {
+    "case": "direct insert stock_adjustments",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "direct edit stock_adjustments",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "direct delete stock_adjustments",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "direct insert stock_adjustment_audit",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "direct edit stock_adjustment_audit",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "direct delete stock_adjustment_audit",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "manual stock bypass own medicine",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "manual stock bypass own inventory",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "batch overwrite bypass",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "a_admin medicine request for approve",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "f2589fb0-0fdc-48c3-afc4-40d89993393f",
+    "stock_before": 80
+  },
+  {
+    "case": "a_admin medicine Approved",
+    "result": "PASS",
+    "stock_before": 80,
+    "stock_after": 75,
+    "adjustment_id": "f2589fb0-0fdc-48c3-afc4-40d89993393f"
+  },
+  {
+    "case": "repeat review f2589fb0-0fdc-48c3-afc4-40d89993393f",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "a_admin medicine request for reject",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "013decb4-3319-4611-9b89-1b85387f9ca8",
+    "stock_before": 75
+  },
+  {
+    "case": "a_admin medicine Rejected",
+    "result": "PASS",
+    "stock_before": 75,
+    "stock_after": 75,
+    "adjustment_id": "013decb4-3319-4611-9b89-1b85387f9ca8"
+  },
+  {
+    "case": "repeat review 013decb4-3319-4611-9b89-1b85387f9ca8",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "b_admin medicine request for approve",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "abb6f59b-459e-4070-8d68-9649d252342e",
+    "stock_before": 90
+  },
+  {
+    "case": "b_admin medicine Approved",
+    "result": "PASS",
+    "stock_before": 90,
+    "stock_after": 85,
+    "adjustment_id": "abb6f59b-459e-4070-8d68-9649d252342e"
+  },
+  {
+    "case": "repeat review abb6f59b-459e-4070-8d68-9649d252342e",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "b_admin medicine request for reject",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "c4c1b48a-b068-49f8-a6f6-e77ccd65d56c",
+    "stock_before": 85
+  },
+  {
+    "case": "b_admin medicine Rejected",
+    "result": "PASS",
+    "stock_before": 85,
+    "stock_after": 85,
+    "adjustment_id": "c4c1b48a-b068-49f8-a6f6-e77ccd65d56c"
+  },
+  {
+    "case": "repeat review c4c1b48a-b068-49f8-a6f6-e77ccd65d56c",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "a_admin inventory request for approve",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "374dbd61-2f95-4404-b52f-be0be1319dab",
+    "stock_before": 90
+  },
+  {
+    "case": "a_admin inventory Approved",
+    "result": "PASS",
+    "stock_before": 90,
+    "stock_after": 85,
+    "adjustment_id": "374dbd61-2f95-4404-b52f-be0be1319dab"
+  },
+  {
+    "case": "repeat review 374dbd61-2f95-4404-b52f-be0be1319dab",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "a_admin inventory request for reject",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "ae351980-deda-4933-9c87-be5473929617",
+    "stock_before": 85
+  },
+  {
+    "case": "a_admin inventory Rejected",
+    "result": "PASS",
+    "stock_before": 85,
+    "stock_after": 85,
+    "adjustment_id": "ae351980-deda-4933-9c87-be5473929617"
+  },
+  {
+    "case": "repeat review ae351980-deda-4933-9c87-be5473929617",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "b_admin inventory request for approve",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "3348ca44-d40b-489b-b237-8ebee4b05d4b",
+    "stock_before": 90
+  },
+  {
+    "case": "b_admin inventory Approved",
+    "result": "PASS",
+    "stock_before": 90,
+    "stock_after": 85,
+    "adjustment_id": "3348ca44-d40b-489b-b237-8ebee4b05d4b"
+  },
+  {
+    "case": "repeat review 3348ca44-d40b-489b-b237-8ebee4b05d4b",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "b_admin inventory request for reject",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "3e7277f8-7c07-4252-b165-e23d52d10c68",
+    "stock_before": 85
+  },
+  {
+    "case": "b_admin inventory Rejected",
+    "result": "PASS",
+    "stock_before": 85,
+    "stock_after": 85,
+    "adjustment_id": "3e7277f8-7c07-4252-b165-e23d52d10c68"
+  },
+  {
+    "case": "repeat review 3e7277f8-7c07-4252-b165-e23d52d10c68",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "pharmacist medicine request for approve",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "2cc43304-8893-4fd4-834e-ee68f8c39504",
+    "stock_before": 75
+  },
+  {
+    "case": "a_admin medicine Approved",
+    "result": "PASS",
+    "stock_before": 75,
+    "stock_after": 70,
+    "adjustment_id": "2cc43304-8893-4fd4-834e-ee68f8c39504"
+  },
+  {
+    "case": "repeat review 2cc43304-8893-4fd4-834e-ee68f8c39504",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "pharmacist medicine request for reject",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "e372c8b6-1c4e-4055-8383-c62748515a53",
+    "stock_before": 70
+  },
+  {
+    "case": "a_admin medicine Rejected",
+    "result": "PASS",
+    "stock_before": 70,
+    "stock_after": 70,
+    "adjustment_id": "e372c8b6-1c4e-4055-8383-c62748515a53"
+  },
+  {
+    "case": "repeat review e372c8b6-1c4e-4055-8383-c62748515a53",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "notification workflow request",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "f92d10f2-e154-4bb9-9056-1d419d526c84",
+    "stock_before": 85
+  },
+  {
+    "case": "cross-hospital notification True",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "cross-hospital notification False",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "B notification wrapper rejection",
+    "result": "PASS",
+    "http": 200
+  },
+  {
+    "case": "anonymous rpc/request_stock_adjustment",
+    "result": "PASS",
+    "http": 401,
+    "state_unchanged": true
+  },
+  {
+    "case": "anonymous rpc/review_stock_adjustment",
+    "result": "PASS",
+    "http": 401,
+    "state_unchanged": true
+  },
+  {
+    "case": "anonymous rpc/notification_resolve",
+    "result": "PASS",
+    "http": 401,
+    "state_unchanged": true
+  },
+  {
+    "case": "anonymous RLS read denied",
+    "result": "PASS",
+    "http": 401
+  },
+  {
+    "case": "pharmacist unauthorized approval",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "B wrapper approval request",
+    "result": "PASS",
+    "http": 200,
+    "adjustment_id": "e6093b1f-af3e-408e-ac7b-81362a8adc14",
+    "stock_before": 85
+  },
+  {
+    "case": "B wrapper valid approval",
+    "result": "PASS",
+    "http": 200
+  },
+  {
+    "case": "repeat wrapper review",
+    "result": "PASS",
+    "http": 400,
+    "state_unchanged": true
+  },
+  {
+    "case": "immutable existing audit actor",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "immutable existing audit delete",
+    "result": "PASS",
+    "http": 403,
+    "state_unchanged": true
+  },
+  {
+    "case": "anonymous execute revoked request_stock_adjustment(text,uuid,text,text,numeric,text,text)",
+    "result": "PASS",
+    "execute": false
+  },
+  {
+    "case": "anonymous execute revoked review_stock_adjustment(uuid,boolean,text)",
+    "result": "PASS",
+    "execute": false
+  },
+  {
+    "case": "anonymous execute revoked notification_resolve(uuid,boolean,text)",
+    "result": "PASS",
+    "execute": false
+  }
+]

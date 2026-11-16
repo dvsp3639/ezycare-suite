@@ -1,4 +1,5 @@
 # Architecture rules
+- Stock adjustment authorization uses explicit target-hospital role rows for each action, not the super-admin-bypassing membership helper; review locks the request and item and writes immutable actor audit in the posting transaction.
 - Hospital Setup reuses the existing hospital/profile records with transactional administrator saves, optimistic timestamps and append-only audit; separate identity writes can falsely succeed or lose concurrent edits.
 - Hospital public profiles use approved allowlisted snapshots and short-lived approved-media URLs; mixed private assets and mutable drafts must never become public wholesale.
 - Hospital Setup file replacements retain old objects and validate tenant ownership; retention cleanup is a separate reviewed operation to preserve signatures and document history.
