@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { istDateStr } from "@/lib/datetime";
 import { readAllPages } from "@/modules/accounts/reporting";
+import { requestIdentity, clearRequestIdentity } from '@/modules/pharmacy/safety';
 import type {
   PayableInvoice, PayableTotals, PaymentSplit, PurchaseReturn,
   Supplier, SupplierSummary, VendorPayment,
@@ -186,7 +187,9 @@ export const payablesService = {
 
   // ─── Actions (atomic RPCs) ───
   async recordPayment(args: { vendorId?: string | null; billId?: string | null; splits: PaymentSplit[]; notes?: string; paidOn?: string }) {
-    const { data, error } = await supabase.rpc("record_vendor_payment", {
+    const scope=`pharmacy:supplier-payment:${args.billId || args.vendorId}`;
+    const { data, error } = await (supabase as any).rpc("pharmacy_record_vendor_payment", {
+      _request_id:requestIdentity(scope),
       _vendor_id: args.vendorId || null,
       _bill_id: args.billId || null,
       _splits: args.splits as any,
@@ -194,27 +197,34 @@ export const payablesService = {
       _paid_on: args.paidOn || null,
     });
     if (error) throw error;
+    clearRequestIdentity(scope);
     return data as any;
   },
 
   async createReturn(args: { billId: string; items: { billItemId: string; quantity: number; rate?: number }[]; reason?: string; returnDate?: string }) {
-    const { data, error } = await supabase.rpc("create_purchase_return", {
+    const scope=`pharmacy:supplier-return:${args.billId}`;
+    const { data, error } = await (supabase as any).rpc("pharmacy_create_purchase_return", {
+      _request_id:requestIdentity(scope),
       _bill_id: args.billId,
       _items: args.items as any,
       _reason: args.reason || null,
       _return_date: args.returnDate || null,
     });
     if (error) throw error;
+    clearRequestIdentity(scope);
     return data as any;
   },
 
   async allocateAdvance(vendorId: string, billId: string, amount: number) {
-    const { data, error } = await supabase.rpc("allocate_vendor_advance", {
+    const scope=`pharmacy:supplier-advance:${billId}`;
+    const { data, error } = await (supabase as any).rpc("pharmacy_allocate_vendor_advance", {
+      _request_id:requestIdentity(scope),
       _vendor_id: vendorId,
       _bill_id: billId,
       _amount: amount,
     });
     if (error) throw error;
+    clearRequestIdentity(scope);
     return data as any;
   },
 

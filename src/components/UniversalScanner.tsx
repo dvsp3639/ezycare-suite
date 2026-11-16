@@ -26,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useHospitalConfig } from "@/hooks/useHospitalConfig";
 import { useNavigate } from "react-router-dom";
+import { requestIdentity, clearRequestIdentity } from "@/modules/pharmacy/safety";
 import { workspaceService } from "@/modules/pharmacy/workspace";
 import { compressImageFile, extractionCache } from "@/lib/mobileScanHelpers";
 import { fileDebugInfo, installMobileLifecycleTrace, traceFailure, traceUpload } from "@/lib/mobileUploadDiagnostics";
@@ -1114,75 +1115,23 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
 
   async function saveMedicine() {
     if (!extract) return;
-    setBusy(true);
-    try {
-      const v = (k: string) => extract[k]?.value ?? null;
-      const payload: any = {
-        name: v("name"), brand_name: v("brandName"), generic_name: v("genericName"), salt_name: v("genericName"),
-        strength: v("strength"), dosage_form: v("dosageForm"), manufacturer: v("manufacturer"),
-        batch_no: v("batchNo"), expiry_date: v("expiryDate") || null,
-        mrp: Number(v("mrp")) || 0, selling_price: Number(v("mrp")) || 0,
-        hsn_code: v("hsnCode"), gst_percent: Number(v("gstPercent")) || 12,
-        barcode: v("barcode"), unit: "Strip",
-        stock: Math.max(0, Number(addQty) || 0), is_active: true,
-      };
-      if (!payload.name) { toast.error("Medicine name is required"); setBusy(false); return; }
-      let medId: string | null = null;
-      if (existingMedicineId) {
-        const updates: any = { ...payload }; delete updates.stock;
-        if (addQty > 0) updates.stock = (existingStock ?? 0) + Number(addQty);
-        const { error } = await supabase.from("medicines").update(updates).eq("id", existingMedicineId);
-        if (error) throw error;
-        medId = existingMedicineId;
-        toast.success(addQty > 0 ? `Updated · +${addQty} added to stock` : "Medicine updated");
-      } else {
-        const { data, error } = await supabase.from("medicines").insert(payload).select("id").single();
-        if (error) throw error;
-        medId = data.id;
-        toast.success("New medicine saved to inventory");
-      }
-      await logCorrections(medId);
-      close();
-    } catch (e: any) {
-      toast.error(e?.message || "Save failed");
-    } finally { setBusy(false); }
+    const v=(k:string)=>extract[k]?.value ?? null;
+    setLines([{name:String(v('name') || ''),batchNo:String(v('batchNo') || ''),expiryDate:String(v('expiryDate') || ''),strength:String(v('strength') || ''),
+      quantity:Number(addQty) || 0,freeQuantity:0,purchaseRate:0,mrp:Number(v('mrp')) || 0,sellingRate:undefined,gstPercent:Number(v('gstPercent')) || 0,amount:0}]);
+    setInvoiceStep(1);setMode('invoice');
   }
 
-  async function importExcel(mapping: Record<string, string>) {
-    setBusy(true);
-    try {
-      const required = mapping.name;
-      if (!required) { toast.error("Map at least the Medicine Name column"); setBusy(false); return; }
-      const payload = excelRows.map((r) => ({
-        name: String(r[mapping.name] ?? "").trim(),
-        brand_name: mapping.brandName ? String(r[mapping.brandName] ?? "") : null,
-        generic_name: mapping.genericName ? String(r[mapping.genericName] ?? "") : null,
-        strength: mapping.strength ? String(r[mapping.strength] ?? "") : null,
-        manufacturer: mapping.manufacturer ? String(r[mapping.manufacturer] ?? "") : null,
-        batch_no: mapping.batchNo ? String(r[mapping.batchNo] ?? "") : null,
-        expiry_date: mapping.expiryDate ? (String(r[mapping.expiryDate] ?? "") || null) : null,
-        mrp: mapping.mrp ? Number(r[mapping.mrp]) || 0 : 0,
-        selling_price: mapping.mrp ? Number(r[mapping.mrp]) || 0 : 0,
-        hsn_code: mapping.hsnCode ? String(r[mapping.hsnCode] ?? "") : null,
-        gst_percent: mapping.gstPercent ? Number(r[mapping.gstPercent]) || 12 : 12,
-        stock: mapping.stock ? Number(r[mapping.stock]) || 0 : 0,
-        unit: "Strip", is_active: true,
-      })).filter((p) => p.name);
-      if (!payload.length) { toast.error("No valid rows to import"); setBusy(false); return; }
-      const { error } = await supabase.from("medicines").insert(payload as any);
-      if (error) throw error;
-      const total = payload.reduce((s, p) => s + p.mrp * (p.stock || 0), 0);
-      await supabase.from("purchase_bills").insert({
-        bill_type: "Pharmacy", vendor: "Bulk Excel Import",
-        invoice_no: `XLS-${Date.now()}`, bill_date: istDateStr(),
-        subtotal: total, gst_amount: 0, discount: 0, total_amount: total,
-        payment_mode: "Pending", payment_status: "Pending",
-        notes: `Imported ${payload.length} medicines from Excel`,
-      } as any);
-      toast.success(`Imported ${payload.length} medicines`);
-      close();
-    } catch (e: any) { toast.error(e?.message || "Excel import failed"); }
-    finally { setBusy(false); }
+  async function importExcel(mapping: Record<string,string>) {
+    if (!mapping.name) {toast.error('Map the medicine name column');return;}
+    const next:InvoiceLine[]=excelRows.map(r=>({name:String(r[mapping.name] ?? '').trim(),
+      strength:mapping.strength ? String(r[mapping.strength] ?? '') : '',
+      batchNo:mapping.batchNo ? String(r[mapping.batchNo] ?? '') : '',
+      expiryDate:mapping.expiryDate ? String(r[mapping.expiryDate] ?? '') : '',
+      quantity:mapping.stock ? Number(r[mapping.stock]) : 0,freeQuantity:0,purchaseRate:0,
+      mrp:mapping.mrp ? Number(r[mapping.mrp]) : 0,sellingRate:undefined,
+      gstPercent:mapping.gstPercent ? Number(r[mapping.gstPercent]) : 0,amount:0})).filter(r=>r.name);
+    if(!next.length){toast.error('No valid medicine rows');return;}
+    setLines(next);setInvoiceStep(1);setMode('invoice');
   }
 
   // -------- Invoice wizard line edits w/ correction log --------
@@ -1310,6 +1259,7 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
   }, [lines, invoiceMeta]);
 
   async function finalImport(force = false) {
+    if (busy) return;
     setBusy(true);
     setImportError("");
     setImportDebugSteps([]);
@@ -1339,11 +1289,12 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
         quantity: Number(l.quantity) || 0, freeQuantity: Number(l.freeQuantity) || 0,
         purchaseRate: Number(l.purchaseRate) || 0, mrp: Number(l.mrp) || 0,
         sellingRate: l.sellingRate != null ? Number(l.sellingRate) : null,
-        gstPercent: Number(l.gstPercent) || 12, hsnCode: l.hsnCode || null,
+        gstPercent: Number(l.gstPercent) || 0, hsnCode: l.hsnCode || null,
         amount: Number(l.amount) || 0, confidence: l.confidence ?? null,
       }));
       const audit = {
-        force,
+        request_id:requestIdentity(`pharmacy:invoice:${supplier.name}:${invoiceMeta.invoiceNo}`),
+        force:false,
         verified_by: user?.id ?? null,
         verified_by_name: profile?.full_name ?? user?.email ?? null,
         approved_by: user?.id ?? null,
@@ -1389,14 +1340,10 @@ export function UniversalScanner({ open, onClose, onScannedBarcode }: Props) {
           stopReason: "Purchase invoice import RPC failed.",
         }, error);
         const msg = String(error.message || "");
-        if (msg.startsWith("duplicate_invoice") && !force) {
-          const ok = window.confirm(`This invoice was already imported.\n\nForce import anyway? Stock will be added on top of the previous import.`);
-          if (ok) return finalImport(true);
-          return;
-        }
         throw error;
       }
       const summary = data as any;
+      clearRequestIdentity(`pharmacy:invoice:${supplier.name}:${invoiceMeta.invoiceNo}`);
       markImportStep("Backend transaction", "ok", `RPC completed. Bill ID: ${summary?.bill_id || "not returned"}`);
 
       const billId = String(summary?.bill_id || "");

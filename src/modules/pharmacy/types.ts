@@ -51,6 +51,11 @@ export interface PharmacyOrder {
   completedAt: string | null;
   createdAt: string;
   items?: PharmacyOrderItem[];
+  amountPaid?: number;
+  amountRefunded?: number;
+  paymentStatus?: string;
+  payments?: { mode: string; amount: number }[];
+  originalSaleId?: string;
 }
 
 export interface PharmacyOrderItem {
@@ -64,6 +69,12 @@ export interface PharmacyOrderItem {
   discount: number;
   gstPercent: number;
   amount: number;
+  prescriptionItemId?: string;
+  originalSaleItemId?: string;
+  returnCondition?: string;
+  unitPrice?: number;
+  taxAmount?: number;
+  netAmount?: number;
 }
 
 export type MedicineInsert = Omit<Medicine, "id" | "createdAt" | "updatedAt" | "hospitalId"> & {

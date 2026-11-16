@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { compressImageFile } from "@/lib/mobileScanHelpers";
 import { fileDebugInfo, traceFailure, traceUpload } from "@/lib/mobileUploadDiagnostics";
+import { eligibleBatch, fefoBatches } from "@/modules/pharmacy/safety";
 import { useHospitalConfig } from "@/hooks/useHospitalConfig";
 
 export type MedicineLike = {
@@ -18,6 +19,7 @@ export type MedicineLike = {
   batchNo?: string;
   mrp?: number;
   expiryDate?: string | null;
+  isActive?: boolean | null;
 };
 
 interface Props {
@@ -50,7 +52,8 @@ function parseSpokenItems(text: string): { token: string; qty: number }[] {
   return out;
 }
 
-function findBestMatch(token: string, medicines: MedicineLike[]): MedicineLike | null {
+function findBestMatch(token: string, inventory: MedicineLike[]): MedicineLike | null {
+  const medicines = fefoBatches(inventory);
   if (!token) return null;
   const t = token.toLowerCase();
   const exact = medicines.find((m) => m.name.toLowerCase() === t);
@@ -136,7 +139,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return medicines
+    return fefoBatches(medicines)
       .filter((m) => m.name.toLowerCase().includes(q) || (m.genericName || "").toLowerCase().includes(q))
       .slice(0, 8);
   }, [query, medicines]);
@@ -146,7 +149,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
   const remaining = selected ? Math.max(0, (selected.stock || 0) - inCart) : 0;
 
   const pick = (m: MedicineLike) => {
-    if (!m.stock || m.stock <= 0) {
+    if (!eligibleBatch(m)) {
       toast.error(`${m.name} is out of stock`);
       return;
     }
@@ -161,6 +164,7 @@ export const MedicineInputBar = ({ medicines, onAdd, getCartQty }: Props) => {
 
   const confirmAdd = (n: number) => {
     if (!selected) return;
+    if (!eligibleBatch(selected)) {toast.error('Batch is expired, inactive or unavailable');return;}
     const q = Math.floor(n);
     if (!q || q < 1) { toast.error("Enter a valid quantity"); return; }
     if (q > remaining) {

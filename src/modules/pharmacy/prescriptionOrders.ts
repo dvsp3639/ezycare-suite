@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { requestIdentity, clearRequestIdentity } from './safety';
 
 export type PrescriptionOrderStatus =
   | "Pending"
@@ -184,6 +185,7 @@ export const prescriptionOrderService = {
     statuses?: PrescriptionOrderStatus[];
     sources?: PrescriptionOrderSource[];
     limit?: number;
+    offset?: number;
   } = {}): Promise<PrescriptionOrder[]> {
     const statuses = opts.statuses ?? ["Pending", "Accepted", "Partially Dispensed"];
     let q = (supabase as any)
@@ -191,7 +193,8 @@ export const prescriptionOrderService = {
       .select("*, prescription_order_items(*)")
       .in("status", statuses)
       .order("prescribed_at", { ascending: false })
-      .limit(opts.limit ?? 100);
+      .order('id')
+      .range(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 50) - 1);
     if (opts.sources?.length) q = q.in("source", opts.sources);
     const { data, error } = await q;
     if (error) throw error;
@@ -201,10 +204,11 @@ export const prescriptionOrderService = {
     const regNos = Array.from(new Set(rows.map((r: any) => r.registration_number).filter(Boolean)));
     let byReg = new Map<string, any>();
     if (regNos.length) {
-      const { data: patients } = await (supabase as any)
+      const { data: patients, error: patientError } = await (supabase as any)
         .from("patients")
         .select("registration_number, age, gender, mobile")
         .in("registration_number", regNos);
+      if (patientError) throw patientError;
       byReg = new Map((patients || []).map((p: any) => [p.registration_number, p]));
     }
     return rows.map((r: any) => {
@@ -268,11 +272,13 @@ export const prescriptionOrderService = {
         instructions: i.instructions || "",
         quantity: Number(i.quantity),
       }));
-    const { data, error } = await (supabase as any).rpc("create_ipd_medication_order", {
-      _admission_id: admissionId,
+    const scope = `pharmacy:ipd-prescription:${admissionId}`;
+    const { data, error } = await (supabase as any).rpc("pharmacy_save_prescription", {
+      _source:'IPD', _encounter_id: admissionId, _diagnosis:'', _request_id:requestIdentity(scope),
       _items: payload,
     });
     if (error) throw error;
+    clearRequestIdentity(scope);
     return data as { order_id: string; status: string; items: number };
   },
 

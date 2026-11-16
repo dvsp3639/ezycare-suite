@@ -1,15 +1,16 @@
 import { supabase } from "@/integrations/supabase/client";
 import { snakeToCamel, camelToSnake } from "@/lib/caseConverter";
 import type { Medicine, PharmacyOrder, PharmacyOrderItem, MedicineInsert } from "./types";
+import { readAllPages } from '@/modules/accounts/reporting';
 
 export const pharmacyService = {
   // ─── Medicines ───
   async getMedicines(): Promise<Medicine[]> {
-    const { data, error } = await supabase
+    const query = supabase
       .from("medicines")
       .select("*")
       .order("name");
-    if (error) throw error;
+    const data = await readAllPages<any>((start,end) => query.order('id').range(start,end));
     return snakeToCamel(data || []) as Medicine[];
   },
 
@@ -36,7 +37,7 @@ export const pharmacyService = {
   async updateMedicineStock(id: string, stockChange: number): Promise<void> {
     void id;
     void stockChange;
-    throw new Error("Manual stock changes require an approved stock adjustment");
+    throw new Error('Use an authorized stock receipt or adjustment; direct stock updates are prohibited');
   },
 
   // ─── Pharmacy Orders ───
@@ -79,6 +80,13 @@ export const pharmacyService = {
     });
     if (error) throw error;
     return snakeToCamel(data) as PharmacyOrder;
+  },
+
+  async getSavedSale(id: string): Promise<PharmacyOrder> {
+    const {data,error}=await supabase.from('pharmacy_orders').select('*, pharmacy_order_items(*)').eq('id',id).single();
+    if(error) throw error;
+    const row = data as any;
+    return {...snakeToCamel(row), items:snakeToCamel(row.pharmacy_order_items || [])} as PharmacyOrder;
   },
 
   async updateOrder(id: string, updates: Partial<PharmacyOrder>): Promise<void> {

@@ -384,8 +384,11 @@ export const daycareService = {
     sessionId: string,
     items: { medicineId?: string | null; medicineName: string; quantity: number; instructions?: string }[],
   ): Promise<{ order_id: string; items: number }> {
-    const { data, error } = await (supabase.rpc as any)("daycare_send_medicines_to_pharmacy", {
-      _session_id: sessionId,
+    const scope = `pharmacy:daycare-prescription:${sessionId}`;
+    const requestId = sessionStorage.getItem(scope) || crypto.randomUUID();
+    sessionStorage.setItem(scope,requestId);
+    const { data, error } = await (supabase.rpc as any)("pharmacy_save_prescription", {
+      _source:'Day Care',_encounter_id:sessionId,_diagnosis:'',_request_id:requestId,
       _items: items.map((i) => ({
         medicine_id: i.medicineId || null,
         medicine_name: i.medicineName,
@@ -394,6 +397,7 @@ export const daycareService = {
       })),
     });
     if (error) throw error;
+    sessionStorage.removeItem(scope);
     return data as any;
   },
 

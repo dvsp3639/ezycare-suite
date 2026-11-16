@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,9 @@ interface Props {
 const TABS: (OrderLifecycle | "All")[] = ["Pending", "Dispensing", "Dispensed", "Cancelled", "All"];
 
 export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId, refreshToken, sources, title }: Props) {
+  const [error,setError]=useState('');
+  const [page,setPage]=useState(0);
+  const sequence=useRef(0);
   const [orders, setOrders] = useState<PrescriptionOrder[]>([]);
   const [counts, setCounts] = useState<Record<OrderLifecycle | "All", number>>({
     Pending: 0, Dispensing: 0, Dispensed: 0, Cancelled: 0, All: 0,
@@ -53,6 +56,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
   const sourceKey = sources.join(",");
 
   const load = useCallback(async () => {
+    const current=++sequence.current;
     setLoading(true);
     const srcs = sourceKey.split(",") as PrescriptionOrderSource[];
     const statuses =
@@ -61,19 +65,21 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
         : LIFECYCLE_STATUSES[tab];
     try {
       const [list, c] = await Promise.all([
-        prescriptionOrderService.list({ statuses, sources: srcs }),
+        prescriptionOrderService.list({ statuses, sources: srcs,limit:50,offset:page*50 }),
         prescriptionOrderService.counts(srcs),
       ]);
+      if(current!==sequence.current) return;
+      setError('');
       setOrders(list);
       setCounts(c);
-    } catch {
-      setOrders([]);
+    } catch(e:any) {
+      if(current===sequence.current) setError(e?.message || 'Queue could not be loaded; previous records may be stale');
     } finally {
-      setLoading(false);
+      if(current===sequence.current) setLoading(false);
     }
-  }, [sourceKey, tab]);
+  }, [sourceKey, tab,page]);
 
-  useEffect(() => { load(); }, [load, refreshToken]);
+  useEffect(() => { void load();const timer=window.setInterval(()=>void load(),15000);const focus=()=>void load();window.addEventListener('focus',focus);return ()=>{window.clearInterval(timer);window.removeEventListener('focus',focus);sequence.current++;}; }, [load, refreshToken]);
 
   // Keep the open preview in sync with the freshly loaded list.
   useEffect(() => {
@@ -130,7 +136,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
         {TABS.map((t) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
+            onClick={() => {setPage(0);setTab(t);}}
             className={cn(
               "text-xs rounded-full border px-3 py-1 transition-colors",
               tab === t
@@ -143,7 +149,8 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
         ))}
       </div>
 
-      {orders.length === 0 ? (
+      {error && <div role="alert" className="text-sm text-destructive border border-destructive rounded-lg p-3 mb-3">{error} · Records and counters are not confirmed.<Button variant="outline" size="sm" onClick={load} className="ml-2">Retry</Button></div>}
+      {loading && orders.length===0 ? <p className="text-sm text-muted-foreground">Loading orders…</p> : !error && orders.length === 0 ? (
         <p className="text-xs text-muted-foreground py-4 text-center">
           No {tab === "All" ? "" : tab.toLowerCase() + " "}orders in this queue.
         </p>
@@ -212,6 +219,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
       )}
 
 
+      <div className="flex items-center justify-end gap-3 mt-3"><Button variant="outline" size="sm" disabled={page===0 || loading} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-xs">Page {page+1}</span><Button variant="outline" size="sm" disabled={orders.length<50 || loading || !!error} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -288,7 +296,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                         <TableCell className="text-right">
                           {cancelled ? (
                             <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40">Cancelled</Badge>
-                          ) : (
+                          ) : i.quantityDispensed===0 && previewDispensable ? (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -297,7 +305,7 @@ export function PrescriptionOrderQueue({ stockByName, onDispense, activeOrderId,
                             >
                               <Ban className="h-3.5 w-3.5 mr-1" />Cancel item
                             </Button>
-                          )}
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     );

@@ -25,6 +25,23 @@
 - [ ] Verify actual Patient App synchronization; app access/contract was not supplied.
 
 # Clinic Management QA audit
+## Pharmacy remediation — 14/11/2026
+- [x] Read the full execution brief and audit PHR-01–18; inspect prescription, sale, batch, return, procurement, permission and cross-module paths.
+- [x] Phase 2 implementation subset (legacy bypass/hosted verification pending): stage authenticated, tenant-safe, retry-safe prescription persistence and protect accepted clinical history.
+- [x] Phase 3 implementation staged (hosted acceptance pending): stage immutable batch identity, expiry/active posting checks and auditable stock movements; report four expired rows and three mismatches only.
+- [x] Phase 4 implementation staged (hosted acceptance pending): stage atomic sale/actual partial dispensing with duplicate aggregation, locked stock and durable request identity.
+- [x] Phase 5 implementation staged (hosted acceptance pending): stage original-sale returns with cumulative limits, conditions and genuine refund events.
+- [x] Phase 6 implementation staged (hosted acceptance pending): stage configured-price/tax validation and exact split/credit/partial collections.
+- [ ] Phase 7: preserve all issue references and reconcile Pharmacy/IPD/Accounts without a second ledger.
+- [x] Phase 8 implementation staged (hosted acceptance pending): stage supplier identity, batch-safe transactional import, payments/returns and retry protections.
+- [x] Phases 9–10 implementation subset (full role/grant coverage pending): stage operation permissions, direct-write protections and append-only actor-attributed audits.
+- [x] Phase 11 implementation (runtime verification pending): repair confirmed-send behavior, queue errors/pagination/convergence, saved receipts and remove mock prescriptions; keep Workspace unmounted.
+- [x] Phase 13 subset: 15 isolated Pharmacy tests and 40 related tests passed; live records unchanged.
+- [ ] Phases 12–13 remaining: hosted independent concurrency/full RLS/cross-module 32-scenario acceptance needs an isolated backend; responsive browser verification blocked by signed-in page remaining in loading state.
+- [x] Phase 14: delivered partial finding-by-finding assessment, staged migration list and unchanged 4 expired rows/3 mismatches; status NOT READY — REMEDIATION OR VERIFICATION PENDING.
+- [ ] Release prerequisites: user-confirmed newest UTC backup timestamp, tested isolated recovery, pharmacist/accountant policy approval, all P1 remediation and hospital acceptance.
+- [ ] Remaining implementation: close legacy IPD/Day Care RPC bypasses, complete all-issue IPD/Accounts reconciliation, supplier/return validation coverage and latent Workspace payment protections (do not mount).
+
 - [x] Read-only inspection of Doctor Slots and database controls.
 - [x] Fix confirmed slot-save, overlap, date/filter and refresh race issues without redesign.
 - [x] Run regression tests and authenticated browser retests.
