@@ -120,6 +120,13 @@
       "when": 1794808702447,
       "tag": "0016_pharmacy_atomic_sale_return_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794808778115,
+      "tag": "0017_pharmacy_procurement_security_audit",
+      "breakpoints": true
     }
   ]
 }
