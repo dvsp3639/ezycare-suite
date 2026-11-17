@@ -254,7 +254,7 @@ const StaffPayroll = () => {
 
       // Persisted employee survives login failure; retry edits this row instead of inserting another.
       setEditingStaffId(created.id);
-      if (createLogin) {
+      if (createLogin && isHospitalAdmin) {
         const authRole = STAFF_ROLE_TO_AUTH_ROLE[staffForm.role || "Admin"] || "staff";
         const { data, error } = await supabase.functions.invoke("admin-api/hospital-users", {
           headers: { Authorization: `Bearer ${session?.access_token}` },
@@ -817,6 +817,7 @@ const StaffPayroll = () => {
                 <Checkbox
                   id="createLogin"
                   checked={createLogin}
+                  disabled={!isHospitalAdmin}
                   onCheckedChange={(checked) => {
                     setCreateLogin(!!checked);
                     if (!checked) { setLoginEmail(""); setLoginPassword(""); setSelectedModules([]); }
@@ -824,6 +825,7 @@ const StaffPayroll = () => {
                 />
                 <Label htmlFor="createLogin" className="text-sm font-semibold cursor-pointer">Create Login Access</Label>
               </div>
+              {!isHospitalAdmin && <p className="text-xs text-muted-foreground mb-3">Only a hospital administrator can create login access for staff.</p>}
 
               {createLogin && (
                 <div className="space-y-3 pl-6 border-l-2 border-primary/20">
