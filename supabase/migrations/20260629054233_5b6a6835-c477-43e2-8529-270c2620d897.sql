@@ -1,1 +1,1 @@
-UPDATE auth.users SET encrypted_password = crypt('Admin@12345', gen_salt('bf')), updated_at = now() WHERE email = 'admin@gmail.com';
+UPDATE auth.users SET encrypted_password = crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')) /* literal password removed */, updated_at = now() WHERE email = 'admin@gmail.com';
