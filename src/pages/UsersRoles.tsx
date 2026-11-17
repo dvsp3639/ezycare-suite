@@ -49,7 +49,8 @@ interface FormData {
 const emptyForm: FormData = { email: "", password: "", full_name: "", phone: "", role: "" };
 
 export default function UsersRoles() {
-  const { session } = useAuth();
+  const { session, roles } = useAuth();
+  const canManageHospitalUsers = (roles || []).some((r) => r.role === "hospital_admin");
   const { toast } = useToast();
   const [users, setUsers] = useState<StaffUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,8 +97,9 @@ export default function UsersRoles() {
   }, [apiCall, filterRole, toast]);
 
   useEffect(() => {
-    if (session) fetchUsers();
-  }, [session, fetchUsers]);
+    if (session && canManageHospitalUsers) fetchUsers();
+    else setLoading(false);
+  }, [session, canManageHospitalUsers, fetchUsers]);
 
   const openCreate = () => {
     setEditingUser(null);
@@ -192,6 +194,18 @@ export default function UsersRoles() {
   });
 
   const getRoleLabel = (role: string) => ROLES.find((r) => r.value === role)?.label || role;
+
+  if (!canManageHospitalUsers) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-foreground">Users & Roles</h1>
+        <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
+          This account isn't a hospital administrator, so it can't manage hospital users here.
+          Super Admins manage hospital administrators from the <a href="/super-admin" className="text-primary underline">Master Console</a>.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
