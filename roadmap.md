@@ -104,3 +104,4 @@
 - [ ] Implement effective-dated salary policies, authoritative calculation/lifecycle, idempotent payment and recovery events, audit and action permissions after approved staging prerequisites.
 - [ ] Integrate verified payroll events with Accounts and generate persisted-version payslips; blocked by new event sources and accountant-approved policies.
 - [ ] Execute 25 isolated acceptance scenarios, direct authorization/concurrency, recovery and release review; deliver honest findings-to-fix report.
+- [ ] Users & Roles remediation (UR-01..UR-18) — running in draft "Users & Roles remediation"; blocked on backup confirmation for live apply
