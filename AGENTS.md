@@ -30,3 +30,5 @@
 - Staff query caches include user and hospital memberships, and auth identity changes clear and cancel query caches to prevent cross-account disclosure.
 - Routine Staff deletion deactivates the existing employee; payroll, advance and leave status-only financial approvals remain disabled until audited backend event workflows are verified.
 - Staff input validation and advance installment previews are non-authoritative; payroll posting and recoveries require server-side policy validation before activation.
+- Support ticket writes go only through SECURITY DEFINER support_* functions (explicit hospital_admin role row or super_admin, compare-and-set status/priority, request keys, append-only support_ticket_events); direct table writes are revoked and a guard trigger blocks system fields so hospitals cannot falsify SLA or workflow history.
+- Support refresh uses visible-tab polling plus focus refresh, not realtime; attachments use registered ticket-scoped private paths with short signed URLs and in-app notices never include message bodies.

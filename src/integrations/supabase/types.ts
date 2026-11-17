@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.4"
-  }
   public: {
     Tables: {
       ai_usage_events: {
@@ -6110,6 +6105,109 @@ export type Database = {
           },
         ]
       }
+      support_ticket_attachments: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          file_name: string
+          hospital_id: string
+          id: string
+          mime_type: string
+          request_key: string
+          size_bytes: number
+          status: string
+          storage_path: string
+          ticket_id: string
+          uploaded_by: string
+        }
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          file_name: string
+          hospital_id: string
+          id?: string
+          mime_type: string
+          request_key: string
+          size_bytes: number
+          status?: string
+          storage_path: string
+          ticket_id: string
+          uploaded_by: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          file_name?: string
+          hospital_id?: string
+          id?: string
+          mime_type?: string
+          request_key?: string
+          size_bytes?: number
+          status?: string
+          storage_path?: string
+          ticket_id?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_attachments_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_ticket_events: {
+        Row: {
+          actor_role: string
+          actor_user_id: string
+          created_at: string
+          event_type: string
+          hospital_id: string
+          id: string
+          new_value: string | null
+          previous_value: string | null
+          request_id: string | null
+          ticket_id: string
+          visible_to_hospital: boolean
+        }
+        Insert: {
+          actor_role: string
+          actor_user_id: string
+          created_at?: string
+          event_type: string
+          hospital_id: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+          request_id?: string | null
+          ticket_id: string
+          visible_to_hospital?: boolean
+        }
+        Update: {
+          actor_role?: string
+          actor_user_id?: string
+          created_at?: string
+          event_type?: string
+          hospital_id?: string
+          id?: string
+          new_value?: string | null
+          previous_value?: string | null
+          request_id?: string | null
+          ticket_id?: string
+          visible_to_hospital?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_events_ticket_id_fkey"
+            columns: ["ticket_id"]
+            isOneToOne: false
+            referencedRelation: "support_tickets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_ticket_messages: {
         Row: {
           attachments: Json
@@ -6117,6 +6215,7 @@ export type Database = {
           created_at: string
           id: string
           internal_note: boolean
+          request_key: string | null
           sender_id: string
           sender_role: string
           ticket_id: string
@@ -6127,6 +6226,7 @@ export type Database = {
           created_at?: string
           id?: string
           internal_note?: boolean
+          request_key?: string | null
           sender_id: string
           sender_role: string
           ticket_id: string
@@ -6137,6 +6237,7 @@ export type Database = {
           created_at?: string
           id?: string
           internal_note?: boolean
+          request_key?: string | null
           sender_id?: string
           sender_role?: string
           ticket_id?: string
@@ -6154,6 +6255,8 @@ export type Database = {
       support_tickets: {
         Row: {
           admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
           assigned_to: string | null
           category: Database["public"]["Enums"]["ticket_category"]
           closed_at: string | null
@@ -6167,15 +6270,23 @@ export type Database = {
           id: string
           last_message_at: string
           priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
           resolved_at: string | null
           sla_due_at: string | null
           status: Database["public"]["Enums"]["ticket_status"]
           subject: string
           ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
           updated_at: string
         }
         Insert: {
           admin_unread_count?: number
+          archived_at?: string | null
+          archived_by?: string | null
           assigned_to?: string | null
           category?: Database["public"]["Enums"]["ticket_category"]
           closed_at?: string | null
@@ -6189,15 +6300,23 @@ export type Database = {
           id?: string
           last_message_at?: string
           priority?: Database["public"]["Enums"]["ticket_priority"]
+          request_key?: string | null
+          requested_priority?:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
           resolved_at?: string | null
           sla_due_at?: string | null
           status?: Database["public"]["Enums"]["ticket_status"]
           subject: string
           ticket_no: string
+          triaged_at?: string | null
+          triaged_by?: string | null
           updated_at?: string
         }
         Update: {
           admin_unread_count?: number
+          archived_at?: string | null
+          archived_by?: string | null
           assigned_to?: string | null
           category?: Database["public"]["Enums"]["ticket_category"]
           closed_at?: string | null
@@ -6211,11 +6330,17 @@ export type Database = {
           id?: string
           last_message_at?: string
           priority?: Database["public"]["Enums"]["ticket_priority"]
+          request_key?: string | null
+          requested_priority?:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
           resolved_at?: string | null
           sla_due_at?: string | null
           status?: Database["public"]["Enums"]["ticket_status"]
           subject?: string
           ticket_no?: string
+          triaged_at?: string | null
+          triaged_by?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -7467,6 +7592,386 @@ export type Database = {
         Args: { _action: string; _hospital: string; _source: string }
         Returns: boolean
       }
+      support_archive: {
+        Args: { _ticket_id: string }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_assign: {
+        Args: { _assignee: string; _ticket_id: string }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_can_read_object: { Args: { _name: string }; Returns: boolean }
+      support_can_upload_object: { Args: { _name: string }; Returns: boolean }
+      support_change_status: {
+        Args: {
+          _expected: Database["public"]["Enums"]["ticket_status"]
+          _new: Database["public"]["Enums"]["ticket_status"]
+          _request_key?: string
+          _ticket_id: string
+        }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_confirm_attachment: {
+        Args: { _attachment_id: string }
+        Returns: {
+          confirmed_at: string | null
+          created_at: string
+          file_name: string
+          hospital_id: string
+          id: string
+          mime_type: string
+          request_key: string
+          size_bytes: number
+          status: string
+          storage_path: string
+          ticket_id: string
+          uploaded_by: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_ticket_attachments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_create_ticket: {
+        Args: {
+          _category: Database["public"]["Enums"]["ticket_category"]
+          _contact_number: string
+          _description: string
+          _hospital_id: string
+          _request_key: string
+          _requested_priority: Database["public"]["Enums"]["ticket_priority"]
+          _subject: string
+        }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_hospital_reopen: {
+        Args: {
+          _expected: Database["public"]["Enums"]["ticket_status"]
+          _ticket_id: string
+        }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_is_hospital_admin: {
+        Args: { _hospital: string; _uid: string }
+        Returns: boolean
+      }
+      support_is_platform: { Args: { _uid: string }; Returns: boolean }
+      support_log: {
+        Args: {
+          _actor: string
+          _hospital_id: string
+          _new: string
+          _prev: string
+          _req: string
+          _role: string
+          _ticket_id: string
+          _type: string
+          _visible: boolean
+        }
+        Returns: undefined
+      }
+      support_log_attachment_access: {
+        Args: { _attachment_id: string }
+        Returns: string
+      }
+      support_mark_read: { Args: { _ticket_id: string }; Returns: undefined }
+      support_notify_hospital: {
+        Args: {
+          _event: string
+          _hospital_id: string
+          _key: string
+          _ticket_id: string
+          _ticket_no: string
+          _title: string
+        }
+        Returns: undefined
+      }
+      support_post_message: {
+        Args: {
+          _body: string
+          _internal: boolean
+          _request_key: string
+          _ticket_id: string
+        }
+        Returns: {
+          attachments: Json
+          body: string
+          created_at: string
+          id: string
+          internal_note: boolean
+          request_key: string | null
+          sender_id: string
+          sender_role: string
+          ticket_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_ticket_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_register_attachment: {
+        Args: {
+          _file_name: string
+          _mime: string
+          _request_key: string
+          _size: number
+          _ticket_id: string
+        }
+        Returns: {
+          confirmed_at: string | null
+          created_at: string
+          file_name: string
+          hospital_id: string
+          id: string
+          mime_type: string
+          request_key: string
+          size_bytes: number
+          status: string
+          storage_path: string
+          ticket_id: string
+          uploaded_by: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_ticket_attachments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      support_sla_interval: {
+        Args: { _p: Database["public"]["Enums"]["ticket_priority"] }
+        Returns: string
+      }
+      support_status_allowed: {
+        Args: {
+          _from: Database["public"]["Enums"]["ticket_status"]
+          _to: Database["public"]["Enums"]["ticket_status"]
+        }
+        Returns: boolean
+      }
+      support_triage: {
+        Args: {
+          _expected_priority: Database["public"]["Enums"]["ticket_priority"]
+          _priority: Database["public"]["Enums"]["ticket_priority"]
+          _reset_sla?: boolean
+          _ticket_id: string
+        }
+        Returns: {
+          admin_unread_count: number
+          archived_at: string | null
+          archived_by: string | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["ticket_category"]
+          closed_at: string | null
+          contact_number: string | null
+          created_at: string
+          created_by: string
+          description: string | null
+          first_response_at: string | null
+          hospital_id: string
+          hospital_unread_count: number
+          id: string
+          last_message_at: string
+          priority: Database["public"]["Enums"]["ticket_priority"]
+          request_key: string | null
+          requested_priority:
+            | Database["public"]["Enums"]["ticket_priority"]
+            | null
+          resolved_at: string | null
+          sla_due_at: string | null
+          status: Database["public"]["Enums"]["ticket_status"]
+          subject: string
+          ticket_no: string
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "support_tickets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       transfer_ipd_bed: {
         Args: {
           _admission_id: string
@@ -7692,3 +8197,4 @@ export const Constants = {
     },
   },
 } as const
+

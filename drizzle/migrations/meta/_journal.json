@@ -141,6 +141,34 @@
       "when": 1794939182830,
       "tag": "0019_security_charges_appointments",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794942167177,
+      "tag": "0020_support_core_security_history_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794942294917,
+      "tag": "0021_support_workflow_rpcs",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794942326587,
+      "tag": "0022_support_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794942460927,
+      "tag": "0023_support_attachment_storage_helpers",
+      "breakpoints": true
     }
   ]
 }
