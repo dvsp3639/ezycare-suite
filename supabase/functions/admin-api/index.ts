@@ -100,7 +100,7 @@ serve(async (req) => {
     const adminHospitalId = hospitalAdminRole?.hospital_id;
 
     // ========== HOSPITAL ADMIN: Users CRUD for their hospital ==========
-    if (isHospitalAdmin && !isSuperAdmin) {
+    if (isHospitalAdmin && (!isSuperAdmin || path.startsWith("hospital-users"))) {
       // Hospital admin can only manage users in their hospital
       if (path === "hospital-users" && method === "GET") {
         if (!adminHospitalId) throw new Error("No hospital assigned");
@@ -278,6 +278,13 @@ serve(async (req) => {
       // Hospital admin cannot access other endpoints
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (isSuperAdmin && path.startsWith("hospital-users")) {
+      return new Response(JSON.stringify({ error: "This account isn't a hospital administrator. Manage hospital users from the Master Console." }), {
+        status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
