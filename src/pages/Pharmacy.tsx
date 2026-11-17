@@ -39,7 +39,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Medicine as DbMedicine, PharmacyOrder as SavedSale } from "@/modules/pharmacy/types";
 import { eligibleBatch, fefoBatches, requestIdentity, clearRequestIdentity } from '@/modules/pharmacy/safety';
 import { savedReceiptBody } from '@/modules/pharmacy/receipt';
-type CartLine = PharmacyOrderItem & { prescriptionItemId?: string; originalSaleItemId?: string; returnCondition?: string };
+type CartLine = PharmacyOrderItem & { prescriptionItemId?: string; originalSaleItemId?: string; returnCondition?: string; origNet?: number; origTax?: number; origQty?: number; priorReturned?: number };
 
 type IssueType = "Direct Sale" | "IP Sale" | "IP Return" | "OP Sale" | "OP Return";
 type OrderSource = "doctor" | "manual" | null;
@@ -135,17 +135,26 @@ const Pharmacy = () => {
   const activeRegistration = isDirectSale ? "Direct Sale" : selectedPatient?.registrationNumber || "";
 
   // Mirror server posting math (per line, paise-rounded): discount first, GST on the discounted amount.
-  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100);
+  const r2 = (n: number) => Math.round((n + Math.sign(n) * Number.EPSILON) * 100);
   const totalsPaise = orderItems.reduce((t, i) => {
     const sub = r2(i.amount);
     const disc = Math.round((sub * globalDiscount) / 100);
     const tax = Math.round(((sub - disc) * (Number(i.gstPercent) || 0)) / 100);
     return { sub: t.sub + sub, disc: t.disc + disc, tax: t.tax + tax };
   }, { sub: 0, disc: 0, tax: 0 });
-  const subtotal = totalsPaise.sub / 100;
-  const gstAmount = totalsPaise.tax / 100;
-  const discountAmount = totalsPaise.disc / 100;
-  const netAmount = (totalsPaise.sub - totalsPaise.disc + totalsPaise.tax) / 100;
+  // Returns mirror the server's cumulative proration of the original line's net and tax.
+  const returnPaise = orderItems.reduce((t, i) => {
+    if (!i.originalSaleItemId || i.origNet == null || !i.origQty) return t;
+    const before = i.priorReturned || 0, after = before + (i.quantity || 0);
+    const net = r2((i.origNet * after) / i.origQty) - r2((i.origNet * before) / i.origQty);
+    const tax = r2(((i.origTax || 0) * after) / i.origQty) - r2(((i.origTax || 0) * before) / i.origQty);
+    return { net: t.net + net, tax: t.tax + tax, used: true };
+  }, { net: 0, tax: 0, used: false });
+  const useReturnMath = returnPaise.used;
+  const subtotal = (useReturnMath ? returnPaise.net - returnPaise.tax : totalsPaise.sub) / 100;
+  const gstAmount = (useReturnMath ? returnPaise.tax : totalsPaise.tax) / 100;
+  const discountAmount = useReturnMath ? 0 : totalsPaise.disc / 100;
+  const netAmount = useReturnMath ? returnPaise.net / 100 : (totalsPaise.sub - totalsPaise.disc + totalsPaise.tax) / 100;
 
   const PAYMENT_MODES = ["Cash", "UPI", "Card", "Credit"] as const;
   const paidTotal = Math.round(splitLines.reduce((s, l) => s + Math.round((Number(l.amount) || 0) * 100), 0)) / 100;
@@ -179,9 +188,16 @@ const Pharmacy = () => {
     return () => { cancelled = true; };
   }, [isReturnFlow, selectedPatient?.registrationNumber]);
 
-  const handleLoadReturnBill = (billId: string) => {
+  const handleLoadReturnBill = async (billId: string) => {
     const bill = returnBills.find((b) => b.id === billId);
     if (!bill) return;
+    const lineIds = (bill.pharmacy_order_items || []).map((it: any) => it.id);
+    const prior: Record<string, number> = {};
+    if (lineIds.length) {
+      const { data: retRows, error: retErr } = await supabase.from("pharmacy_order_items").select("original_sale_item_id, quantity").in("original_sale_item_id", lineIds);
+      if (retErr) { toast.error("Could not load earlier returns for this bill"); return; }
+      for (const r of retRows || []) prior[(r as any).original_sale_item_id] = (prior[(r as any).original_sale_item_id] || 0) + Number((r as any).quantity || 0);
+    }
     const items: CartLine[] = (bill.pharmacy_order_items || []).map((it: any) => ({
       originalSaleItemId:it.id,
       medicineId: it.medicine_id || "",
@@ -192,6 +208,10 @@ const Pharmacy = () => {
       discount: Number(it.discount) || 0,
       gstPercent: Number(it.gst_percent) || 0,
       amount: (Number(it.mrp) || 0) * (it.quantity || 0),
+      origNet: it.net_amount == null ? undefined : Number(it.net_amount),
+      origTax: it.tax_amount == null ? undefined : Number(it.tax_amount),
+      origQty: Number(it.quantity) || 0,
+      priorReturned: prior[it.id] || 0,
     }));
     setSelectedReturnBill(billId);
     setOrderItems(items);
@@ -402,7 +422,7 @@ const Pharmacy = () => {
     if (isReturn && (!selectedReturnBill || !returnReason.trim())) { toast.error('Original sale and return reason are required'); return; }
     postingRef.current=true;setPosting(true);
     try {
-      const payments = isReturn ? (refundNow ? [{mode:'Cash',amount:netAmount}] : []) : splitEnabled ? splitLines.map(l => ({ ...l, amount: Math.round((Number(l.amount) || 0) * 100) / 100 })) : (paymentMode==='Credit' || collectedAmount===0 ? [] : [{mode:paymentMode,amount:Math.round((collectedAmount ?? netAmount) * 100) / 100}]);
+      const payments = isReturn ? (refundNow && netAmount > 0 ? [{mode:'Cash',amount:netAmount}] : []) : splitEnabled ? splitLines.map(l => ({ ...l, amount: Math.round((Number(l.amount) || 0) * 100) / 100 })) : (paymentMode==='Credit' || collectedAmount===0 ? [] : [{mode:paymentMode,amount:Math.round((collectedAmount ?? netAmount) * 100) / 100}]);
       const customerName=isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || '';
       const created=await pharmacyService.completeSale({
         hospital_id:hospitalId,patient_id:selectedPatient?.id || null,customer_name:customerName,patient_name:customerName,
