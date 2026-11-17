@@ -134,6 +134,13 @@
       "when": 1794808878120,
       "tag": "0018_pharmacy_supplier_retry_adjustment_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794939182830,
+      "tag": "0019_security_charges_appointments",
+      "breakpoints": true
     }
   ]
 }

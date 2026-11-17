@@ -1,5 +1,3 @@
-
--- 2. Diagnostic entry charges come from the hospital lab catalog unless set by a hospital admin / super admin.
 CREATE OR REPLACE FUNCTION public.diagnostic_entries_enforce_cost()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE _price numeric;
@@ -27,7 +25,6 @@ DROP TRIGGER IF EXISTS diagnostic_entries_enforce_cost ON public.diagnostic_entr
 CREATE TRIGGER diagnostic_entries_enforce_cost BEFORE INSERT OR UPDATE ON public.diagnostic_entries
 FOR EACH ROW EXECUTE FUNCTION public.diagnostic_entries_enforce_cost();
 
--- 3. Appointments may only reference patients from the same hospital (covers all booking functions).
 CREATE OR REPLACE FUNCTION public.appointments_validate_patient_hospital()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
