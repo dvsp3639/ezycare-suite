@@ -134,16 +134,21 @@ const Pharmacy = () => {
   const activeCustomerMobile = isDirectSale ? directCustomer.mobile.trim() : selectedPatient?.mobile || "";
   const activeRegistration = isDirectSale ? "Direct Sale" : selectedPatient?.registrationNumber || "";
 
-  const subtotal = orderItems.reduce((s, i) => s + i.amount, 0);
-  const gstAmount = orderItems.reduce(
-    (s, i) => s + (i.amount * i.gstPercent) / 100,
-    0
-  );
-  const discountAmount = (subtotal * globalDiscount) / 100;
-  const netAmount = subtotal + gstAmount - discountAmount;
+  // Mirror server posting math (per line, paise-rounded): discount first, GST on the discounted amount.
+  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100);
+  const totalsPaise = orderItems.reduce((t, i) => {
+    const sub = r2(i.amount);
+    const disc = Math.round((sub * globalDiscount) / 100);
+    const tax = Math.round(((sub - disc) * (Number(i.gstPercent) || 0)) / 100);
+    return { sub: t.sub + sub, disc: t.disc + disc, tax: t.tax + tax };
+  }, { sub: 0, disc: 0, tax: 0 });
+  const subtotal = totalsPaise.sub / 100;
+  const gstAmount = totalsPaise.tax / 100;
+  const discountAmount = totalsPaise.disc / 100;
+  const netAmount = (totalsPaise.sub - totalsPaise.disc + totalsPaise.tax) / 100;
 
   const PAYMENT_MODES = ["Cash", "UPI", "Card", "Credit"] as const;
-  const paidTotal = splitLines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const paidTotal = Math.round(splitLines.reduce((s, l) => s + Math.round((Number(l.amount) || 0) * 100), 0)) / 100;
   const splitBalance = Math.round((netAmount - paidTotal) * 100) / 100;
   const paymentComplete = splitEnabled ? splitLines.length > 0 && splitLines.every(l => Number.isFinite(l.amount) && l.amount > 0) && paidTotal <= netAmount : !!paymentMode && (collectedAmount === null || (Number.isFinite(collectedAmount) && collectedAmount >= 0 && collectedAmount <= netAmount));
 
@@ -397,7 +402,7 @@ const Pharmacy = () => {
     if (isReturn && (!selectedReturnBill || !returnReason.trim())) { toast.error('Original sale and return reason are required'); return; }
     postingRef.current=true;setPosting(true);
     try {
-      const payments = isReturn ? (refundNow ? [{mode:'Cash',amount:netAmount}] : []) : splitEnabled ? splitLines : (paymentMode==='Credit' || collectedAmount===0 ? [] : [{mode:paymentMode,amount:collectedAmount ?? netAmount}]);
+      const payments = isReturn ? (refundNow ? [{mode:'Cash',amount:netAmount}] : []) : splitEnabled ? splitLines.map(l => ({ ...l, amount: Math.round((Number(l.amount) || 0) * 100) / 100 })) : (paymentMode==='Credit' || collectedAmount===0 ? [] : [{mode:paymentMode,amount:Math.round((collectedAmount ?? netAmount) * 100) / 100}]);
       const customerName=isDirectSale ? directCustomer.name.trim() : selectedPatient?.name || '';
       const created=await pharmacyService.completeSale({
         hospital_id:hospitalId,patient_id:selectedPatient?.id || null,customer_name:customerName,patient_name:customerName,

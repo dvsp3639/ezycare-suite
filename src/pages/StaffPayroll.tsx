@@ -513,7 +513,7 @@ const StaffPayroll = () => {
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
-              <DateInput value={isoToDisplay(attendanceDate)} onChange={(v) => setAttendanceDate(v)} className="w-[170px] h-9" />
+              <DateInput value={attendanceDate} onChange={(v) => setAttendanceDate(v || istDateStr())} className="w-[170px] h-9" />
             </div>
             <div className="flex items-center gap-3 text-xs text-muted-foreground ml-2">
               <span className="text-success font-semibold">{attendance.filter((a) => a.status === "Present").length} Present</span>
