@@ -176,6 +176,13 @@
       "when": 1794969397242,
       "tag": "0024_users_roles_remediation",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795026104361,
+      "tag": "0025_daycare_billing_price_authority",
+      "breakpoints": true
     }
   ]
 }

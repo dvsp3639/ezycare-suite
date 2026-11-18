@@ -7284,6 +7284,10 @@ export type Database = {
         }
         Returns: Json
       }
+      daycare_is_billing_admin: {
+        Args: { _hospital_id: string }
+        Returns: boolean
+      }
       daycare_issue_consumable: {
         Args: {
           _inventory_item_id: string

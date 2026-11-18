@@ -109,6 +109,14 @@ export const daycareService = {
       if (error) throw error;
     }
 
+    // Discounts are applied separately; the server allows them only for hospital administrators
+    // and never above the subtotal, so a rejected discount surfaces as an error.
+    const discount = Number((bill as any).discount || 0);
+    if (discount > 0) {
+      const { error } = await supabase.from("daycare_bills").update({ discount } as any).eq("id", billData.id);
+      if (error) throw error;
+    }
+
     return snakeToCamel(billData) as DayCareBill;
   },
 

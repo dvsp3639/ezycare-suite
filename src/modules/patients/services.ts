@@ -69,10 +69,13 @@ export const patientService = {
   },
 
   async search(query: string): Promise<Patient[]> {
+    // Strip PostgREST filter syntax and LIKE wildcards so input cannot alter the OR filter.
+    const safe = query.replace(/[,()*%_\\:."']/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!safe) return [];
     const { data, error } = await supabase
       .from("patients")
       .select("*")
-      .or(`name.ilike.%${query}%,mobile.ilike.%${query}%,registration_number.ilike.%${query}%`)
+      .or(`name.ilike.%${safe}%,mobile.ilike.%${safe}%,registration_number.ilike.%${safe}%`)
       .order("name");
     if (error) throw error;
     return snakeToCamel(data || []) as Patient[];
