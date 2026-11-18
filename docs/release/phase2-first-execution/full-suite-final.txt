@@ -1,0 +1,33 @@
+
+ RUN  v3.2.4 /dev-server
+
+ ✓ src/modules/ipd/__tests__/billFinancials.test.ts (11 tests) 11ms
+ ✓ src/modules/clinic/__tests__/queueStatus.test.tsx (8 tests) 471ms
+ ✓ src/modules/hospital/__tests__/validation.test.ts (13 tests) 29ms
+ ✓ src/modules/clinic/__tests__/queueService.test.ts (3 tests) 11ms
+ ✓ src/modules/staff/__tests__/services.test.ts (6 tests) 70ms
+ ✓ src/modules/inventory/__tests__/stockAdjustments.test.ts (4 tests) 25ms
+ ✓ src/modules/staff/__tests__/validation.test.ts (9 tests) 16ms
+ ✓ src/modules/hospital/__tests__/databaseSafety.test.ts (11 tests) 6396ms
+ ✓ src/modules/pharmacy/__tests__/posting.test.ts (15 tests) 6426ms
+ ✓ src/modules/users/__tests__/accessSafety.test.ts (18 tests) 6483ms
+ ✓ src/modules/ipd/__tests__/admissionService.test.ts (3 tests) 6ms
+ ✓ src/modules/ipd/__tests__/databaseSafety.test.ts (1 test) 6696ms
+   ✓ isolated actual IPD functions protect admission, ledger and nursing rules  6695ms
+ ✓ src/modules/billing/__tests__/master.test.ts (11 tests) 6ms
+ ✓ src/modules/hospital/__tests__/services.test.ts (4 tests) 6ms
+ ✓ src/modules/accounts/__tests__/reporting.test.ts (17 tests) 6ms
+ ✓ src/modules/users/__tests__/access.test.ts (9 tests) 7ms
+ ✓ src/modules/diagnostics/__tests__/clinicalSafety.test.ts (10 tests) 6ms
+ ✓ src/modules/support/__tests__/rules.test.ts (7 tests) 4ms
+ ✓ src/modules/clinic/__tests__/slotConfig.test.ts (6 tests) 4ms
+ ✓ src/modules/ipd/__tests__/chargeIdentity.test.ts (4 tests) 3ms
+ ✓ src/test/example.test.ts (1 test) 2ms
+ ✓ src/modules/pharmacy/__tests__/harnessSafety.test.ts (3 tests) 7833ms
+   ✓ synthetic memory-only recovery retains fixture rows and function definitions  1133ms
+
+ Test Files  22 passed (22)
+      Tests  174 passed (174)
+   Start at  04:10:54
+   Duration  8.51s (transform 577ms, setup 1.94s, collect 1.92s, tests 34.52s, environment 9.64s, prepare 2.63s)
+

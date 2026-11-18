@@ -1,4 +1,5 @@
 # Architecture rules
+- Pharmacy PostgreSQL regression fixtures use explicit memory-only PGlite and a reviewed checked-in migration manifest, never inherited connection settings or directory-wide replay, so tests cannot target hospital data.
 - Pharmacy posting uses one request-safe sale transaction for stock, exact prescription quantities and collection/refund evidence; separate clinical completion must never repeat stock posting.
 - Pharmacy batch identities are immutable; new receipts preserve separate batches and all historical reconciliation exceptions remain review-only.
 - Pharmacy queues paginate and sequence confirmed reads, retain stale data on failure and poll without mutating clinical orders.

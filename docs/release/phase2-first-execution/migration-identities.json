@@ -1,0 +1,127 @@
+[
+  {
+    "file": "drizzle/migrations/0000_clinic_atomic_slot_configuration.sql",
+    "journal_utc": "2026-11-12T05:31:42.304000+00:00",
+    "sha256": "603bbc629beb526cd13fe72df95e34a1e7d8713d1ad4a26be0148be1340c6cb1"
+  },
+  {
+    "file": "drizzle/migrations/0001_guard_op_queue_start_cancel.sql",
+    "journal_utc": "2026-11-12T06:11:26.653000+00:00",
+    "sha256": "3a09e981bec75e175c9206e64fdfce60d819696a15ffa5505478a0441c482b0a"
+  },
+  {
+    "file": "drizzle/migrations/0002_ipd_atomic_admission_integrity.sql",
+    "journal_utc": "2026-11-12T06:51:42.430000+00:00",
+    "sha256": "5c32a4518da935a6ea7ee83d7c1740e3002947f09fe1c54aca8695af28821440"
+  },
+  {
+    "file": "drizzle/migrations/0003_ipd_payment_retry_and_permission_guards.sql",
+    "journal_utc": "2026-11-12T06:52:50.806000+00:00",
+    "sha256": "7664211a6f538a1631b306857ebbad8d380825947527028785d6cc079c11c7af"
+  },
+  {
+    "file": "drizzle/migrations/0004_ipd_discharge_approval_and_history_protection.sql",
+    "journal_utc": "2026-11-12T06:54:30.263000+00:00",
+    "sha256": "f81be0d101100f5ddf9309bac36f317bac1b93a0c536e5823096a18b36ec5f9e"
+  },
+  {
+    "file": "drizzle/migrations/0005_ipd_structured_medication_administration_and_vitals.sql",
+    "journal_utc": "2026-11-12T06:56:25.885000+00:00",
+    "sha256": "09bb8a51d35e1147eaf47dbe8c38b6029e0a345e077ca556723b960a6e84c359"
+  },
+  {
+    "file": "drizzle/migrations/0006_ipd_clinical_corrections_and_reconciliation_review.sql",
+    "journal_utc": "2026-11-12T06:57:57.484000+00:00",
+    "sha256": "d265ef9c2d306f7d71622d77e79c57308610a9b1c1aefb3e2218ed29313015e4"
+  },
+  {
+    "file": "drizzle/migrations/0007_ipd_admission_cancellation_and_clinical_audit.sql",
+    "journal_utc": "2026-11-12T07:02:40.791000+00:00",
+    "sha256": "c64c8962d89045b4b5d608c57cec742b936a9fc920cd71d8e99ccacaa265ffb0"
+  },
+  {
+    "file": "drizzle/migrations/0008_restrict_chronic_conditions_read.sql",
+    "journal_utc": "2026-11-13T06:48:00.484000+00:00",
+    "sha256": "226ede7d0d7cd5266b7a7b8d3afb8767e62e5def415bbdc373818449ce4a5687"
+  },
+  {
+    "file": "drizzle/migrations/0009_tenant_checks_and_billing_guards.sql",
+    "journal_utc": "2026-11-14T07:59:50.929000+00:00",
+    "sha256": "25e6b0d337a9b790002a51056ae595e081c0f83074db8b8d6044622dd8d82c25"
+  },
+  {
+    "file": "drizzle/migrations/0010_hospital_setup_transactional_profiles.sql",
+    "journal_utc": "2026-11-15T10:13:27.519000+00:00",
+    "sha256": "008daf9a56ec4c3f34a522291b8cdbf056875caeccb781579978c01d0228eadf"
+  },
+  {
+    "file": "drizzle/migrations/0011_hospital_setup_link_and_tariff_validation.sql",
+    "journal_utc": "2026-11-15T10:17:34.861000+00:00",
+    "sha256": "ce43680b1165e707e416c0a53d47fb0d52142cd28bff068da760e9e61659c563"
+  },
+  {
+    "file": "drizzle/migrations/0012_p0_stock_adjustment_tenant_authorization.sql",
+    "journal_utc": "2026-11-16T05:24:13.882000+00:00",
+    "sha256": "6faa40df9ce39b997e45988978d4e7c6217cb0ff12c72778e94c232701645c51"
+  },
+  {
+    "file": "drizzle/migrations/0013_p0_stock_audit_explicit_grant_lockdown.sql",
+    "journal_utc": "2026-11-16T05:25:49.721000+00:00",
+    "sha256": "2412be6235194be1e2bdd8cce3c5cb1296a31e4146bda2f5fa7c130d46726f50"
+  },
+  {
+    "file": "drizzle/migrations/0014_pharmacy_prescription_integrity.sql",
+    "journal_utc": "2026-11-16T05:56:08.884000+00:00",
+    "sha256": "684d457e8529f9cb7c963dcc3c104ba06111545361eb4751dd01889e933d16bc"
+  },
+  {
+    "file": "drizzle/migrations/0015_pharmacy_batch_stock_integrity.sql",
+    "journal_utc": "2026-11-16T05:56:42.050000+00:00",
+    "sha256": "b9153f9b86f3582950a0789e3371e30f74658b15a5e3b4d6c1a6db4ab26a0be8"
+  },
+  {
+    "file": "drizzle/migrations/0016_pharmacy_atomic_sale_return_payment.sql",
+    "journal_utc": "2026-11-16T05:58:22.447000+00:00",
+    "sha256": "7357459f9c39be18fb3c00df39c74c0981d30117f4fc51c2a8f389b59c5d240e"
+  },
+  {
+    "file": "drizzle/migrations/0017_pharmacy_procurement_security_audit.sql",
+    "journal_utc": "2026-11-16T05:59:38.115000+00:00",
+    "sha256": "79d7508671499190e5095b1d9c5b1e99387631b585c9b36c44cb6425d4a99199"
+  },
+  {
+    "file": "drizzle/migrations/0018_pharmacy_supplier_retry_adjustment_guards.sql",
+    "journal_utc": "2026-11-16T06:01:18.120000+00:00",
+    "sha256": "369d000386c3fc394ce8b38b63d0bc3b96d9943a7572b5c57c5a963b226a7852"
+  },
+  {
+    "file": "drizzle/migrations/0019_security_charges_appointments.sql",
+    "journal_utc": "2026-11-17T18:13:02.830000+00:00",
+    "sha256": "88aa8e3ac310ff5c6a574114fef6e5746fb42aaf7814717c2c33e36501672313"
+  },
+  {
+    "file": "drizzle/migrations/0020_support_core_security_history_audit.sql",
+    "journal_utc": "2026-11-17T19:02:47.177000+00:00",
+    "sha256": "f37530ab75d16c0d2ea2c97f250c0456bd70b60da8eea6990d459da89a2059df"
+  },
+  {
+    "file": "drizzle/migrations/0021_support_workflow_rpcs.sql",
+    "journal_utc": "2026-11-17T19:04:54.917000+00:00",
+    "sha256": "2958c9c6849403e0f02bb5f885e0202bc754d769e18db7b1d181db8382d4d0b1"
+  },
+  {
+    "file": "drizzle/migrations/0022_support_attachments.sql",
+    "journal_utc": "2026-11-17T19:05:26.587000+00:00",
+    "sha256": "fbe903331be874ddbe6b29b572dbc9aab1c02de95f9d1276010e3e958700d8b1"
+  },
+  {
+    "file": "drizzle/migrations/0023_support_attachment_storage_helpers.sql",
+    "journal_utc": "2026-11-17T19:07:40.927000+00:00",
+    "sha256": "99ba912a4da4a26d0abdd3383153a985df1f3f9ff8e05c3032cbdcc52ecc0829"
+  },
+  {
+    "file": "drizzle/migrations/0024_users_roles_remediation.sql",
+    "journal_utc": "2026-11-18T02:36:37.242000+00:00",
+    "sha256": "068b40cca52d3c4959e92a2c8cfaab01a41706110d8d2eddf91c80d38077c5a1"
+  }
+]

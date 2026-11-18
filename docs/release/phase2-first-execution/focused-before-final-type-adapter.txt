@@ -1,0 +1,12 @@
+
+ RUN  v3.2.4 /dev-server
+
+ ✓ src/modules/pharmacy/__tests__/posting.test.ts (15 tests) 1522ms
+ ✓ src/modules/pharmacy/__tests__/harnessSafety.test.ts (3 tests) 2447ms
+   ✓ synthetic memory-only recovery retains fixture rows and function definitions  1036ms
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  04:08:31
+   Duration  2.98s (transform 55ms, setup 71ms, collect 84ms, tests 3.97s, environment 419ms, prepare 149ms)
+

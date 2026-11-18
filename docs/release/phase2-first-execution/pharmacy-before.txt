@@ -1,0 +1,35 @@
+
+ RUN  v3.2.4 /dev-server
+
+ ❯ src/modules/pharmacy/__tests__/posting.test.ts (15 tests | 15 skipped) 4935ms
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > stock 5 with duplicate lines 3+3 is rejected and remains 5
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > same sale request replays exactly once and changed retry is rejected
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > requires customer name and rejects inconsistent negative payments
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > expired and inactive batches are rejected at posting
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > 1000 billed with 400 collected retains 600 outstanding and only 400 payment events
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > credit creates no fabricated collection
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > original sale returns are cumulative, idempotent and refunds require an event
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > damaged return does not restock and no-refund status is truthful
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > foreign hospital and unlinked caller cannot post
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > accepted prescription cannot be overwritten and partial sales retain exact quantities
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > batch identity cannot be overwritten and negative stock is rejected
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > uses profile.user_id for actual actor attribution
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > future receipts preserve separate batches and reject duplicate supplier invoices
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > audit and recorded payments cannot be updated or deleted
+   ↓ synthetic actual PostgreSQL Pharmacy posting safeguards > unauthorized receptionist cannot sell or modify stock directly
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/pharmacy/__tests__/posting.test.ts [ src/modules/pharmacy/__tests__/posting.test.ts ]
+Error: ENOENT: no such file or directory, scandir '.lovable/drafts/drft_01m7d5862texm90dtsy96rbv7h/migrations'
+ ❯ src/modules/pharmacy/__tests__/posting.test.ts:18:20
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  15 skipped (15)
+   Start at  04:04:07
+   Duration  5.79s (transform 86ms, setup 81ms, collect 93ms, tests 4.94s, environment 397ms, prepare 61ms)
+

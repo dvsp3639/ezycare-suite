@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
-const migrations='.lovable/drafts/drft_01m7d5862texm90dtsy96rbv7h/migrations';
+import { postingFixtureManifest, postingMigrationManifest } from './fixtures/manifest';
 const h='10000000-0000-0000-0000-000000000001', other='10000000-0000-0000-0000-000000000002';
 const u='20000000-0000-0000-0000-000000000001', p='30000000-0000-0000-0000-000000000001';
 const med='40000000-0000-0000-0000-000000000001';
@@ -11,11 +11,9 @@ const order=(payments:unknown[]=[{mode:'Cash',amount:100}])=>({hospital_id:h,iss
 const line=(quantity=1)=>({medicine_id:med,quantity});
 const key=()=>crypto.randomUUID();
 beforeAll(async()=>{
- db=new PGlite();
- await db.exec(readFileSync('src/modules/pharmacy/__tests__/fixtures/schema.sql','utf8'));
- await db.exec(readFileSync('src/modules/pharmacy/__tests__/fixtures/bootstrap.sql','utf8'));
- await db.exec(readFileSync('src/modules/pharmacy/__tests__/fixtures/payable.sql','utf8'));
- for(const file of readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort()) await db.exec(readFileSync(`${migrations}/${file}`,'utf8'));
+ // Explicit in-memory PostgreSQL: no URL, filesystem persistence, credentials or psql.
+ db=new PGlite('memory://');
+ for(const file of [...postingFixtureManifest, ...postingMigrationManifest]) await db.exec(readFileSync(file,'utf8'));
  await db.exec(`INSERT INTO hospitals(id,name) VALUES('${h}','Synthetic A'),('${other}','Synthetic B');INSERT INTO user_roles(user_id,role,hospital_id) VALUES('${u}','hospital_admin','${h}'); SELECT set_config('test.user','${u}',false); INSERT INTO profiles(user_id,full_name) VALUES('${u}','Synthetic Pharmacist'); INSERT INTO patients(id,hospital_id,name,registration_number) VALUES('${p}','${h}','Synthetic Patient','SYN-1');INSERT INTO medicines(id,hospital_id,name,batch_no,expiry_date,selling_price,mrp,gst_percent,stock) VALUES('${med}','${h}','Synthetic Medicine','SYN-A','2099-12-31',100,120,0,100);`);
 },60000);
 afterAll(async()=>{await db?.close()});

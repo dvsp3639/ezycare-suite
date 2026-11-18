@@ -1,3 +1,10 @@
+# Phase 2 — first execution only (18/11/2026)
+- [x] Read full brief/audit; confirm baseline f7d84dce06aa6bc6e061aaa1b3a4e5d05c9bb1f2 and local draft endpoint before mutations.
+- [x] Repair only reviewed Pharmacy fixture manifest; all15 original posting tests execute; full suite174 passed,0 failed,0 skipped with credentials removed.
+- [x] Document backup/recovery gaps, synthetic A/B isolation,25 migration identities,39 authenticated viewport smoke and all42 findings with exact65 PLAN/12 prior EXEC mappings.
+- [ ] Release: BLOCKED on verified backup/private-file recovery, actual restore and full hosted business acceptance; SYS-01 remains BLOCKED.
+- [ ] Next bounded repair (not authorized in this execution): explicit target-hospital stock-adjustment predicate/audit, reviewed callers and isolation/rollback tests; no general membership-helper rewrite.
+
 # P0 stock-adjustment security (isolated draft only)
 - [x] Confirm audited revision and inspect current functions, RLS, grants, callers and history.
 - [x] Apply additive authorization/audit migrations 0012–0013 only to the draft's separate database.

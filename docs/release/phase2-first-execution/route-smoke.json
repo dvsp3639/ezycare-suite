@@ -1,0 +1,392 @@
+[
+  {
+    "viewport": "desktop",
+    "route": "/dashboard",
+    "url": "http://localhost:8080/dashboard",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/patient-registration",
+    "url": "http://localhost:8080/patient-registration",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/clinic-management",
+    "url": "http://localhost:8080/clinic-management",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/day-care",
+    "url": "http://localhost:8080/day-care",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/ipd",
+    "url": "http://localhost:8080/ipd",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/accounts",
+    "url": "http://localhost:8080/accounts",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/diagnostics",
+    "url": "http://localhost:8080/diagnostics",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/inventory",
+    "url": "http://localhost:8080/inventory",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/pharmacy",
+    "url": "http://localhost:8080/pharmacy",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/staff-payroll",
+    "url": "http://localhost:8080/staff-payroll",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/users-roles",
+    "url": "http://localhost:8080/users-roles",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/hospital-setup",
+    "url": "http://localhost:8080/hospital-setup",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "desktop",
+    "route": "/support",
+    "url": "http://localhost:8080/support",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/dashboard",
+    "url": "http://localhost:8080/dashboard",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/patient-registration",
+    "url": "http://localhost:8080/patient-registration",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/clinic-management",
+    "url": "http://localhost:8080/clinic-management",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/day-care",
+    "url": "http://localhost:8080/day-care",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/ipd",
+    "url": "http://localhost:8080/ipd",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/accounts",
+    "url": "http://localhost:8080/accounts",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/diagnostics",
+    "url": "http://localhost:8080/diagnostics",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/inventory",
+    "url": "http://localhost:8080/inventory",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/pharmacy",
+    "url": "http://localhost:8080/pharmacy",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/staff-payroll",
+    "url": "http://localhost:8080/staff-payroll",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/users-roles",
+    "url": "http://localhost:8080/users-roles",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/hospital-setup",
+    "url": "http://localhost:8080/hospital-setup",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "tablet",
+    "route": "/support",
+    "url": "http://localhost:8080/support",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/dashboard",
+    "url": "http://localhost:8080/dashboard",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/patient-registration",
+    "url": "http://localhost:8080/patient-registration",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/clinic-management",
+    "url": "http://localhost:8080/clinic-management",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/day-care",
+    "url": "http://localhost:8080/day-care",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/ipd",
+    "url": "http://localhost:8080/ipd",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/accounts",
+    "url": "http://localhost:8080/accounts",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/diagnostics",
+    "url": "http://localhost:8080/diagnostics",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/inventory",
+    "url": "http://localhost:8080/inventory",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/pharmacy",
+    "url": "http://localhost:8080/pharmacy",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/staff-payroll",
+    "url": "http://localhost:8080/staff-payroll",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/users-roles",
+    "url": "http://localhost:8080/users-roles",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/hospital-setup",
+    "url": "http://localhost:8080/hospital-setup",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  },
+  {
+    "viewport": "phone",
+    "route": "/support",
+    "url": "http://localhost:8080/support",
+    "heading_visible": true,
+    "body_overflow": false,
+    "page_errors": [],
+    "blocked_mutations": [],
+    "http_errors": []
+  }
+]

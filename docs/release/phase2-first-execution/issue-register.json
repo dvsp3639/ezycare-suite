@@ -1,0 +1,758 @@
+[
+  {
+    "id": "FRS-01",
+    "title": "SYS-01 remains BLOCKED: adjustment authorization and audit regression",
+    "severity": "P1",
+    "status": "BLOCKED",
+    "audit_fields": {
+      "Module": "Shared security / Inventory",
+      "Severity": "P1",
+      "Description / root cause": "Posting and read/notification authorization use incompatible predicates; 0018 replaced stronger definitions.",
+      "Evidence": "Live request_stock_adjustment/review_stock_adjustment call pharmacy_require_permission; its user_in_hospital allows global super_admin, followed by an unrestricted super_admin exception. stock_adjustment_allowed instead requires explicit target-hospital rows. drizzle/migrations/0018_pharmacy_supplier_retry_adjustment_guards.sql; live definitions inspected 18/11/2026.",
+      "Business impact": "Global platform exception violates the explicit target-hospital adjustment rule; pharmacist request permissions differ; audit/review expectations are incomplete. This is not proof an ordinary Hospital A admin can post to Hospital B.",
+      "Exact recommended correction": "Restore one explicit target-hospital action predicate across request/review/notification/direct access; transactional actor audit; reject malformed historical rows and null approval. Preserve the valid record.",
+      "Required regression": "A/B mixed roles, unlinked global admin, pharmacist, direct RPC/wrapper, null approval, invalid source/direction/quantity/batch, concurrent review and immutable history.",
+      "Dependencies": "Reviewed 0012/0013 versus 0018; rollback; full hosted isolated attack suite",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "request_stock_adjustment; review_stock_adjustment; pharmacy_require_permission; user_in_hospital; stock_adjustment_allowed; stock_adjustment_audit; stock_adjustment_write_guard; stock_tenant_guard; notification_resolve; notifications; notification_audit; medicines; inventory_items"
+  },
+  {
+    "id": "FRS-02",
+    "title": "Excessive effective TRUNCATE privileges",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Shared database",
+      "Severity": "P1",
+      "Description / root cause": "Inherited/default ACLs were not comprehensively revoked; information_schema visibility is not effective privilege evidence.",
+      "Evidence": "pg_class.relacl and has_table_privilege confirm anon and authenticated TRUNCATE on 105 public tables, including pharmacy/payment/history tables. information_schema.table_privileges returned no visible grants to the restricted inspection role.",
+      "Business impact": "TRUNCATE is outside row-level RLS and row-trigger protections if a SQL-capable exposure exists. REST reachability is NOT demonstrated; no destructive test attempted.",
+      "Exact recommended correction": "Revoke unnecessary table privileges, especially TRUNCATE/REFERENCES/TRIGGER, with reviewed explicit grants and preserve service workflows.",
+      "Required regression": "Catalog privilege assertions plus adversarial RPC/API tests in isolation; verify no callable SQL path can erase tenant history.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "pg_class.relacl; pg_default_acl; effective has_table_privilege for anon/authenticated; all affected public tables. Exact 105-table ACL list must be re-enumerated before repair; excluded tables must not be altered."
+  },
+  {
+    "id": "FRS-03",
+    "title": "Clinical patient state persists across account changes",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Clinic / shared state",
+      "Severity": "P1",
+      "Description / root cause": "Long-lived non-query React state is not keyed/reset by identity or hospital; outstanding reads remain active.",
+      "Evidence": "src/App.tsx:110-124; src/contexts/ClinicDataContext.tsx:102-162,200-217; AuthContext only clears query caches.",
+      "Business impact": "Potential wrong-account patient/queue display after account switch; backend leakage not demonstrated.",
+      "Exact recommended correction": "Reset and scope provider state and pending results by identity/hospital/date; stop unauthenticated reads.",
+      "Required regression": "A logout then B login; delayed A reads; verify no A clinical identities appear.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "appointments; doctor_schedules; vitals; prescriptions (client state issue, no database change proposed)"
+  },
+  {
+    "id": "FRS-04",
+    "title": "Late /me responses can replace current permissions",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Users & Roles / auth",
+      "Severity": "P1",
+      "Description / root cause": "No auth-generation or user-ID check before async response commits.",
+      "Evidence": "src/contexts/AuthContext.tsx:44-68,76-90,100-114; src/modules/users/access.ts:22-25.",
+      "Business impact": "Wrong-account profile and client navigation/permissions; not a proven database authorization bypass.",
+      "Exact recommended correction": "Discard obsolete success/error/finalizer and initial-session responses using identity generation.",
+      "Required regression": "Delay A administrator /me, switch to B staff, release A success and 401; B state unchanged.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "admin-api/me; profiles; user_roles; user_module_permissions (client race)"
+  },
+  {
+    "id": "FRS-05",
+    "title": "Vitals and consultation can display false success",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Clinic Management",
+      "Severity": "P1",
+      "Description / root cause": "Void optimistic setters swallow writes with catch(console.error); page cannot await confirmation.",
+      "Evidence": "src/contexts/ClinicDataContext.tsx:219-242; src/pages/ClinicManagement.tsx:511-512,644-663.",
+      "Business impact": "Staff can believe a visit/vitals were saved when only browser state changed.",
+      "Exact recommended correction": "Await confirmed writes, preserve editor on failure, transactionally complete consultation and prescription.",
+      "Required regression": "Inject each write failure and zero-row transition; no success toast or false Completed state.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "appointments; vitals; prescriptions"
+  },
+  {
+    "id": "FRS-06",
+    "title": "Destructive prescription replacement",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Clinic Management",
+      "Severity": "P1",
+      "Description / root cause": "Delete and insert are separate; delete error ignored; empty replacement skipped.",
+      "Evidence": "src/modules/clinic/services.ts:229-234; ClinicDataContext.tsx:229-231.",
+      "Business impact": "Failed replacement loses old prescriptions; clearing all medicines leaves old data; concurrent edits overwrite.",
+      "Exact recommended correction": "Authorized transactional versioned replacement including empty array, retaining clinical attribution/history.",
+      "Required regression": "Failure after delete rolls back; empty Rx; simultaneous saves; prior history preserved.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "prescriptions; appointments"
+  },
+  {
+    "id": "FRS-07",
+    "title": "Queue polling omits newly booked patients and date reads race",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Clinic Management",
+      "Severity": "P2",
+      "Description / root cause": "Polling patches prev.map only; full loads have no generation check.",
+      "Evidence": "src/contexts/ClinicDataContext.tsx:117-162,205-211.",
+      "Business impact": "New remote bookings can be absent; old-date queue may render under current date.",
+      "Exact recommended correction": "Reconcile confirmed additions/removals while preserving unsaved clinical fields; sequence reads.",
+      "Required regression": "Book in second session; A/B dates resolve backwards; existing Start/Cancel protections remain intact.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "appointments; doctor_schedules; time_slots; save_clinic_slot_config"
+  },
+  {
+    "id": "FRS-08",
+    "title": "Stale search/history results and hidden history errors",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Patient Registration",
+      "Severity": "P2",
+      "Description / root cause": "No selection/request generation; history failure becomes empty array.",
+      "Evidence": "src/pages/PatientRegistration.tsx:170-257.",
+      "Business impact": "Wrong patient context/eligibility or false no-history message.",
+      "Exact recommended correction": "Bind results to patient/query identity and display unavailable versus empty.",
+      "Required regression": "A then B selection, A responds last; offline history remains explicitly unavailable.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "patients; appointments; get_patient_followup_status (excluded dependency, unchanged)"
+  },
+  {
+    "id": "FRS-09",
+    "title": "Unescaped patient search filter syntax",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Patient Registration",
+      "Severity": "P1",
+      "Description / root cause": "Raw input interpolates PostgREST .or filter.",
+      "Evidence": "src/modules/patients/services.ts:71-76; common/PatientSearchSelect.tsx:120; deep scan lov_finding_23374fd3ab6f393e.",
+      "Business impact": "Query meaning can change, broadening lookup within RLS; no demonstrated cross-hospital RLS bypass.",
+      "Exact recommended correction": "Use a validated/escaped search contract or parameterized search function, with hospital authorization.",
+      "Required regression": "Comma, parentheses, wildcard and filter-like input; literal lookup and tenant isolation unchanged.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "patients; patientService.search; PatientSearchSelect query"
+  },
+  {
+    "id": "FRS-10",
+    "title": "Read/display paths contain hidden writes",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Shared lifecycle / Day Care",
+      "Severity": "P2",
+      "Description / root cause": "Reads mix display and persistence.",
+      "Evidence": "ClinicDataContext.tsx:125-145,160-162 creates missing doctor schedules; src/modules/daycare/services.ts:169-185 updates missing demographics in getSession.",
+      "Business impact": "Merely browsing may create/update records and hide failed backfills; dangerous for read-only audits.",
+      "Exact recommended correction": "Move schedule creation and demographic repair to explicit authorized operations.",
+      "Required regression": "Mount login/dashboard/read Day Care; assert no mutation requests. No backfill execution was attempted here.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "doctor_schedules; staff_members; daycare_sessions; patients"
+  },
+  {
+    "id": "FRS-11",
+    "title": "Uncertain payment retry creates a fresh key",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P1",
+      "Description / root cause": "Attempt key is not retained for the same payment submission.",
+      "Evidence": "src/pages/DayCareCase.tsx:585-594 uses bill ID plus Date.now; live daycare_collect_payment deduplicates only equal txn_id.",
+      "Business impact": "Lost response followed by partial-payment retry can collect twice.",
+      "Exact recommended correction": "Persist one submission key until confirmed/reconciled; reject altered replay payload.",
+      "Required regression": "Commit partial payment/drop response/retry; exactly one collection event and balance change.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_collect_payment; daycare_bills; existing Day Care payment evidence object names must be inspected before repair (not invented)"
+  },
+  {
+    "id": "FRS-12",
+    "title": "Treatment collection falsely settles separately owned lab orders",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care / Diagnostics",
+      "Severity": "P1",
+      "Description / root cause": "Settlement ownership contradicts bill composition.",
+      "Evidence": "DayCareCase.tsx:543-544 excludes investigations; :595-598 calls markSessionLabOrdersPaid; daycare/services.ts:306-310 updates all unpaid labs.",
+      "Business impact": "Labs may become Paid without collection evidence; Accounts excludes their source.",
+      "Exact recommended correction": "Remove implicit settlement; only explicit item-linked authorized collection may settle lab charges.",
+      "Required regression": "Treatment-only payment leaves associated unpaid lab order and payment evidence unchanged.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_orders; daycare_bills; markSessionLabOrdersPaid"
+  },
+  {
+    "id": "FRS-13",
+    "title": "Bill header and items are not created atomically",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P1",
+      "Description / root cause": "Separate inserts commit header before item failure.",
+      "Evidence": "src/modules/daycare/services.ts:98-112.",
+      "Business impact": "Incomplete financial document remains despite UI error; retries may duplicate bills.",
+      "Exact recommended correction": "One authorized request-safe transaction for header/items/totals/open-bill validation.",
+      "Required regression": "Fail a line insert; no partial bill; uncertain retry returns same document.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_bills; daycare_bill_items"
+  },
+  {
+    "id": "FRS-14",
+    "title": "Hospital members can override bill discount and item prices",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P1",
+      "Description / root cause": "Nonnegative caller values are accepted without action-role or authoritative tariff approval.",
+      "Evidence": "Live daycare_bills_guard_client_write and daycare_bill_items_guard_client_write; hospital-wide FOR ALL policies and effective UPDATE/INSERT grants; drizzle/migrations/0009_tenant_checks_and_billing_guards.sql:152-182. Deep scan returned two warnings.",
+      "Business impact": "Unauthorized same-hospital users can lower pending bill totals, also affecting imported IPD charges.",
+      "Exact recommended correction": "Server-derive tariff and require explicit approved, audited override/discount permission.",
+      "Required regression": "Unauthorized staff direct update rejected; excessive discount rejected; authorized override audited.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_bills_guard_client_write; daycare_bill_items_guard_client_write; hospital_access_daycare_bills; super_admin_daycare_bills; hospital_access_daycare_bill_items; super_admin_daycare_bill_items; billing_master"
+  },
+  {
+    "id": "FRS-15",
+    "title": "Payment permissions are membership-only and legacy mark-paid lacks event evidence",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P1",
+      "Description / root cause": "Tenant check exists but action authorization and durable collection coverage are incomplete.",
+      "Evidence": "Live daycare_collect_payment checks user_in_hospital, not collection-role; daycare_mark_bill_paid sets amount_paid=grand_total without appending payments.",
+      "Business impact": "Any eligible member may invoke collection; legacy direct RPC can declare paid without granular collection evidence. Old claim of missing live tenant check is NOT current.",
+      "Exact recommended correction": "Use collection-action authorization and an event-based settlement transaction; retire or route mark-paid through it.",
+      "Required regression": "A/B denial, unauthorized same-hospital role, mark-paid direct access, event/amount reconciliation.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_collect_payment; daycare_mark_bill_paid; daycare_bills; existing payment evidence objects require exact catalog review"
+  },
+  {
+    "id": "FRS-16",
+    "title": "Day Care metrics mix billed value, arbitrary bill and browser dates",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P2",
+      "Description / root cause": "Unpaginated sessions and first bill header supply revenue/counts.",
+      "Evidence": "DayCare.tsx:58-59,129-132,281-293; daycare/services.ts:57-73.",
+      "Business impact": "Supplementary bills omitted; unpaid invoices labelled revenue; date boundaries differ outside IST.",
+      "Exact recommended correction": "Define billed versus collected metric and use complete hospital-scoped aggregates in IST.",
+      "Required regression": "Supplementary/partial/pending bills, later collection date, row cap and IST boundaries.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_sessions; daycare_bills"
+  },
+  {
+    "id": "FRS-17",
+    "title": "Missing/failed case reads remain Loading case",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Day Care",
+      "Severity": "P2",
+      "Description / root cause": "Missing/error/loading states conflated.",
+      "Evidence": "DayCareCase.tsx:93-102,635-640.",
+      "Business impact": "Staff waits indefinitely rather than receiving safe retry/not-found guidance.",
+      "Exact recommended correction": "Explicit loading/error/denied/not-found states; dependent reads must not become empty success.",
+      "Required regression": "Nonexistent ID, failed read, forbidden tenant and valid empty case distinct.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "daycare_sessions; daycare_bills"
+  },
+  {
+    "id": "FRS-18",
+    "title": "IPD imports only first prescription issue, omitting returns",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "IPD",
+      "Severity": "P1",
+      "Description / root cause": "One-to-many economic history read through legacy single pointer.",
+      "Evidence": "src/modules/ipd/billing.ts:469-519; 0016 migration :153 uses COALESCE first sale pointer.",
+      "Business impact": "Later partial dispensing/collections and return/refund effects omitted from admission bill.",
+      "Exact recommended correction": "Read all posted admission-linked transactions and signed returns/events by immutable source IDs.",
+      "Required regression": "Two issues, return/refund, repeated sync and finalized adjustment reconcile exactly.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "prescription_orders.pharmacy_order_id; pharmacy_orders; pharmacy_order_items; pharmacy_payment_events; ipd_bill_items; ipd_bill_sync_charges"
+  },
+  {
+    "id": "FRS-19",
+    "title": "Historical active admission/bed conflicts remain",
+    "severity": "P1",
+    "status": "BLOCKED",
+    "audit_fields": {
+      "Module": "IPD",
+      "Severity": "P1",
+      "Description / root cause": "Historical conflicts predate transactional admissions and remain review-only.",
+      "Evidence": "Live read: 1 duplicate active patient group, 2 duplicate active bed groups, 4 active admission/bed mismatches; active lookup indexes are nonunique.",
+      "Business impact": "Bed board cannot be treated as fully reliable operational truth.",
+      "Exact recommended correction": "Human reviewed reconciliation with actor-attributed correction, never auto-merge/delete/reassign history; then validate constraints.",
+      "Required regression": "Review each conflict, unrelated history preserved; simultaneous future admission protected.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "ipd_admissions; beds; bed_transfers; ipd_reconciliation_reviews; admit_ipd_patient"
+  },
+  {
+    "id": "FRS-20",
+    "title": "Discharge financial snapshots differ from ledger",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "IPD / Accounts",
+      "Severity": "P1",
+      "Description / root cause": "Legacy snapshots rather than authoritative ledger/payment events underpin reporting.",
+      "Evidence": "10 matched live rows: snapshot net 743552.00 vs ledger 729645.26; snapshot paid 24315.60 vs ledger paid+advance 47330.20. Accounts/services.ts:148-162 reads snapshot total.",
+      "Business impact": "Net discrepancy \u20b913906.74; collection discrepancy \u20b923014.60. Differences are reconciliation exceptions, not proof of theft.",
+      "Exact recommended correction": "Use ledger/events for reporting and approved append-only reconciliation for historical snapshots.",
+      "Required regression": "Every admission/report/collection reconciles; historical record never silently rewritten.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "discharge_summaries; ipd_bills; ipd_bill_items; ipd_bill_payments"
+  },
+  {
+    "id": "FRS-21",
+    "title": "Payment UI offers rejected Other mode",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "IPD",
+      "Severity": "P2",
+      "Description / root cause": "UI/database enum contract differs.",
+      "Evidence": "billing.ts:31; IpdBillingPanel.tsx:792; 0003 migration :22 accepts Cash/UPI/Card/Bank Transfer/Cheque only.",
+      "Business impact": "Apparently valid payment fails.",
+      "Exact recommended correction": "Align approved payment mode list and reference validation across layers.",
+      "Required regression": "Submit every offered mode in isolation; rejected modes absent from selector.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "ipd_bill_add_payment; ipd_bill_payments; 0003 payment mode validation"
+  },
+  {
+    "id": "FRS-22",
+    "title": "Completed Pharmacy orders are labelled Paid regardless of collection",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Accounts & Revenue",
+      "Severity": "P1",
+      "Description / root cause": "Completion substituted for actual money evidence; payment/refund events not consumed.",
+      "Evidence": "accounts/services.ts:63-67,113-126; live 30 completed net \u20b94237.82 versus collected \u20b93219.99; gap \u20b91017.83.",
+      "Business impact": "Credit/partial sales distort collections and receivables.",
+      "Exact recommended correction": "Separate invoice revenue, collections/refunds and outstanding balance by event source/time.",
+      "Required regression": "Completed Credit, partial, later collection, split and refund report exact values.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "pharmacy_orders; pharmacy_payment_events; pharmacy_order_items"
+  },
+  {
+    "id": "FRS-23",
+    "title": "Return tax sign is positive while revenue is negative",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Accounts & Revenue",
+      "Severity": "P2",
+      "Description / root cause": "Return sign not applied to recorded gst_amount.",
+      "Evidence": "accounts/services.ts:114-123.",
+      "Business impact": "Full return may net invoice value to zero while increasing reported tax.",
+      "Exact recommended correction": "Apply consistent signed recorded-tax amounts; never infer CGST/SGST splits.",
+      "Required regression": "Sale and full/partial return same and different reporting periods.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "pharmacy_orders.gst_amount; pharmacy_order_items.tax_amount"
+  },
+  {
+    "id": "FRS-24",
+    "title": "Collected Day Care labs excluded; source ownership overlaps",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Accounts / Day Care / Diagnostics",
+      "Severity": "P1",
+      "Description / root cause": "Consumer ownership comments disagree with actual billing flow.",
+      "Evidence": "accounts/services.ts:69-77 excludes daycare_session_id; DayCare bills exclude investigations. Live 15 linked Paid labs \u20b98281; IPD imports paid labs/Pharmacy while Accounts also uses source invoices/snapshots.",
+      "Business impact": "Missing revenue and potential double recognition; Paid flags are not independent cash proof.",
+      "Exact recommended correction": "Approve single owning source per charge and separate event collections; reconcile item-level joins without automatic correction.",
+      "Required regression": "Full patient journey and each linked lab/medicine appears once; events appear once at actual collection date.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_orders.daycare_session_id; daycare_bills; ipd_bill_items; pharmacy_orders; discharge_summaries"
+  },
+  {
+    "id": "FRS-25",
+    "title": "Destructive non-atomic lab result replacement",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Diagnostics",
+      "Severity": "P1",
+      "Description / root cause": "Delete errors ignored; no version/transaction/history retention.",
+      "Evidence": "diagnostics/services.ts:330-345 deletes old results, inserts replacement, completes order in separate requests.",
+      "Business impact": "Clinical results lost, duplicated or partially saved on error/concurrent editing.",
+      "Exact recommended correction": "Authorized versioned result-save transaction preserving prior reports and rejecting stale state.",
+      "Required regression": "Each stage failure, two editors and signed report revision retain prior history.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_results; lab_orders"
+  },
+  {
+    "id": "FRS-26",
+    "title": "Lab actions are hospital-wide rather than role-authorized",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Diagnostics",
+      "Severity": "P1",
+      "Description / root cause": "Module visibility does not constrain direct writes.",
+      "Evidence": "Live lab_orders/lab_results FOR ALL hospital policies and effective authenticated INSERT/UPDATE/DELETE; only ID/notification/identity triggers, no action authorization guard.",
+      "Business impact": "Same-hospital unauthorized staff can change results/payment/status/history under row policies.",
+      "Exact recommended correction": "Explicit action-role authorized RPCs, restrictive direct-write grants and immutable revisions/events.",
+      "Required regression": "Doctor/lab technician/cashier/staff/A-B/revoked direct access matrix.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "hospital_access_lab_orders; super_admin_lab_orders; hospital_access_lab_results; super_admin_lab_results; lab_orders; lab_results"
+  },
+  {
+    "id": "FRS-27",
+    "title": "Payment/refund status flags are not durable money events",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Diagnostics",
+      "Severity": "P1",
+      "Description / root cause": "Caller mutable flags/price are treated as collection/refund evidence; Credit included in refund path.",
+      "Evidence": "diagnostics/services.ts:302-327; Diagnostics.tsx:244-250; IPD/billing.ts:545-555 infers paid price.",
+      "Business impact": "Unverifiable collections, price correction changes inferred money, cancellation can imply refund.",
+      "Exact recommended correction": "Request-safe recorded collection/refund events; derive status/balance; distinguish uncollected credit.",
+      "Required regression": "Credit cancel, price change, partial refund, lost response and cross-module event reconciliation.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_orders; IPD lab source settlements; future collection/refund event contract not yet approved"
+  },
+  {
+    "id": "FRS-28",
+    "title": "Stale cancellation can report success after zero-row update",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Diagnostics",
+      "Severity": "P2",
+      "Description / root cause": "Filtered update checks error only, no returned affected row.",
+      "Evidence": "diagnostics/services.ts:302-312; Diagnostics.tsx:253-256.",
+      "Business impact": "Staff sees cancellation success despite concurrent completion.",
+      "Exact recommended correction": "Compare-and-set transition requiring one returned row; refetch conflicts.",
+      "Required regression": "Complete in B while A cancellation dialog open; A must show conflict, not success.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_orders cancellation compare-and-set"
+  },
+  {
+    "id": "FRS-29",
+    "title": "Parameter/range editing can erase old configuration",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Diagnostics / Inventory catalog",
+      "Severity": "P1",
+      "Description / root cause": "Delete then sequential insertion and independent catalog commit.",
+      "Evidence": "diagnostics/services.ts:218-251; diagnostics/hooks.ts:44-47.",
+      "Business impact": "Report references become missing/partial on failure; old report reproducibility compromised.",
+      "Exact recommended correction": "Atomic versioned catalog/parameter/range saves preserving historical reference definitions.",
+      "Required regression": "Fail second range insert and concurrent edit; old approved configuration intact.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "lab_test_catalog; lab_test_parameters; lab_test_parameter_ranges; composite_test_items; hospital_lab_test_overrides"
+  },
+  {
+    "id": "FRS-30",
+    "title": "Inventory and transfers show success for browser-only changes",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Inventory",
+      "Severity": "P1",
+      "Description / root cause": "Local state stands in for stock/master/transfer posting.",
+      "Evidence": "src/pages/Inventory.tsx:350-434; synthetic inv-/tr- IDs, setInventory/setTransfers and success toasts; no persistence in these handlers.",
+      "Business impact": "Reload loses changes; transfer lacks balanced destination credit and actor audit.",
+      "Exact recommended correction": "Disable nonpersistent actions or wire to authorized request-safe stock/master transactions; no fake success.",
+      "Required regression": "Save/reload, reject/error, duplicate review, concurrent balanced transfer; immutable source/destination evidence.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "inventory_items; stock_transfers; stock_adjustments; medicines; no persisted inv-/tr- contract in handlers"
+  },
+  {
+    "id": "FRS-31",
+    "title": "Duplicate return lines fail residual-paise valuation",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Pharmacy",
+      "Severity": "P1",
+      "Description / root cause": "Intra-request cumulative cursor not advanced.",
+      "Evidence": "0016_pharmacy_atomic_sale_return_payment.sql:103-114 uses same prior ret_qty for every duplicate original item; inserts only later.",
+      "Business impact": "Three separate 1-unit returns from quantity 3 net \u20b91.00 value \u20b90.99 instead of \u20b91.00. Source arithmetic confirmed; hosted posting not executed.",
+      "Exact recommended correction": "Aggregate original-item quantities or advance cursor with deterministic paise allocation.",
+      "Required regression": "Exact \u20b91.00 fixture, grouped/split/mixed return requests and final tax residual.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "pharmacy_post_sale; pharmacy_order_items.original_sale_item_id; pharmacy_orders.amount_refunded; pharmacy_payment_events"
+  },
+  {
+    "id": "FRS-32",
+    "title": "Complete Pharmacy posting regression suite cannot execute",
+    "severity": "P1",
+    "status": "FIXED \u2014 LOCAL TESTED",
+    "audit_fields": {
+      "Module": "Pharmacy / tests",
+      "Severity": "P1",
+      "Description / root cause": "Tests point at removed draft files instead of reviewed current manifest.",
+      "Evidence": "posting.test.ts:4,18 missing .lovable draft migration directory; fresh full suite exit 1, 156 passed and 15 Pharmacy skipped.",
+      "Business impact": "Stock/payment/authorization safeguards lack current full-suite verification.",
+      "Exact recommended correction": "Fix reviewed migration manifest and compatible isolated fixture; do not blindly replay all migrations.",
+      "Required regression": "Clean checkout with no credentials executes all 15 against current pharmacy definitions.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "test-only fixtures/schema.sql, bootstrap.sql, payable.sql; 0014\u20130018 manifest; no production objects changed"
+  },
+  {
+    "id": "FRS-33",
+    "title": "Historical reconciliation remains incomplete",
+    "severity": "P1",
+    "status": "BLOCKED",
+    "audit_fields": {
+      "Module": "Pharmacy / Inventory history",
+      "Severity": "P1",
+      "Description / root cause": "Existing rows were not backfilled with authoritative new evidence; legacy returns explicitly fail closed.",
+      "Evidence": "Live: 4 expired positive-stock batches, 3 duplicate supplier invoice groups, 3 purchase-line/batch mismatches, 48 original sale lines lack new economics; 0 payment events and 0 stock movements.",
+      "Business impact": "History cannot be fully reconciled using new events; old returns may be blocked.",
+      "Exact recommended correction": "Reviewed exception register and audited correction policy; never infer payment/backfill stock or edit immutable batches automatically.",
+      "Required regression": "Legacy return safe refusal, approved resolution, balances and unchanged original records.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "medicines; purchase_bills; purchase_bill_items; pharmacy_order_items; pharmacy_payment_events; pharmacy_stock_movements"
+  },
+  {
+    "id": "FRS-34",
+    "title": "Multi-hospital authorized callers rejected",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Supplier payments",
+      "Severity": "P2",
+      "Description / root cause": "Hospital inferred only when caller has exactly one membership, not target invoice/vendor.",
+      "Evidence": "0018 migration :17-18,102-103; payables/services.ts:189-225.",
+      "Business impact": "Valid multi-site administrator cannot settle authorized supplier invoice.",
+      "Exact recommended correction": "Resolve hospital from authoritative invoice/vendor and authorize that target; reject mismatches.",
+      "Required regression": "A+B memberships with only A permission; A succeeds/B denied; advance and vendor mismatch.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "pharmacy_record_vendor_payment; pharmacy_allocate_vendor_advance; pharmacy_create_purchase_return; vendors; purchase_bills; vendor_payments; vendor_ledger_audit"
+  },
+  {
+    "id": "FRS-35",
+    "title": "Client deactivation/disabled decisions do not protect backend history",
+    "severity": "P1",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Staff & Payroll",
+      "Severity": "P1",
+      "Description / root cause": "Front-end containment not mirrored in backend allowed operations.",
+      "Evidence": "staff/services.ts:38-40,51-56,73-74,111-112; live staff/salary FOR ALL admin policies and INSERT/UPDATE/DELETE ACLs; staff child FKs CASCADE, no immutable financial guard.",
+      "Business impact": "Direct admin deletion can erase attendance/payroll/leave/advance attribution; direct status writes bypass disabled payroll flow.",
+      "Exact recommended correction": "Restrict hard delete/status/financial writes and implement approved audited transactions; preserve records.",
+      "Required regression": "Direct REST denial, deactivation keeps child records, financial status transition audit.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "staff_members; salary_records; salary_advances; attendance_records; leave_requests; staff_members_hospital_admin_access; hospital_access_salary_records; super_admin_salary_records; cascading child foreign keys"
+  },
+  {
+    "id": "FRS-36",
+    "title": "Multi-hospital staff reads fail closed without selection",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Staff & Payroll",
+      "Severity": "P2",
+      "Description / root cause": "Single-hospital RLS beneath multi-membership cache scope.",
+      "Evidence": "staff/services.ts:10-14; hooks.ts:15-22; live get_user_hospital_id raises when more than one membership.",
+      "Business impact": "Authorized multi-site administrators cannot reliably view staff.",
+      "Exact recommended correction": "Explicit selected-hospital read and target administrator row predicates.",
+      "Required regression": "Admin A+B and admin A/nurse B; authorized scopes only.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "get_user_hospital_id; staff_members; staff_members_hospital_admin_access"
+  },
+  {
+    "id": "FRS-37",
+    "title": "Directory requests can show a previous hospital response",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Users & Roles",
+      "Severity": "P2",
+      "Description / root cause": "No scope/generation protection.",
+      "Evidence": "UsersRoles.tsx:79-115 assigns unconditionally and keeps old rows on error.",
+      "Business impact": "Wrong-hospital directory under current selector; backend denial does not prevent misleading display.",
+      "Exact recommended correction": "Bind rows and requests to identity/hospital, invalidate obsolete responses; stale retention only same scope.",
+      "Required regression": "Reverse A/B response order, failure on B, account switch.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "admin-api hospital directory; user_roles; user_membership_revocations; staff_members"
+  },
+  {
+    "id": "FRS-38",
+    "title": "Ticket polling retains obsolete scope results",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Support",
+      "Severity": "P2",
+      "Description / root cause": "Disable/cleanup does not invalidate in-flight sequence; hospital switch does not clear rows.",
+      "Evidence": "modules/support/useTicketList.ts:14-35.",
+      "Business impact": "Old hospital ticket metadata can stay visible on scope switch/failure.",
+      "Exact recommended correction": "Scope-key rows, invalidate on cleanup/disable and clear cross-scope data.",
+      "Required regression": "Switch/disable/unmount during pending reads; no obsolete commits.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "support_tickets; useTicketList client scope"
+  },
+  {
+    "id": "FRS-39",
+    "title": "Message pagination skips tied timestamps",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Support",
+      "Severity": "P2",
+      "Description / root cause": "Cursor differs from ordering.",
+      "Evidence": "support/api.ts:55-64 orders created_at and ID but cursor uses only created_at.",
+      "Business impact": "Messages at page-boundary timestamp disappear.",
+      "Exact recommended correction": "Lexicographic created_at/ID cursor.",
+      "Required regression": "More than page size at equal timestamp; every message once.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "support_ticket_messages(created_at,id)"
+  },
+  {
+    "id": "FRS-40",
+    "title": "Attachment history assumes one complete response",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Support",
+      "Severity": "P2",
+      "Description / root cause": "No continuation/complete read contract.",
+      "Evidence": "support/api.ts:67-70 unpaginated list.",
+      "Business impact": "Long ticket file history can be truncated silently.",
+      "Exact recommended correction": "Stable paginated or complete checked reads with error handling.",
+      "Required regression": "Above actual API row cap, tied timestamps, failed second page.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "support_ticket_attachments(created_at,id)"
+  },
+  {
+    "id": "FRS-41",
+    "title": "No React error boundary; phone Inventory actions are clipped",
+    "severity": "P2",
+    "status": "NOT STARTED",
+    "audit_fields": {
+      "Module": "Shared stability / mobile",
+      "Severity": "P2",
+      "Description / root cause": "Uncaught rendering errors lack recovery; internal container clipping evades body-only overflow checks.",
+      "Evidence": "No ErrorBoundary/componentDidCatch in src; App.tsx:110-124. Inspected 390px screenshots show Inventory header actions extending beyond the visible content while body overflow check stays false.",
+      "Business impact": "Unexpected error can blank app; important phone actions not comfortably reachable.",
+      "Exact recommended correction": "Add scoped recoverable error boundaries and responsive header wrapping/internal overflow checks.",
+      "Required regression": "Injected render exception, retry; 360/390/1024 viewport controls and keyboard/touch reachability.",
+      "Dependencies": "Isolated environment, reviewed permission matrix and regression coverage",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "App render boundary; Inventory header; no database mutation"
+  },
+  {
+    "id": "FRS-42",
+    "title": "No verified backup/restore or complete hosted isolated acceptance",
+    "severity": "P1",
+    "status": "BLOCKED",
+    "audit_fields": {
+      "Module": "Release verification",
+      "Severity": "P1",
+      "Description / root cause": "Operational evidence incomplete.",
+      "Evidence": "No backup inventory tool; no user supplied newest UTC snapshot; rollback SQL files exist, only Users & Roles local fixture rollback runs in this suite. No isolated hosted environment connected here.",
+      "Business impact": "Cannot safely authorize controlled live stock/money workflows or recovery after failure.",
+      "Exact recommended correction": "Verify newest daily snapshot in More \u2192 Database \u2192 Manage \u2192 Backups; storage recovery separately; restore and migration rollback in verified isolation; execute full acceptance.",
+      "Required regression": "Recovery drill plus entire A/B/role/concurrency/network/payment suite.",
+      "Dependencies": "User-visible backup evidence; independent hosted environment; accounting/clinical policy approval",
+      "Status": "OPEN \u2014 source/catalog evidence confirmed; mutation/exploit execution NOT EXECUTED unless explicitly described above."
+    },
+    "database_objects": "all release controls; drizzle.__drizzle_migrations; hospital_profiles; hospital_setup_audit; save_hospital_setup; publish_hospital_setup; support_* functions; storage bucket files separately"
+  }
+]
