@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from "react";
+import { ASSIGNABLE_MODULE_IDS, MIN_PASSWORD_LENGTH } from "@/modules/users/access";
 import { istDateStr, istTimeStr } from "@/lib/datetime";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,7 +40,7 @@ const STAFF_ROLE_TO_AUTH_ROLE: Record<string, string> = {
   Housekeeping: "staff", Security: "staff", Driver: "staff",
 };
 
-const accessibleModules = modules.filter((m) => m.id !== "users-roles");
+const accessibleModules = modules.filter((m) => (ASSIGNABLE_MODULE_IDS as readonly string[]).includes(m.id));
 
 // Date helpers: UI uses dd/mm/yyyy, DB stores yyyy-mm-dd
 const isoToDisplay = (iso: string) => {
@@ -190,7 +191,7 @@ const StaffPayroll = () => {
       toast.error("Enter a valid login email (e.g. name@hospital.com)");
       return;
     }
-    if (createLogin && loginPassword.length < 6) { toast.error("Password must be at least 6 characters"); return; }
+    if (createLogin && loginPassword.length < MIN_PASSWORD_LENGTH) { toast.error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`); return; }
     if (createLogin && selectedModules.length === 0) { toast.error("Select at least one module for access"); return; }
 
     setCreatingUser(true);
@@ -268,7 +269,7 @@ const StaffPayroll = () => {
           },
         });
         if (error) throw new Error("Employee saved, but login creation was not confirmed. Review Users & Roles; do not create the employee again.");
-        if (data?.error) throw new Error("Employee saved, but login creation failed. Review Users & Roles; do not create the employee again.");
+        if (data?.error) throw new Error(`Employee saved, but login creation failed: ${data.error}`);
         toast.success(`${staffForm.name} added with login access`);
       } else {
         toast.success(`${staffForm.name} added`);
@@ -831,7 +832,7 @@ const StaffPayroll = () => {
                 <div className="space-y-3 pl-6 border-l-2 border-primary/20">
                   <div className="grid grid-cols-2 gap-3">
                     <div><Label>Login Email</Label><Input type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="user@hospital.com" /></div>
-                    <div><Label>Password</Label><Input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Min 6 characters" /></div>
+                    <div><Label>Password</Label><Input type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Min 8 characters" /></div>
                   </div>
 
                   <div>

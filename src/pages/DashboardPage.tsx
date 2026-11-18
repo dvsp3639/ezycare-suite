@@ -1,17 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { modules } from "@/data/modules";
 import { useAuth } from "@/contexts/AuthContext";
+import { canOpenModule } from "@/modules/users/access";
 
 const DashboardPage = () => {
   const navigate = useNavigate();
   const { user, isHospitalAdmin, isSuperAdmin, allowedModules } = useAuth();
 
-  const visibleModules = modules.filter((mod) => {
-    if (mod.id === "users-roles") return isHospitalAdmin || isSuperAdmin;
-    if (mod.id === "hospital-setup") return isHospitalAdmin || isSuperAdmin;
-    if (isSuperAdmin || isHospitalAdmin) return true;
-    return allowedModules.includes(mod.id);
-  });
+  const visibleModules = modules.filter((mod) => canOpenModule(mod.id, { isHospitalAdmin, isSuperAdmin, allowedModules }));;
 
   return (
     <div className="h-full flex flex-col p-4 lg:p-6 max-w-[1600px] mx-auto w-full">

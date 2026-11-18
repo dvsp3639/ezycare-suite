@@ -32,3 +32,7 @@
 - Staff input validation and advance installment previews are non-authoritative; payroll posting and recoveries require server-side policy validation before activation.
 - Support ticket writes go only through SECURITY DEFINER support_* functions (explicit hospital_admin role row or super_admin, compare-and-set status/priority, request keys, append-only support_ticket_events); direct table writes are revoked and a guard trigger blocks system fields so hospitals cannot falsify SLA or workflow history.
 - Support refresh uses visible-tab polling plus focus refresh, not realtime; attachments use registered ticket-scoped private paths with short signed URLs and in-app notices never include message bodies.
+- Hospital user management runs through caller-authorized SECURITY DEFINER functions (explicit hospital_admin row for the target hospital, manageable roles only, no self-actions); module permissions have no direct client writes, so cross-hospital and self-grants are impossible.
+- Removing staff revokes the hospital membership into an immutable revocation record (reactivatable) and blocks the login only when no memberships remain; shared identities and history are never deleted.
+- User-access changes and denied/failed attempts are written to an append-only audit table guarded by triggers, including against privileged sessions.
+- Module visibility and route access share one client rule (`canOpenModule`); the assignable-module allowlist must match across client, edge validation and the database function (regression-tested).

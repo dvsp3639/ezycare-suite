@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { modules } from "@/data/modules";
+import { canOpenModule } from "@/modules/users/access";
 import { LogOut, LayoutDashboard } from "lucide-react";
 import ezyopIcon from "@/assets/ezyop-icon.png";
 import { useHospitalProfile } from "@/modules/diagnostics/useHospitalProfile";
@@ -29,15 +30,7 @@ export function AppSidebar() {
 
   const isActive = (path: string) => location.pathname === path;
 
-  const visibleModules = modules.filter((mod) => {
-    if (mod.id === "users-roles") return isHospitalAdmin || isSuperAdmin;
-    if (mod.id === "hospital-setup") return isHospitalAdmin || isSuperAdmin;
-    if (mod.id === "support") return isHospitalAdmin || isSuperAdmin;
-    // Super admins and hospital admins see all modules
-    if (isSuperAdmin || isHospitalAdmin) return true;
-    // If user has module permissions set, only show allowed ones
-    return allowedModules.includes(mod.id);
-  });
+  const visibleModules = modules.filter((mod) => canOpenModule(mod.id, { isHospitalAdmin, isSuperAdmin, allowedModules }));;
 
   return (
     <Sidebar collapsible="icon" className="border-r-0">

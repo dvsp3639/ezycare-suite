@@ -11,7 +11,7 @@ const appCorsHeaders = {
 const corsHeaders = appCorsHeaders;
 
 const VALID_ROLES = ["hospital_admin", "doctor", "nurse", "lab_technician", "pharmacist", "staff", "receptionist"];
-const HOSPITAL_ADMIN_MANAGEABLE_ROLES = ["doctor", "nurse", "lab_technician", "pharmacist", "receptionist"];
+import { handleHospitalUsers } from "./hospitalUsers.ts";
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -82,204 +82,39 @@ serve(async (req) => {
 
       const allowed_modules = (modulePerms || []).map((m: any) => m.module_id);
 
+      // A login whose hospital memberships were all revoked must not keep using the HMS (UR-05).
+      if (!roles || roles.length === 0) {
+        return new Response(JSON.stringify({ error: "Forbidden: this login has no active hospital access" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       return new Response(
         JSON.stringify({ user: { id: userId, email: userEmail }, profile, roles, allowed_modules }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Check if hospital_admin
-    const { data: hospitalAdminRole } = await adminClient
+    // Hospital administrator memberships (explicit rows; never the NULL-tolerant single-hospital helper).
+    const { data: adminRows, error: adminRowsError } = await adminClient
       .from("user_roles")
-      .select("role, hospital_id")
+      .select("hospital_id")
       .eq("user_id", userId)
-      .eq("role", "hospital_admin")
-      .maybeSingle();
+      .eq("role", "hospital_admin");
+    if (adminRowsError) throw adminRowsError;
+    const adminHospitalIds = [...new Set((adminRows || []).map((r: any) => r.hospital_id).filter(Boolean))] as string[];
+    const isHospitalAdmin = adminHospitalIds.length > 0;
 
-    const isHospitalAdmin = !!hospitalAdminRole;
-    const adminHospitalId = hospitalAdminRole?.hospital_id;
+    if (isHospitalAdmin && path.startsWith("hospital-users")) {
+      return await handleHospitalUsers({ req, url, path, method, userClient, adminClient, adminHospitalIds });
+    }
 
-    // ========== HOSPITAL ADMIN: Users CRUD for their hospital ==========
-    if (isHospitalAdmin && (!isSuperAdmin || path.startsWith("hospital-users"))) {
-      // Hospital admin can only manage users in their hospital
-      if (path === "hospital-users" && method === "GET") {
-        if (!adminHospitalId) throw new Error("No hospital assigned");
-
-        let query = adminClient
-          .from("user_roles")
-          .select("id, user_id, role, hospital_id")
-          .eq("hospital_id", adminHospitalId)
-          .in("role", HOSPITAL_ADMIN_MANAGEABLE_ROLES);
-
-        const roleFilter = url.searchParams.get("role");
-        if (roleFilter) query = query.eq("role", roleFilter);
-
-        const { data: roles, error } = await query;
-        if (error) throw error;
-
-        const userIds = roles?.map((r: any) => r.user_id) || [];
-        let profiles: any[] = [];
-        if (userIds.length > 0) {
-          const { data: profileData } = await adminClient
-            .from("profiles")
-            .select("*")
-            .in("user_id", userIds);
-          profiles = profileData || [];
-        }
-
-        const usersWithDetails = await Promise.all(
-          (roles || []).map(async (role: any) => {
-            const { data: authUser } = await adminClient.auth.admin.getUserById(role.user_id);
-            const profile = profiles.find((p: any) => p.user_id === role.user_id);
-            return {
-              ...role,
-              email: authUser?.user?.email,
-              full_name: profile?.full_name,
-              phone: profile?.phone,
-            };
-          })
-        );
-
-        return new Response(JSON.stringify(usersWithDetails), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      if (path === "hospital-users" && method === "POST") {
-        const body = await req.json();
-        const { email, password, full_name, phone, role, module_permissions } = body;
-
-        if (!email || !password || !role) {
-          throw new Error("email, password, and role are required");
-        }
-        if (!HOSPITAL_ADMIN_MANAGEABLE_ROLES.includes(role)) {
-          throw new Error(`Invalid role. Must be one of: ${HOSPITAL_ADMIN_MANAGEABLE_ROLES.join(", ")}`);
-        }
-
-        const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-          email,
-          password,
-          email_confirm: true,
-          user_metadata: { full_name: full_name || email },
-        });
-        if (authError) throw authError;
-
-        const { error: roleError } = await adminClient
-          .from("user_roles")
-          .insert({ user_id: authData.user.id, role, hospital_id: adminHospitalId });
-        if (roleError) throw roleError;
-
-        if (full_name || phone) {
-          await adminClient
-            .from("profiles")
-            .update({ full_name: full_name || email, phone })
-            .eq("user_id", authData.user.id);
-        }
-
-        // Save module permissions
-        if (module_permissions && Array.isArray(module_permissions) && module_permissions.length > 0) {
-          const permRows = module_permissions.map((mod: string) => ({
-            user_id: authData.user.id,
-            hospital_id: adminHospitalId,
-            module_id: mod,
-          }));
-          await adminClient.from("user_module_permissions").insert(permRows);
-        }
-
-        return new Response(
-          JSON.stringify({ user_id: authData.user.id, email, role, hospital_id: adminHospitalId }),
-          { status: 201, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
-
-      const hospitalUserMatch = path.match(/^hospital-users\/([a-f0-9-]+)$/);
-      if (hospitalUserMatch && method === "PUT") {
-        const roleId = hospitalUserMatch[1];
-        const body = await req.json();
-        const { full_name, phone, role } = body;
-
-        const { data: roleRecord } = await adminClient
-          .from("user_roles")
-          .select("user_id, hospital_id")
-          .eq("id", roleId)
-          .single();
-
-        if (!roleRecord) throw new Error("User role not found");
-        if (roleRecord.hospital_id !== adminHospitalId) throw new Error("Access denied");
-
-        if (role) {
-          if (!HOSPITAL_ADMIN_MANAGEABLE_ROLES.includes(role)) throw new Error("Invalid role");
-          await adminClient.from("user_roles").update({ role }).eq("id", roleId);
-        }
-
-        if (full_name || phone) {
-          const profileUpdate: any = {};
-          if (full_name) profileUpdate.full_name = full_name;
-          if (phone) profileUpdate.phone = phone;
-          await adminClient.from("profiles").update(profileUpdate).eq("user_id", roleRecord.user_id);
-        }
-
-        return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      // Password reset for hospital users
-      if (hospitalUserMatch && method === "PATCH") {
-        const roleId = hospitalUserMatch[1];
-        const body = await req.json();
-        const { password } = body;
-
-        if (!password || password.length < 6) {
-          throw new Error("Password must be at least 6 characters");
-        }
-
-        const { data: roleRecord } = await adminClient
-          .from("user_roles")
-          .select("user_id, hospital_id")
-          .eq("id", roleId)
-          .single();
-
-        if (!roleRecord) throw new Error("User role not found");
-        if (roleRecord.hospital_id !== adminHospitalId) throw new Error("Access denied");
-
-        const { error: updateError } = await adminClient.auth.admin.updateUserById(
-          roleRecord.user_id,
-          { password }
-        );
-        if (updateError) throw updateError;
-
-        return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      if (hospitalUserMatch && method === "DELETE") {
-        const roleId = hospitalUserMatch[1];
-        const { data: roleRecord } = await adminClient
-          .from("user_roles")
-          .select("user_id, hospital_id")
-          .eq("id", roleId)
-          .single();
-
-        if (!roleRecord) throw new Error("User role not found");
-        if (roleRecord.hospital_id !== adminHospitalId) throw new Error("Access denied");
-
-        // Clean up module permissions first
-        await adminClient.from("user_module_permissions").delete().eq("user_id", roleRecord.user_id);
-        await adminClient.from("user_roles").delete().eq("id", roleId);
-        await adminClient.auth.admin.deleteUser(roleRecord.user_id);
-
-        return new Response(JSON.stringify({ success: true }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-
-      // Hospital admin cannot access other endpoints
-      return new Response(JSON.stringify({ error: "Forbidden" }), {
-        status: 403,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+    if (!isSuperAdmin && path.startsWith("hospital-users")) {
+      await userClient.rpc("log_user_access_attempt", {
+        _hospital_id: null, _action: `hospital-users ${method}`, _target_role_id: null, _result: "denied", _detail: "caller is not a hospital administrator",
       });
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     if (isSuperAdmin && path.startsWith("hospital-users")) {

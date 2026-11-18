@@ -6703,6 +6703,101 @@ export type Database = {
           },
         ]
       }
+      user_access_audit: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          detail: string | null
+          hospital_id: string | null
+          id: string
+          new_value: Json | null
+          previous_value: Json | null
+          result: string
+          target_role_id: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: string | null
+          hospital_id?: string | null
+          id?: string
+          new_value?: Json | null
+          previous_value?: Json | null
+          result: string
+          target_role_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          detail?: string | null
+          hospital_id?: string | null
+          id?: string
+          new_value?: Json | null
+          previous_value?: Json | null
+          result?: string
+          target_role_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: []
+      }
+      user_membership_revocations: {
+        Row: {
+          deactivated_at: string
+          deactivated_by: string
+          hospital_id: string
+          id: string
+          module_ids: string[]
+          original_role_id: string
+          reactivated_at: string | null
+          reactivated_by: string | null
+          reactivated_role_id: string | null
+          reason: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          deactivated_at?: string
+          deactivated_by: string
+          hospital_id: string
+          id?: string
+          module_ids?: string[]
+          original_role_id: string
+          reactivated_at?: string | null
+          reactivated_by?: string | null
+          reactivated_role_id?: string | null
+          reason?: string | null
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          deactivated_at?: string
+          deactivated_by?: string
+          hospital_id?: string
+          id?: string
+          module_ids?: string[]
+          original_role_id?: string
+          reactivated_at?: string | null
+          reactivated_by?: string | null
+          reactivated_role_id?: string | null
+          reason?: string | null
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_membership_revocations_hospital_id_fkey"
+            columns: ["hospital_id"]
+            isOneToOne: false
+            referencedRelation: "hospitals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_module_permissions: {
         Row: {
           created_at: string
@@ -7077,6 +7172,10 @@ export type Database = {
         Args: { _admission_id: string; _payload: Json }
         Returns: Json
       }
+      authorize_hospital_user_action: {
+        Args: { _action: string; _role_id: string }
+        Returns: string
+      }
       billing_master_usage: {
         Args: never
         Returns: {
@@ -7227,6 +7326,10 @@ export type Database = {
         Args: { _items: Json; _session_id: string }
         Returns: Json
       }
+      deactivate_hospital_user: {
+        Args: { _reason: string; _role_id: string }
+        Returns: Json
+      }
       ensure_vendor: {
         Args: {
           _address?: string
@@ -7254,6 +7357,21 @@ export type Database = {
       }
       hospital_reg_prefix: { Args: { _hospital_id: string }; Returns: string }
       hospital_setup_admin: { Args: { _hospital_id: string }; Returns: boolean }
+      hospital_user_directory: {
+        Args: { _hospital_id: string }
+        Returns: {
+          deactivated_at: string
+          email: string
+          full_name: string
+          hospital_id: string
+          id: string
+          module_ids: string[]
+          phone: string
+          role: string
+          status: string
+          user_id: string
+        }[]
+      }
       import_purchase_invoice: {
         Args: { _audit?: Json; _invoice: Json; _items: Json; _supplier: Json }
         Returns: Json
@@ -7372,6 +7490,16 @@ export type Database = {
         Args: { _hospital_id: string; _operation: string }
         Returns: undefined
       }
+      log_user_access_attempt: {
+        Args: {
+          _action: string
+          _detail: string
+          _hospital_id: string
+          _result: string
+          _target_role_id: string
+        }
+        Returns: undefined
+      }
       next_lab_id: {
         Args: { _hospital_id: string; _kind: string }
         Returns: string
@@ -7479,6 +7607,17 @@ export type Database = {
           status: string
         }[]
       }
+      provision_hospital_user: {
+        Args: {
+          _full_name: string
+          _hospital_id: string
+          _modules: string[]
+          _phone: string
+          _role: string
+          _user_id: string
+        }
+        Returns: string
+      }
       publish_hospital_setup: {
         Args: {
           _expected_updated_at: string
@@ -7487,9 +7626,22 @@ export type Database = {
         }
         Returns: Json
       }
+      reactivate_hospital_user: {
+        Args: { _revocation_id: string }
+        Returns: Json
+      }
       recalc_daycare_bill: { Args: { _session_id: string }; Returns: undefined }
       recalc_purchase_bill_payable: {
         Args: { _bill_id: string }
+        Returns: undefined
+      }
+      record_hospital_user_action: {
+        Args: {
+          _action: string
+          _detail: string
+          _result: string
+          _role_id: string
+        }
         Returns: undefined
       }
       record_ipd_medication_administration: {
@@ -7985,6 +8137,32 @@ export type Database = {
           _to_bed_id: string
         }
         Returns: Json
+      }
+      uam_is_hospital_admin: {
+        Args: { _hospital_id: string; _user_id: string }
+        Returns: boolean
+      }
+      uam_manageable: { Args: { _role: string }; Returns: boolean }
+      uam_require_admin: {
+        Args: {
+          _action: string
+          _hospital_id: string
+          _target_role?: string
+          _target_user?: string
+        }
+        Returns: undefined
+      }
+      uam_valid_modules: { Args: { _modules: string[] }; Returns: string[] }
+      update_hospital_user: {
+        Args: {
+          _expected_role: string
+          _full_name: string
+          _modules: string[]
+          _phone: string
+          _role: string
+          _role_id: string
+        }
+        Returns: undefined
       }
       upsert_prescription_order: {
         Args: { _appointment_id: string; _diagnosis?: string; _items: Json }

@@ -31,6 +31,7 @@ import Notifications from "./pages/Notifications";
 import FollowUpCare from "./pages/FollowUpCare";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
+import { canOpenModule } from "@/modules/users/access";
 
 const queryClient = new QueryClient();
 
@@ -38,6 +39,14 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading } = useAuth();
   if (loading) return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return <DashboardLayout>{children}</DashboardLayout>;
+};
+
+const ModuleRoute = ({ moduleId, children }: { moduleId: string; children: React.ReactNode }) => {
+  const { isAuthenticated, loading, isHospitalAdmin, isSuperAdmin, allowedModules } = useAuth();
+  if (loading) return <div className="flex items-center justify-center min-h-screen"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!canOpenModule(moduleId, { isHospitalAdmin, isSuperAdmin, allowedModules })) return <Navigate to="/dashboard" replace />;
   return <DashboardLayout>{children}</DashboardLayout>;
 };
 
@@ -71,17 +80,17 @@ const AppRoutes = () => (
   <Routes>
     <Route path="/login" element={<AuthRoute><LoginPage /></AuthRoute>} />
     <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-    <Route path="/patient-registration" element={<ProtectedRoute><PatientRegistration /></ProtectedRoute>} />
-    <Route path="/clinic-management" element={<ProtectedRoute><ClinicManagement /></ProtectedRoute>} />
-    <Route path="/pharmacy" element={<ProtectedRoute><Pharmacy /></ProtectedRoute>} />
-    <Route path="/diagnostics" element={<ProtectedRoute><Diagnostics /></ProtectedRoute>} />
-    <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
-    <Route path="/day-care" element={<ProtectedRoute><DayCare /></ProtectedRoute>} />
-    <Route path="/day-care/:sessionId" element={<ProtectedRoute><DayCareCase /></ProtectedRoute>} />
-    <Route path="/ipd" element={<ProtectedRoute><IPD /></ProtectedRoute>} />
-    <Route path="/staff-payroll" element={<ProtectedRoute><StaffPayroll /></ProtectedRoute>} />
-    <Route path="/accounts" element={<ProtectedRoute><Accounts /></ProtectedRoute>} />
-    <Route path="/follow-up-care" element={<ProtectedRoute><FollowUpCare /></ProtectedRoute>} />
+    <Route path="/patient-registration" element={<ModuleRoute moduleId="patient-registration"><PatientRegistration /></ModuleRoute>} />
+    <Route path="/clinic-management" element={<ModuleRoute moduleId="clinic-management"><ClinicManagement /></ModuleRoute>} />
+    <Route path="/pharmacy" element={<ModuleRoute moduleId="pharmacy"><Pharmacy /></ModuleRoute>} />
+    <Route path="/diagnostics" element={<ModuleRoute moduleId="diagnostics"><Diagnostics /></ModuleRoute>} />
+    <Route path="/inventory" element={<ModuleRoute moduleId="inventory"><Inventory /></ModuleRoute>} />
+    <Route path="/day-care" element={<ModuleRoute moduleId="day-care"><DayCare /></ModuleRoute>} />
+    <Route path="/day-care/:sessionId" element={<ModuleRoute moduleId="day-care"><DayCareCase /></ModuleRoute>} />
+    <Route path="/ipd" element={<ModuleRoute moduleId="ipd"><IPD /></ModuleRoute>} />
+    <Route path="/staff-payroll" element={<ModuleRoute moduleId="staff-payroll"><StaffPayroll /></ModuleRoute>} />
+    <Route path="/accounts" element={<ModuleRoute moduleId="accounts"><Accounts /></ModuleRoute>} />
+    <Route path="/follow-up-care" element={<ModuleRoute moduleId="follow-up-care"><FollowUpCare /></ModuleRoute>} />
     <Route path="/hospital-setup" element={<AdminRoute><HospitalProfilePage /></AdminRoute>} />
     <Route path="/hospital-settings" element={<Navigate to="/hospital-setup" replace />} />
     <Route path="/debug-upload" element={<ProtectedRoute><DebugUpload /></ProtectedRoute>} />
