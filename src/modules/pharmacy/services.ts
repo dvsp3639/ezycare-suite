@@ -132,7 +132,7 @@ export const rxLearningService = {
     const { data, error } = await supabase
       .from("prescription_corrections" as any)
       .select("ai_text, medicine_id, medicine_name, picks, doctor_name")
-      .in("doctor_name", [d, ""])
+      .or(`doctor_name.eq.${d},doctor_name.eq.`)
       .order("picks", { ascending: false })
       .limit(500);
     if (error) return [];

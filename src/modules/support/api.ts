@@ -1,4 +1,3 @@
-import { toSafeSearchTerm } from "@/lib/searchText";
 import { supabase } from "@/integrations/supabase/client";
 import { SUPPORT_LIMITS, newRequestKey, type TicketPriority, type TicketStatus } from "./rules";
 
@@ -39,7 +38,7 @@ export async function listTickets(f: TicketFilters): Promise<{ rows: Ticket[]; t
   if (!f.includeArchived) q = q.is("archived_at", null);
   if (f.from) q = q.gte("created_at", `${f.from}T00:00:00+05:30`);
   if (f.to) q = q.lt("created_at", new Date(new Date(`${f.to}T00:00:00+05:30`).getTime() + 86400000).toISOString());
-  const s = toSafeSearchTerm(f.search);
+  const s = f.search?.trim().replace(/[%,()*]/g, " ");
   if (s) q = q.or(`ticket_no.ilike.%${s}%,subject.ilike.%${s}%`);
   const { data, error, count } = await q;
   if (error) fail(error);
