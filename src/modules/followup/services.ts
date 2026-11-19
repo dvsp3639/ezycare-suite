@@ -1,3 +1,4 @@
+import { toSafeSearchTerm } from "@/lib/searchText";
 import { supabase } from "@/integrations/supabase/client";
 import type {
   FollowupAuditEntry,
@@ -69,8 +70,8 @@ export const followupService = {
       .limit(500);
     if (opts.status) q = q.eq("status", opts.status);
     if (opts.search) {
-      const s = opts.search.replace(/[%,]/g, "");
-      q = q.or(
+      const s = toSafeSearchTerm(opts.search);
+      if (s) q = q.or(
         `mobile.ilike.%${s}%,registration_number.ilike.%${s}%,patient_name.ilike.%${s}%`,
       );
     }
