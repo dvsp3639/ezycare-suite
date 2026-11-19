@@ -229,6 +229,7 @@ const ClinicManagement = () => {
   // Consultation dialog state
   const [consultPatient, setConsultPatient] = useState<QueueEntry | null>(null);
   const [consultTab, setConsultTab] = useState("vitals");
+  const [dayCareReferral, setDayCareReferral] = useState(false);
   const [consultDiagnosis, setConsultDiagnosis] = useState("");
   const [consultNotes, setConsultNotes] = useState("");
   const [consultVitals, setConsultVitals] = useState<Vitals>(emptyVitals());
@@ -508,9 +509,10 @@ const ClinicManagement = () => {
 
   const handleSaveVitals = () => {
     if (!vitalsPatient) return;
-    updateQueueVitals(vitalsPatient.id, nurseVitals);
-    toast.success(`Vitals saved for ${vitalsPatient.patientName}`);
-    setVitalsPatient(null);
+    const target = vitalsPatient;
+    updateQueueVitals(target.id, nurseVitals)
+      .then(() => { toast.success(`Vitals saved for ${target.patientName}`); setVitalsPatient(null); })
+      .catch((e: any) => toast.error("Vitals were not saved: " + (e?.message || "please retry")));
   };
 
   const handleOpenConsultDialog = async (entry: QueueEntry) => {
@@ -562,40 +564,56 @@ const ClinicManagement = () => {
     }
   };
 
-  const handleSaveData = async () => {
+  const buildPrescriptionLines = () => consultPrescriptions
+    .filter((p) => p.medicine.trim())
+    .map((p) => `${p.medicine} ${p.dosage} – ${p.frequency}${p.duration ? ` for ${p.duration}` : ""}${p.instructions ? ` (${p.instructions})` : ""}`);
+
+  /** Persists every consultation field. Throws if any write fails. Never changes status unless `complete`. */
+  const persistConsultation = async (complete: boolean) => {
     if (!consultPatient) return;
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-    // Save vitals
     if (consultVitals.bp || consultVitals.temperature) {
-      updateQueueVitals(consultPatient.id, consultVitals);
+      await updateQueueVitals(consultPatient.id, consultVitals);
     }
-    // Send lab orders to diagnostics
     if (consultLabOrders.length > 0) {
       const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
       setConsultLabOrders(persisted);
     }
-    // Send prescription to pharmacy (saved on queue entry)
-    const prescriptionLines = consultPrescriptions
-      .filter((p) => p.medicine.trim())
-      .map((p) => `${p.medicine} ${p.dosage} – ${p.frequency}${p.duration ? ` for ${p.duration}` : ""}${p.instructions ? ` (${p.instructions})` : ""}`);
-    if (prescriptionLines.length > 0 || consultDiagnosis.trim()) {
-      setQueue((prev) =>
-        prev.map((q) =>
-          q.id === consultPatient.id
-            ? { ...q, diagnosis: consultDiagnosis || q.diagnosis, prescription: prescriptionLines.length > 0 ? prescriptionLines : q.prescription, structuredPrescription: consultPrescriptions.filter((p) => p.medicine.trim()), doctorNotes: consultNotes || q.doctorNotes }
-            : q
-        )
-      );
-    }
     if (consultFollowUp) {
-      updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
+      await updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
     }
     await syncPrescriptionOrder();
-    toast.success(`Data saved & sent to Pharmacy/Diagnostics for ${consultPatient.patientName}`);
+    // Status flips to Completed last, only after everything above is confirmed.
+    await updateQueueConsultation(consultPatient.id, {
+      diagnosis: consultDiagnosis,
+      prescription: buildPrescriptionLines(),
+      structuredPrescription: consultPrescriptions.filter((p) => p.medicine.trim()),
+      notes: consultNotes,
+    }, { complete });
+  };
+
+  const handleSaveData = async () => {
+    if (!consultPatient || isSaving) return;
+    setIsSaving(true);
+    try {
+      await persistConsultation(false);
+      toast.success(`Progress saved for ${consultPatient.patientName}`);
     } catch (e: any) {
-      toast.error(e?.message || 'Sending to Pharmacy failed; prescription was not confirmed');
+      toast.error("Progress was not saved: " + (e?.message || "please retry"));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  /** Labs tab: saves and sends only the lab orders to Diagnostics. */
+  const handleSendLabOrders = async () => {
+    if (!consultPatient || isSaving || consultLabOrders.length === 0) return;
+    setIsSaving(true);
+    try {
+      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
+      setConsultLabOrders(persisted);
+      toast.success(`Lab orders sent to Diagnostics for ${consultPatient.patientName}`);
+    } catch (e: any) {
+      toast.error("Lab orders were not sent: " + (e?.message || "please retry"));
     } finally {
       setIsSaving(false);
     }
@@ -636,34 +654,11 @@ const ClinicManagement = () => {
     if (isSaving) return;
     setIsSaving(true);
     try {
-    // Every clinical field (vitals, diagnosis, Rx, labs) is optional.
-    const prescriptionLines = consultPrescriptions
-      .filter((p) => p.medicine.trim())
-      .map((p) => `${p.medicine} ${p.dosage} – ${p.frequency}${p.duration ? ` for ${p.duration}` : ""}${p.instructions ? ` (${p.instructions})` : ""}`);
-
-    updateQueueConsultation(consultPatient.id, {
-      diagnosis: consultDiagnosis,
-      prescription: prescriptionLines,
-      structuredPrescription: consultPrescriptions.filter((p) => p.medicine.trim()),
-      notes: consultNotes,
-    });
-
-    if (consultLabOrders.length > 0) {
-      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
-      setConsultLabOrders(persisted);
-    }
-    if (consultFollowUp) {
-      updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
-    }
-    if (consultVitals.bp || consultVitals.temperature) {
-      updateQueueVitals(consultPatient.id, consultVitals);
-    }
-
-    await syncPrescriptionOrder();
+    await persistConsultation(true);
     toast.success(`Consultation completed for ${consultPatient.patientName}`);
     setConsultPatient(null);
     } catch (e: any) {
-      toast.error(e?.message || 'Consultation send failed; please retry');
+      toast.error("Consultation was not completed: " + (e?.message || "please retry"));
     } finally {
       setIsSaving(false);
     }
@@ -1363,8 +1358,8 @@ const ClinicManagement = () => {
       </Dialog>
 
       {/* ─── Enhanced Consultation Dialog ─── */}
-      <Dialog open={!!consultPatient} onOpenChange={(v) => !v && setConsultPatient(null)}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <Dialog open={!!consultPatient} onOpenChange={(v) => { if (!v) { setConsultPatient(null); setDayCareReferral(false); } }}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto pb-0">
           {consultPatient && (
             <>
               <DialogHeader>
@@ -1699,6 +1694,13 @@ const ClinicManagement = () => {
                   ) : (
                     <p className="text-sm text-muted-foreground text-center py-4">No lab orders yet</p>
                   )}
+                  {!isReadOnly && consultLabOrders.length > 0 && (
+                    <div className="flex justify-end">
+                      <Button size="sm" variant="secondary" onClick={handleSendLabOrders} disabled={isSaving}>
+                        <Save className="h-4 w-4 mr-1.5" /> {isSaving ? "Sending…" : "Save & Send"}
+                      </Button>
+                    </div>
+                  )}
                 </TabsContent>
 
                 {/* Follow-up Tab */}
@@ -1730,32 +1732,42 @@ const ClinicManagement = () => {
                       )}
                     </div>
                   )}
+
+                  {!isReadOnly && (
+                    <div className="border-t border-border pt-3 space-y-2">
+                      <Label className="text-sm font-semibold flex items-center gap-1"><Sun className="h-4 w-4" /> Day Care Referral</Label>
+                      {!dayCareReferral ? (
+                        <Button size="sm" variant="ghost" className="px-0 h-auto text-primary" onClick={() => setDayCareReferral(true)}>
+                          Refer this patient to Day Care…
+                        </Button>
+                      ) : (
+                        <div className="bg-muted/50 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm text-foreground">Referral started. Send the patient to Day Care Services when ready.</p>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="ghost" onClick={() => setDayCareReferral(false)}>Cancel referral</Button>
+                            <Button size="sm" variant="outline" onClick={() => setPendingAction({ type: "daycare", entry: consultPatient })}>
+                              <Sun className="h-4 w-4 mr-1.5" /> Send to Day Care
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </TabsContent>
               </Tabs>
 
-              <div className="flex items-center justify-between pt-4 border-t border-border">
-                {!isReadOnly && consultPatient ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPendingAction({ type: "daycare", entry: consultPatient })}
-                  >
-                    <Sun className="h-4 w-4 mr-1.5" /> Send to Day Care
-                  </Button>
-                ) : <span />}
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" onClick={() => setConsultPatient(null)}>{isReadOnly ? "Close" : "Cancel"}</Button>
-                  {!isReadOnly && (
-                    <>
-                      <Button variant="secondary" onClick={handleSaveData} disabled={isSaving}>
-                        <Save className="h-4 w-4 mr-1.5" /> {isSaving ? "Sending…" : "Save & Send"}
-                      </Button>
-                      <Button onClick={handleCompleteConsultation} disabled={isSaving}>
-                        <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
-                      </Button>
-                    </>
-                  )}
-                </div>
+              <div className="sticky bottom-0 -mx-6 mt-2 flex items-center justify-end gap-2 border-t border-border bg-background px-6 py-3">
+                <Button variant="outline" onClick={() => { setConsultPatient(null); setDayCareReferral(false); }} disabled={isSaving}>{isReadOnly ? "Close" : "Cancel"}</Button>
+                {!isReadOnly && (
+                  <>
+                    <Button variant="secondary" onClick={handleSaveData} disabled={isSaving}>
+                      <Save className="h-4 w-4 mr-1.5" /> {isSaving ? "Saving…" : "Save Progress"}
+                    </Button>
+                    <Button onClick={handleCompleteConsultation} disabled={isSaving}>
+                      <Stethoscope className="h-4 w-4 mr-1.5" /> Complete Consultation
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           )}
@@ -1822,6 +1834,7 @@ const ClinicManagement = () => {
                   } else {
                     await handleSendToDayCare(entry);
                     setConsultPatient(null);
+                    setDayCareReferral(false);
                   }
                   setPendingAction(null);
                 } finally {
@@ -1882,7 +1895,7 @@ const ClinicManagement = () => {
             <DialogTitle>Complete this consultation?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            All consultation details, prescription, lab orders and diagnosis are saved. Are you sure you want to complete?
+            All vitals, lab orders, diagnosis, prescription and follow-up will be saved first. The consultation is marked complete only if everything saves successfully.
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCompleteConfirmOpen(false)} disabled={isSaving}>

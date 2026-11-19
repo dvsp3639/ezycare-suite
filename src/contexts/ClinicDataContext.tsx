@@ -24,10 +24,10 @@ interface ClinicDataContextType {
   addToQueue: (entry: Omit<QueueEntry, "id" | "tokenNo">) => void;
   updateQueueStatus: (id: string, status: QueueEntry["status"]) => Promise<void>;
   pendingQueueUpdates: ReadonlySet<string>;
-  updateQueueConsultation: (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => void;
-  updateQueueVitals: (id: string, vitals: Vitals) => void;
+  updateQueueConsultation: (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }, opts?: { complete?: boolean }) => Promise<void>;
+  updateQueueVitals: (id: string, vitals: Vitals) => Promise<void>;
   updateQueueLabOrders: (id: string, labOrders: LabOrder[]) => Promise<LabOrder[]>;
-  updateQueueFollowUp: (id: string, followUpDate: string) => void;
+  updateQueueFollowUp: (id: string, followUpDate: string) => Promise<void>;
   incrementSlotBooked: (doctorId: string, slotTime: string) => void;
   allLabOrders: LabOrder[];
   updateLabOrderStatus: (labOrderId: string, status: LabOrder["status"]) => void;
@@ -216,24 +216,25 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
     return () => { disposed = true; window.clearInterval(timer); window.removeEventListener("focus", refreshQueueStatuses); };
   }, [queueDate]);
 
-  const updateQueueConsultation = useCallback((id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }) => {
+  const updateQueueConsultation = useCallback(async (id: string, data: { diagnosis: string; prescription: string[]; structuredPrescription: PrescriptionItem[]; notes: string }, opts?: { complete?: boolean }) => {
+    const complete = opts?.complete !== false;
+    // Persist clinical fields first; status changes to Completed only after they are confirmed.
+    if (data.structuredPrescription.length > 0) {
+      await clinicService.savePrescriptions(id, data.structuredPrescription);
+    }
+    await clinicService.updateAppointment(id, { ...(complete ? { status: "Completed" } : {}), diagnosis: data.diagnosis, doctorNotes: data.notes } as any);
     setQueue((prev) =>
       prev.map((q) =>
         q.id === id
-          ? { ...q, status: "Completed" as const, diagnosis: data.diagnosis, prescription: data.prescription, structuredPrescription: data.structuredPrescription, doctorNotes: data.notes }
+          ? { ...q, ...(complete ? { status: "Completed" as const } : {}), diagnosis: data.diagnosis, prescription: data.prescription, structuredPrescription: data.structuredPrescription, doctorNotes: data.notes }
           : q
       )
     );
-    // Persist
-    clinicService.updateAppointment(id, { status: "Completed", diagnosis: data.diagnosis, doctorNotes: data.notes } as any).catch(console.error);
-    if (data.structuredPrescription.length > 0) {
-      clinicService.savePrescriptions(id, data.structuredPrescription).catch(console.error);
-    }
   }, []);
 
-  const updateQueueVitals = useCallback((id: string, vitals: Vitals) => {
+  const updateQueueVitals = useCallback(async (id: string, vitals: Vitals) => {
     setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, vitals } : q)));
-    clinicService.saveVitals({ appointmentId: id, ...vitals } as any).catch(console.error);
+    await clinicService.saveVitals({ appointmentId: id, ...vitals } as any);
   }, []);
 
   // Guards against duplicate sends across repeated clicks / retries while a send is in flight
@@ -339,9 +340,9 @@ export const ClinicDataProvider = ({ children }: { children: ReactNode }) => {
     return persisted;
   }, []);
 
-  const updateQueueFollowUp = useCallback((id: string, followUpDate: string) => {
+  const updateQueueFollowUp = useCallback(async (id: string, followUpDate: string) => {
     setQueue((prev) => prev.map((q) => (q.id === id ? { ...q, followUpDate } : q)));
-    clinicService.updateAppointment(id, { followUpDate } as any).catch(console.error);
+    await clinicService.updateAppointment(id, { followUpDate } as any);
   }, []);
 
   const incrementSlotBooked = useCallback((doctorId: string, slotTime: string) => {
