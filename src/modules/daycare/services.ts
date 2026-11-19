@@ -96,6 +96,19 @@ export const daycareService = {
   },
 
   async createBill(bill: Partial<DayCareBill>, items: Omit<DayCareBillItem, "id" | "bill_id" | "hospital_id">[]): Promise<DayCareBill> {
+    // Validate the discount before writing anything so a rejected discount never leaves
+    // a half-saved full-price bill behind.
+    const discount = Number((bill as any).discount || 0);
+    if (discount < 0) throw new Error("Discount cannot be negative");
+    if (discount > 0) {
+      const subtotal = Number((bill as any).subtotal || 0);
+      if (discount > subtotal) throw new Error("Discount cannot exceed the bill subtotal");
+      const hospitalId = (bill as any).hospital_id ?? (bill as any).hospitalId;
+      const { data: isAdmin, error: roleError } = await supabase.rpc("daycare_is_billing_admin" as any, { _hospital_id: hospitalId });
+      if (roleError) throw roleError;
+      if (!isAdmin) throw new Error("Only a hospital administrator can apply a Day Care discount");
+    }
+
     const { data: billData, error: billError } = await supabase
       .from("daycare_bills")
       .insert(camelToSnake(bill) as any)
@@ -103,18 +116,21 @@ export const daycareService = {
       .single();
     if (billError) throw billError;
 
+    const discardBill = async () => {
+      // Best effort: remove the still-pending, unpaid bill so a failure leaves nothing half-saved.
+      await supabase.from("daycare_bills").delete().eq("id", billData.id);
+    };
+
     if (items.length > 0) {
       const rows = items.map((item) => ({ ...camelToSnake(item), bill_id: billData.id }));
       const { error } = await supabase.from("daycare_bill_items").insert(rows as any);
-      if (error) throw error;
+      if (error) { await discardBill(); throw error; }
     }
 
-    // Discounts are applied separately; the server allows them only for hospital administrators
-    // and never above the subtotal, so a rejected discount surfaces as an error.
-    const discount = Number((bill as any).discount || 0);
+    // The server re-checks discounts (administrator only, never above the subtotal).
     if (discount > 0) {
       const { error } = await supabase.from("daycare_bills").update({ discount } as any).eq("id", billData.id);
-      if (error) throw error;
+      if (error) { await discardBill(); throw error; }
     }
 
     return snakeToCamel(billData) as DayCareBill;
