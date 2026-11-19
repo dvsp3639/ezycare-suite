@@ -1,3 +1,4 @@
+import { toSafeSearchTerm } from "@/lib/searchText";
 import { supabase } from "@/integrations/supabase/client";
 import { snakeToCamel, camelToSnake } from "@/lib/caseConverter";
 import type { Medicine, PharmacyOrder, PharmacyOrderItem, MedicineInsert } from "./types";
@@ -15,10 +16,12 @@ export const pharmacyService = {
   },
 
   async searchMedicines(query: string): Promise<Medicine[]> {
+    const safe = toSafeSearchTerm(query);
+    if (!safe) return [];
     const { data, error } = await supabase
       .from("medicines")
       .select("*")
-      .or(`name.ilike.%${query}%,generic_name.ilike.%${query}%`)
+      .or(`name.ilike.%${safe}%,generic_name.ilike.%${safe}%`)
       .order("name");
     if (error) throw error;
     return snakeToCamel(data || []) as Medicine[];
@@ -129,7 +132,7 @@ export const rxLearningService = {
     const { data, error } = await supabase
       .from("prescription_corrections" as any)
       .select("ai_text, medicine_id, medicine_name, picks, doctor_name")
-      .or(`doctor_name.eq.${d},doctor_name.eq.`)
+      .in("doctor_name", [d, ""])
       .order("picks", { ascending: false })
       .limit(500);
     if (error) return [];

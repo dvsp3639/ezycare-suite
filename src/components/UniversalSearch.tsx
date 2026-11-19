@@ -1,3 +1,4 @@
+import { toSafeSearchTerm } from "@/lib/searchText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -184,7 +185,9 @@ export function UniversalSearch() {
       return;
     }
     debounceRef.current = window.setTimeout(async () => {
-      const like = `%${term}%`;
+      const safe = toSafeSearchTerm(term);
+      if (!safe) { setResults(moduleResults); return; }
+      const like = `%${safe}%`;
       const [medsR, patsR] = await Promise.all([
         supabase.from("medicines").select("id,name,generic_name,strength,stock").or(`name.ilike.${like},generic_name.ilike.${like}`).limit(6),
         supabase.from("patients").select("id,full_name,registration_number,mobile").or(`full_name.ilike.${like},registration_number.ilike.${like},mobile.ilike.${like}`).limit(6),
