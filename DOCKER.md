@@ -60,6 +60,57 @@ spec:
   ports:
     - port: 80
       targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ezyop-hms
+  annotations:
+    # Free, auto-renewed certificate via cert-manager (Let's Encrypt).
+    # Remove these two annotations if you manage certificates yourself.
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: www.ezyop.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ezyop-hms
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - www.ezyop.in
+      secretName: ezyop-hms-tls
 ```
 
-Terminate HTTPS at your ingress/load balancer and point it at this service.
+### Ingress setup notes
+
+1. **DNS:** create an `A` record for `www.ezyop.in` pointing at your ingress
+   controller's external IP (or a `CNAME` to its hostname). Get the IP with
+   `kubectl get svc -n ingress-nginx`.
+2. **Ingress controller:** this assumes
+   [ingress-nginx](https://kubernetes.github.io/ingress-nginx/deploy/). If you
+   use another controller (Traefik, ALB, etc.), change `ingressClassName` and
+   the annotations to match.
+3. **HTTPS certificate:** with
+   [cert-manager](https://cert-manager.io/docs/installation/) installed, the
+   annotations above issue and renew a Let's Encrypt certificate automatically
+   into the `ezyop-hms-tls` secret. Without cert-manager, create the TLS
+   secret yourself:
+
+   ```bash
+   kubectl create secret tls ezyop-hms-tls \
+     --cert=fullchain.pem --key=privkey.pem
+   ```
+
+4. **Apex domain:** to also serve `ezyop.in` (without `www`), add a second
+   entry under `rules` with `host: ezyop.in` and add it to the `tls` hosts
+   list — or redirect it to `www.ezyop.in` at your DNS provider.
+5. **Apply:** `kubectl apply -f k8s.yaml`, then check
+   `kubectl get ingress ezyop-hms` and `kubectl describe certificate ezyop-hms-tls`.
