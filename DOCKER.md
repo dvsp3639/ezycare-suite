@@ -1,8 +1,14 @@
 # Running EzyOp HMS with Docker
 
-The image serves the built web app with Nginx on port **8080**. The backend
-stays on Lovable Cloud — the container only serves the front end, so no
-database container is needed.
+The image serves the built web app with Nginx on port **8080**.
+
+**Full Kubernetes self-hosting:** use [deploy/README.md](deploy/README.md) and the
+actual manifests in `deploy/k8s/`. They provide a separate web app and full backend
+stack, including PostgreSQL, login, API, file storage and functions. A plain database
+container is not enough. This setup is staged; no live migration or cutover was done.
+
+The older example below describes **web-only hosting with Lovable Cloud retained**;
+do not use its Cloud connection values when migrating the entire backend.
 
 ## Build
 
@@ -17,7 +23,9 @@ docker build \
   -t ezyop-hms:latest .
 ```
 
-Copy the three values from your `.env` file.
+For web-only hosting, copy the three values from your `.env` file. For full
+self-hosting, use the new destination API URL and public key as described in the
+self-hosting guide; never put private keys in the web image.
 
 ## Run locally
 
@@ -112,5 +120,6 @@ spec:
 4. **Apex domain:** to also serve `ezyop.in` (without `www`), add a second
    entry under `rules` with `host: ezyop.in` and add it to the `tls` hosts
    list — or redirect it to `www.ezyop.in` at your DNS provider.
-5. **Apply:** `kubectl apply -f k8s.yaml`, then check
+5. **Apply (web-only example):** save the block above as `k8s.yaml` before using
+   `kubectl apply -f k8s.yaml`, then check
    `kubectl get ingress ezyop-hms` and `kubectl describe certificate ezyop-hms-tls`.

@@ -1,0 +1,145 @@
+# Matches the pinned community operator/project charts in upstream-lock.json.
+# NEW ISOLATED DESTINATION ONLY. Not a restore or production certification.
+fullnameOverride: ezyop-backend
+project:
+  publicUrl: https://api.ezyop.in
+  postgrest:
+    schemas: public,graphql_public
+    maxRows: 1000
+    extraSearchPath: public
+  # Platform bootstrap only; no EzyOp migration directory is replayed.
+  migrations:
+    enable: true
+    pod: {}
+ingress:
+  enable: false
+externalDatabase:
+  enable: false
+singleDatabase:
+  service:
+    spec: { type: ClusterIP }
+  storage:
+    accessModes: [ReadWriteOnce]
+    resources:
+      requests: { storage: 50Gi }
+    # Set storageClassName to an encrypted SSD class with Retain reclaim policy.
+  pod:
+    spec:
+      containers:
+        - name: postgres
+          resources:
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { cpu: "2", memory: 4Gi }
+auth:
+  enable: true
+  replicas: 1
+  config:
+    - { name: GOTRUE_SITE_URL, value: "https://www.ezyop.in" }
+    - { name: GOTRUE_URI_ALLOW_LIST, value: "https://www.ezyop.in,https://www.ezyop.in/auth/callback,https://www.ezyop.in/reset-password" }
+    - { name: GOTRUE_DISABLE_SIGNUP, value: "true" }
+    - { name: GOTRUE_EXTERNAL_EMAIL_ENABLED, value: "true" }
+    - { name: GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED, value: "false" }
+    - { name: GOTRUE_MAILER_AUTOCONFIRM, value: "false" }
+    # No SMS provider supplied: do not silently auto-confirm phone logins.
+    - { name: GOTRUE_EXTERNAL_PHONE_ENABLED, value: "false" }
+    - { name: GOTRUE_SMS_AUTOCONFIRM, value: "false" }
+    - name: GOTRUE_SMTP_HOST
+      valueFrom: { secretKeyRef: { name: ezyop-smtp, key: host } }
+    - name: GOTRUE_SMTP_PORT
+      valueFrom: { secretKeyRef: { name: ezyop-smtp, key: port } }
+    - name: GOTRUE_SMTP_USER
+      valueFrom: { secretKeyRef: { name: ezyop-smtp, key: username } }
+    - name: GOTRUE_SMTP_PASS
+      valueFrom: { secretKeyRef: { name: ezyop-smtp, key: password } }
+    - name: GOTRUE_SMTP_ADMIN_EMAIL
+      valueFrom: { secretKeyRef: { name: ezyop-smtp, key: sender-email } }
+    - { name: GOTRUE_SMTP_SENDER_NAME, value: "EzyOp" }
+    - { name: GOTRUE_MAILER_URLPATHS_INVITE, value: "/auth/v1/verify" }
+    - { name: GOTRUE_MAILER_URLPATHS_CONFIRMATION, value: "/auth/v1/verify" }
+    - { name: GOTRUE_MAILER_URLPATHS_RECOVERY, value: "/auth/v1/verify" }
+    - { name: GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE, value: "/auth/v1/verify" }
+  pod:
+    spec:
+      containers:
+        - name: auth
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+rest:
+  enable: true
+  replicas: 1
+  pod:
+    spec:
+      containers:
+        - name: rest
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+realtime:
+  enable: true
+  replicas: 1
+  pod:
+    spec:
+      containers:
+        - name: realtime
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+storage:
+  enable: true
+  replicas: 1
+  storage:
+    accessModes: [ReadWriteOnce]
+    resources:
+      requests: { storage: 50Gi }
+    # Local file storage: one replica; backups are separate from PostgreSQL.
+  pod:
+    spec:
+      containers:
+        - name: storage
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
+        - name: imgproxy
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+edgeRuntime:
+  enable: true
+  replicas: 1
+  config:
+    # Existing function-level auth stays unchanged; public snapshots still work.
+    - { name: VERIFY_JWT, value: "false" }
+    - name: LOVABLE_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: ezyop-ai
+          key: api-key
+          optional: true
+  pod:
+    spec:
+      containers:
+        - name: edge-runtime
+          # Build deploy/functions/Dockerfile; replace with your registry image.
+          image: ezyop-functions:2026-11-27
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 2Gi }
+envoy:
+  enable: true
+  replicas: 1
+  service:
+    spec: { type: ClusterIP }
+  pod:
+    spec:
+      containers:
+        - name: envoy
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+# No public console, metadata API, logs stack or pooler in this baseline.
+meta: { enable: false }
+studio: { enable: false }
+analytics: { enable: false }
+vector: { enable: false }
+supavisor: { enable: false }

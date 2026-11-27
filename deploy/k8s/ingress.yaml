@@ -1,0 +1,83 @@
+# CUTOVER ONLY: do not apply until isolated restore and acceptance pass.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ezyop-hms
+  namespace: ezyop
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [www.ezyop.in]
+      secretName: ezyop-web-tls
+  rules:
+    - host: www.ezyop.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ezyop-hms
+                port: { number: 80 }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ezyop-api
+  namespace: ezyop
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 55m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.ezyop.in]
+      secretName: ezyop-api-tls
+  rules:
+    - host: api.ezyop.in
+      http:
+        # Never expose gateway root, Studio, metadata API or bootstrap-admin.
+        # Preserve paths; no rewrite-target annotation.
+        paths:
+          - path: /auth/v1
+            pathType: Prefix
+            backend: &gateway
+              service:
+                name: ezyop-backend-envoy
+                port: { name: envoy }
+          - path: /rest/v1
+            pathType: Prefix
+            backend: *gateway
+          - path: /realtime/v1
+            pathType: Prefix
+            backend: *gateway
+          - path: /storage/v1
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/admin-api
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/followup-reminders
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/hospital-public-profile
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/medicine-scan-ai
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/prescription-scan-ai
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/universal-ai-search
+            pathType: Prefix
+            backend: *gateway
+          - path: /functions/v1/voice-transcribe
+            pathType: Prefix
+            backend: *gateway

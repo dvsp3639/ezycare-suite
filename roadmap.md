@@ -1,3 +1,8 @@
+# Kubernetes self-hosting
+- [x] Prepare separate web and full-backend deployment configuration, pinned dependencies, secret references and migration/recovery instructions; connected backend untouched.
+- [x] Validate configuration locally: both chart hashes/lints, eight pinned CRD schemas, seven Kubernetes native schemas, nine deployment tests and all 181 application tests passed; hosted acceptance remains unverified.
+- [ ] Actual migration/cutover: blocked by destination cluster access, exported database/private files, destination credentials and verified restore/acceptance evidence.
+
 # Phase 2 — first execution only (18/11/2026)
 - [x] Read full brief/audit; confirm baseline f7d84dce06aa6bc6e061aaa1b3a4e5d05c9bb1f2 and local draft endpoint before mutations.
 - [x] Repair only reviewed Pharmacy fixture manifest; all15 original posting tests execute; full suite174 passed,0 failed,0 skipped with credentials removed.

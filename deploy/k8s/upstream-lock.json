@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/supabase-community/supabase-kubernetes",
+  "reviewedCommit": "df44b9819fe79f635c118c85583ebb97c850043a",
+  "version": "0.8.5",
+  "status": "Community-supported, early-stage operator; isolated acceptance required",
+  "charts": {
+    "supabase-operator": { "sha256": "05c7a951a86f6010d1955c9682c04e5ad1290f48bde15e75accc85bdd021851a" },
+    "supabase-project": { "sha256": "92929ca2bd21b7cdd3810d3ba6bea97ed16d0a861d385985e511f79f22e45797" }
+  }
+}

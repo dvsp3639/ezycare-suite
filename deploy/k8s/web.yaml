@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ezyop-hms
+  namespace: ezyop
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: ezyop-hms }
+  template:
+    metadata:
+      labels: { app: ezyop-hms }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          # Replace with your private registry image before applying.
+          image: ezyop-hms:2026-11-27
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ezyop-hms
+  namespace: ezyop
+spec:
+  type: ClusterIP
+  selector: { app: ezyop-hms }
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ezyop-hms
+  namespace: ezyop
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: ezyop-hms }
