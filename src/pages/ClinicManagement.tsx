@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { persistConsultationInOrder } from "@/modules/clinic/consultation";
 import { useNavigate } from "react-router-dom";
 import { format, startOfDay, isBefore, addDays, isSameDay } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -571,24 +572,21 @@ const ClinicManagement = () => {
   /** Persists every consultation field. Throws if any write fails. Never changes status unless `complete`. */
   const persistConsultation = async (complete: boolean) => {
     if (!consultPatient) return;
-    if (consultVitals.bp || consultVitals.temperature) {
-      await updateQueueVitals(consultPatient.id, consultVitals);
-    }
-    if (consultLabOrders.length > 0) {
-      const persisted = await updateQueueLabOrders(consultPatient.id, consultLabOrders);
-      setConsultLabOrders(persisted);
-    }
-    if (consultFollowUp) {
-      await updateQueueFollowUp(consultPatient.id, format(consultFollowUp, "yyyy-MM-dd"));
-    }
-    await syncPrescriptionOrder();
-    // Status flips to Completed last, only after everything above is confirmed.
-    await updateQueueConsultation(consultPatient.id, {
-      diagnosis: consultDiagnosis,
-      prescription: buildPrescriptionLines(),
-      structuredPrescription: consultPrescriptions.filter((p) => p.medicine.trim()),
-      notes: consultNotes,
-    }, { complete });
+    const id = consultPatient.id;
+    await persistConsultationInOrder({
+      saveVitals: consultVitals.bp || consultVitals.temperature ? () => updateQueueVitals(id, consultVitals) : undefined,
+      saveLabOrders: consultLabOrders.length > 0
+        ? async () => setConsultLabOrders(await updateQueueLabOrders(id, consultLabOrders))
+        : undefined,
+      saveFollowUp: consultFollowUp ? () => updateQueueFollowUp(id, format(consultFollowUp, "yyyy-MM-dd")) : undefined,
+      syncPrescription: syncPrescriptionOrder,
+      saveConsultation: (done) => updateQueueConsultation(id, {
+        diagnosis: consultDiagnosis,
+        prescription: buildPrescriptionLines(),
+        structuredPrescription: consultPrescriptions.filter((p) => p.medicine.trim()),
+        notes: consultNotes,
+      }, { complete: done }),
+    }, complete);
   };
 
   const handleSaveData = async () => {
