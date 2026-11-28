@@ -1,4 +1,5 @@
 # Kubernetes self-hosting
+- [x] Correct AWS Docker dependency installation to use Node 24 and pinned Bun with the current frozen lockfile; no backend or deployment changes.
 - [x] Prepare separate web and full-backend deployment configuration, pinned dependencies, secret references and migration/recovery instructions; connected backend untouched.
 - [x] Validate configuration locally: both chart hashes/lints, eight pinned CRD schemas, seven Kubernetes native schemas, nine deployment tests and all 181 application tests passed; hosted acceptance remains unverified.
 - [ ] Actual migration/cutover: blocked by destination cluster access, exported database/private files, destination credentials and verified restore/acceptance evidence.

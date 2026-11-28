@@ -12,6 +12,11 @@ do not use its Cloud connection values when migrating the entire backend.
 
 ## Build
 
+The build uses Node 24 and Bun 1.4.4 with the checked-in `bun.lock`.
+It does not use the legacy `package-lock.json` or `bun.lockb`, and it fails
+instead of silently resolving different dependency versions if the lockfile
+is out of sync.
+
 The backend address and public key are baked in at build time (they are
 publishable values, not secrets):
 
@@ -26,6 +31,24 @@ docker build \
 For web-only hosting, copy the three values from your `.env` file. For full
 self-hosting, use the new destination API URL and public key as described in the
 self-hosting guide; never put private keys in the web image.
+
+### Recovering from the AWS dependency-install failure
+
+Update your AWS checkout with the corrected `Dockerfile` and current `bun.lock`,
+then rerun your original `docker build` command, optionally adding
+`--progress=plain` for readable logs. You do not need Node or Bun installed on
+the AWS host; both are installed inside the build image.
+
+The reported `npm ci` failure came from an outdated npm lockfile. The
+`EBADENGINE` warnings came from Node 20; some current dependencies require
+Node 24. Both are addressed by the build configuration above.
+
+Docker may still warn about `VITE_SUPABASE_PUBLISHABLE_KEY` in ARG/ENV.
+That value is intentionally a browser-public key, not a private credential.
+Never substitute an administrator/service-role key. Building this image does
+not deploy or migrate a database. Using your current Cloud connection values
+still connects the resulting web app to the existing live backend; it does
+not move that backend to AWS.
 
 ## Run locally
 

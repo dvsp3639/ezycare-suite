@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM node:20-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 
 # Backend connection settings are baked into the static files at build time.
@@ -12,10 +12,11 @@ ENV VITE_SUPABASE_PROJECT_ID=$VITE_SUPABASE_PROJECT_ID \
     VITE_SUPABASE_PUBLISHABLE_KEY=$VITE_SUPABASE_PUBLISHABLE_KEY \
     VITE_SUPABASE_URL=$VITE_SUPABASE_URL
 
-COPY package.json package-lock.json* bun.lock* ./
-RUN if [ -f package-lock.json ]; then npm ci; \
-    elif [ -f bun.lock ]; then npm install -g bun && bun install --frozen-lockfile; \
-    else npm install; fi
+# Use the same pinned package manager and current lockfile as development.
+# Legacy npm/binary lockfiles must not override bun.lock.
+RUN npm install --global bun@1.4.4
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
 
 COPY . .
 RUN npm run build
