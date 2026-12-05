@@ -12,13 +12,11 @@ class KubernetesContracts(unittest.TestCase):
         self.values = yaml.safe_load((K8S / "backend-values.yaml").read_text())
         self.ingresses = list(yaml.safe_load_all((K8S / "ingress.yaml").read_text()))
 
-    def test_web_host_is_requested_domain(self):
-        self.assertEqual(self.ingresses[0]["spec"]["rules"][0]["host"], "www.ezyop.in")
-        self.assertEqual(self.ingresses[0]["spec"]["tls"][0]["hosts"], ["www.ezyop.in"])
-
-    def test_backend_url_matches_its_ingress(self):
-        host = self.ingresses[1]["spec"]["rules"][0]["host"]
-        self.assertEqual(self.values["project"]["publicUrl"], "https://" + host)
+    def test_ingresses_serve_public_ip_without_domain(self):
+        for ing in self.ingresses:
+            self.assertNotIn("host", ing["spec"]["rules"][0])
+            self.assertNotIn("tls", ing["spec"])
+            self.assertNotIn("ezyop.in", yaml.safe_dump(ing))
 
     def test_all_application_functions_except_bootstrap_are_routed(self):
         functions = {p.name for p in (ROOT.parent / "supabase/functions").iterdir()

@@ -5,16 +5,12 @@ metadata:
   name: ezyop-hms
   namespace: ezyop
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Served on the EC2 public IP over plain HTTP (no domain, no certificate).
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
 spec:
   ingressClassName: nginx
-  tls:
-    - hosts: [www.ezyop.in]
-      secretName: ezyop-web-tls
   rules:
-    - host: www.ezyop.in
-      http:
+    - http:
         paths:
           - path: /
             pathType: Prefix
@@ -29,19 +25,15 @@ metadata:
   name: ezyop-api
   namespace: ezyop
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
     nginx.ingress.kubernetes.io/proxy-body-size: 55m
     nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
 spec:
   ingressClassName: nginx
-  tls:
-    - hosts: [api.ezyop.in]
-      secretName: ezyop-api-tls
+  # Same public IP as the web app; API paths win over "/" by longest prefix.
   rules:
-    - host: api.ezyop.in
-      http:
+    - http:
         # Never expose gateway root, Studio, metadata API or bootstrap-admin.
         # Preserve paths; no rewrite-target annotation.
         paths:
